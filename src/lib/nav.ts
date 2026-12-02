@@ -52,7 +52,7 @@ export function useNav<T>(select: (s: NavState) => T): T {
 
 export const DURATION = {
   break: { full: 520, short: 380 },
-  journey: { full: 2500, short: 520 },
+  journey: { full: 3100, short: 520 },
   assemble: { full: 750, short: 550 },
 };
 
@@ -60,12 +60,12 @@ export const reducedMotion = () => typeof window !== "undefined" && window.match
 
 /* The stations of the full journey, as fractions of the journey phase. */
 export const STATIONS = [
-  { id: "screen", from: 0, to: 0.12 },
-  { id: "hdmi", from: 0.12, to: 0.3 },
-  { id: "ram", from: 0.3, to: 0.5 },
-  { id: "cpu", from: 0.5, to: 0.7 },
-  { id: "aes", from: 0.7, to: 0.87 },
-  { id: "return", from: 0.87, to: 1 },
+  { id: "screen", from: 0, to: 0.13 },
+  { id: "hdmi", from: 0.13, to: 0.29 },
+  { id: "ram", from: 0.29, to: 0.52 },
+  { id: "cpu", from: 0.52, to: 0.73 },
+  { id: "aes", from: 0.73, to: 0.88 },
+  { id: "return", from: 0.88, to: 1 },
 ] as const;
 export type StationId = (typeof STATIONS)[number]["id"];
 
@@ -122,6 +122,10 @@ export function shatter(root: HTMLElement | null) {
     el.style.setProperty("--dx", `${(-dx * (0.6 + Math.random() * 0.3)).toFixed(0)}px`);
     el.style.setProperty("--dy", `${(-dy * (0.6 + Math.random() * 0.3)).toFixed(0)}px`);
     el.style.setProperty("--rot", `${((Math.random() - 0.5) * 24).toFixed(1)}deg`);
+    // depth: every piece tilts and sinks into the screen
+    el.style.setProperty("--rx", `${((dy / cy) * 35 + (Math.random() - 0.5) * 20).toFixed(1)}deg`);
+    el.style.setProperty("--ry", `${((-dx / cx) * 35 + (Math.random() - 0.5) * 20).toFixed(1)}deg`);
+    el.style.setProperty("--tz", `${-(500 + Math.random() * 700).toFixed(0)}px`);
     el.style.setProperty("--delay", `${Math.round(Math.random() * 180 + (Math.hypot(dx, dy) / Math.hypot(cx, cy)) * 120)}ms`);
   });
   root.dataset.fx = "shatter";
@@ -141,6 +145,10 @@ export function assemble(root: HTMLElement | null) {
     el.style.setProperty("--dx", `${(-dx * 0.35).toFixed(0)}px`);
     el.style.setProperty("--dy", `${(-dy * 0.35).toFixed(0)}px`);
     el.style.setProperty("--rot", `${((Math.random() - 0.5) * 10).toFixed(1)}deg`);
+    // the new page comes up from the depth of the screen
+    el.style.setProperty("--rx", `${((dy / cy) * 18).toFixed(1)}deg`);
+    el.style.setProperty("--ry", `${((-dx / cx) * 18).toFixed(1)}deg`);
+    el.style.setProperty("--tz", `${-(380 + d * 420).toFixed(0)}px`);
     el.style.setProperty("--delay", `${Math.round(d * 260 + Math.random() * 120)}ms`);
   });
   root.dataset.fx = "assemble";

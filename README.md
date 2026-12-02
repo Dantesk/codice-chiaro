@@ -9,15 +9,23 @@ and lights up the exact lines being discussed. The full example projects live in
 
 Navigating is a trip inside the computer, simulating what really happens there:
 
-1. **The page breaks apart** piece by piece and turns into particles sucked into the screen.
-2. **Monitor**: RGB subpixels → color filter → liquid crystal / TFT matrix → backlight.
-3. **HDMI**: the cable shield, three TMDS data pairs plus the clock pair, 8b/10b symbols on the lanes.
-4. **DRAM**: ACTIVATE opens a row into the sense amplifiers, READ selects a column, a BURST leaves on the bus.
-5. **CPU**: L3 → L2 → L1 cache hit, then the pipeline fetch → decode → execute → memory → write-back.
-6. **AES-256-GCM**: SubBytes, ShiftRows, MixColumns and AddRoundKey on the 4×4 state.
-7. **Back to the screen**: the frame goes back through HDMI and the article materializes at the center.
+1. **The page breaks apart** piece by piece, tilting and sinking into the screen in 3D, and turns into particles.
+2. **Monitor**: RGB subpixels and black matrix → twisting liquid-crystal molecules → TFT matrix (gate/data lines) →
+   LED backlight → monitor board with the scaler → HDMI receptacle (steel shell, 19 gold contacts).
+3. **HDMI cable**: copper braid, four foil-shielded twisted pairs (3 TMDS data + clock), service wires (CEC, DDC, +5V, HPD),
+   differential signal (one conductor high, its twin low).
+4. **Motherboard and DDR5**: length-matched serpentine traces, vias, capacitors → DDR5 module (DRAM packages, PMIC,
+   gold fingers) → inside a DRAM chip: 1T1C cells on word/bit lines, ACTIVATE, READ, BURST.
+5. **CPU**: the heat spreader lifts off (delid) → die shot (cores, L3 slices, memory controller, I/O) → SRAM cache walls
+   L3 → L2 → L1 → pipeline running `VAESDEC xmm1, xmm2`.
+6. **AES-NI**: decrypting the TLS record — InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns on the 4×4 state.
+7. **Back to the screen**: the frame rushes back and the article materializes from the depth of the screen.
 
-Opening an article plays the full journey (~3.7 s); other pages use a short version. Click, Esc, Space or Enter skip it.
+Depth: physically based materials, a light travelling with the camera, a depth of field that pulls focus on the next
+component (desktop), fog, and dust streaming past the lens. Shaders and textures are prepared at page load; the
+journey runs at 60 fps.
+
+Opening an article plays the full journey (~4.4 s); other pages use a short version. Click, Esc, Space or Enter skip it.
 Reduced-motion users get no animation. Phones get the same journey with a wider lens.
 
 ## Structure

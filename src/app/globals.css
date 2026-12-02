@@ -845,9 +845,9 @@ main[data-fx="shatter"] [data-p] {
     transform 0.5s cubic-bezier(0.55, 0, 0.8, 0.2) var(--delay, 0ms),
     opacity 0.42s ease var(--delay, 0ms),
     filter 0.42s ease var(--delay, 0ms);
-  transform: translate3d(var(--dx, 0), var(--dy, 0), 0) rotate(var(--rot, 0deg)) scale(0.3);
+  transform: perspective(900px) translate3d(var(--dx, 0), var(--dy, 0), var(--tz, -600px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotate(var(--rot, 0deg)) scale(0.5);
   opacity: 0;
-  filter: blur(5px);
+  filter: blur(6px);
 }
 /* while travelling nothing of the page is visible */
 html[data-phase="journey"] main {
@@ -855,13 +855,13 @@ html[data-phase="journey"] main {
 }
 /* the new page materializes from the center outwards */
 main[data-fx="assemble"] [data-p] {
-  animation: assemble 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay, 0ms) both;
+  animation: assemble 0.75s cubic-bezier(0.16, 0.84, 0.24, 1) var(--delay, 0ms) both;
 }
 @keyframes assemble {
   from {
-    transform: translate3d(var(--dx, 0), var(--dy, 0), 0) rotate(var(--rot, 0deg)) scale(0.55);
+    transform: perspective(900px) translate3d(var(--dx, 0), var(--dy, 0), var(--tz, -500px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotate(var(--rot, 0deg));
     opacity: 0;
-    filter: blur(8px);
+    filter: blur(10px);
   }
   to {
     transform: none;
