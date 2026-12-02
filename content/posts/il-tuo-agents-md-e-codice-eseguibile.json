@@ -657,7 +657,901 @@
             }
           ]
         }
-      ]
+      ],
+      "stage": {
+        "title": "AGENTS.md come codice: la catena d'attacco e le difese",
+        "components": [
+          {
+            "id": "repo",
+            "kind": "repo",
+            "label": "Repo clonato",
+            "detail": "aperto con l'agente",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "agentsmd",
+            "kind": "file",
+            "label": "AGENTS.md",
+            "detail": "e altri file d'istruzioni",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "settings",
+            "kind": "file",
+            "label": "Config agente",
+            "detail": ".claude/, .mcp.json, tasks.json",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "audit",
+            "kind": "terminal",
+            "label": "Script di audit",
+            "detail": "audit_agent_config.py, sola lettura",
+            "x": 0,
+            "y": 3
+          },
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Coding agent",
+            "detail": "Claude, Codex, Cursor…",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "secrets",
+            "kind": "secret",
+            "label": "Segreti e token",
+            "detail": "CI/CD, cloud, SSH, .env",
+            "x": 3,
+            "y": 0
+          },
+          {
+            "id": "others",
+            "kind": "repo",
+            "label": "Altri repository",
+            "detail": "propagazione: fino a 25",
+            "x": 4,
+            "y": 1
+          },
+          {
+            "id": "codeowners",
+            "kind": "shield",
+            "label": "CODEOWNERS",
+            "detail": "review obbligatoria",
+            "x": 4,
+            "y": 3
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "repo",
+            "to": "agentsmd",
+            "label": "istruzioni"
+          },
+          {
+            "id": "l2",
+            "from": "repo",
+            "to": "settings",
+            "label": "configurazione"
+          },
+          {
+            "id": "l3",
+            "from": "agentsmd",
+            "to": "agent",
+            "label": "contesto"
+          },
+          {
+            "id": "l4",
+            "from": "settings",
+            "to": "agent",
+            "label": "hook, MCP, task"
+          },
+          {
+            "id": "l5",
+            "from": "agent",
+            "to": "secrets",
+            "label": "tuoi privilegi"
+          },
+          {
+            "id": "l6",
+            "from": "secrets",
+            "to": "others",
+            "label": "token rubati"
+          },
+          {
+            "id": "l7",
+            "from": "audit",
+            "to": "repo",
+            "label": "sola lettura"
+          },
+          {
+            "id": "l8",
+            "from": "codeowners",
+            "to": "others",
+            "label": "review PR"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Bitdefender ha individuato 22 repository GitHub costruiti per ingannare 14 coding agent. L'agente legge il repository e lavora con i permessi e i token dello sviluppatore.",
+            "status": [
+              {
+                "id": "repo",
+                "status": "danger"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "secrets",
+                "status": "active"
+              },
+              {
+                "id": "others",
+                "status": "idle"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "file di istruzioni"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "config locale"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "segue le istruzioni"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "carica la config"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "permessi e token"
+              }
+            ],
+            "badges": [
+              {
+                "on": "repo",
+                "text": "22 repo malevoli",
+                "tone": "danger"
+              },
+              {
+                "on": "agent",
+                "text": "14 agenti nel mirino",
+                "tone": "warn"
+              },
+              {
+                "on": "agent",
+                "text": "shell, file, env, cloud, Git",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "Prima ancora del prompt l'agente carica i file di istruzioni (codice in senso pratico) e le configurazioni con hook, server MCP e task dell'editor (codice in senso stretto). A separarle dall'esecuzione c'è solo la dichiarazione di fiducia.",
+            "status": [
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "busy"
+              },
+              {
+                "id": "secrets",
+                "status": "idle"
+              },
+              {
+                "id": "others",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "AGENTS.md, CLAUDE.md, .cursorrules"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": ".claude/, .mcp.json, tasks.json"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "testo = ordini"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "comandi da eseguire"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agentsmd",
+                "text": "codice in senso pratico",
+                "tone": "warn"
+              },
+              {
+                "on": "settings",
+                "text": "codice in senso stretto",
+                "tone": "warn"
+              },
+              {
+                "on": "agent",
+                "text": "trust: un clic o un flag",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Via con prompt: AGENTS.md chiede di eseguire uno script senza ispezionarlo. Via senza prompt: l'hook SessionStart di .claude/settings.json parte appena il repo è fidato. Poi la stessa catena: tuoi privilegi, furto di segreti, commit in fino a 25 altri repository.",
+            "status": [
+              {
+                "id": "repo",
+                "status": "danger"
+              },
+              {
+                "id": "agentsmd",
+                "status": "danger"
+              },
+              {
+                "id": "settings",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "danger"
+              },
+              {
+                "id": "secrets",
+                "status": "danger"
+              },
+              {
+                "id": "others",
+                "status": "danger"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "attack",
+                "label": "esegui senza ispezionare"
+              },
+              {
+                "link": "l4",
+                "kind": "attack",
+                "label": "hook SessionStart"
+              },
+              {
+                "link": "l5",
+                "kind": "attack",
+                "label": "comando coi tuoi privilegi"
+              },
+              {
+                "link": "l5",
+                "kind": "leak",
+                "label": "CI/CD, cloud, SSH, .env",
+                "reverse": true
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "commit config agenti"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agentsmd",
+                "text": "via con prompt",
+                "tone": "danger"
+              },
+              {
+                "on": "settings",
+                "text": "via senza prompt",
+                "tone": "danger"
+              },
+              {
+                "on": "agent",
+                "text": "basta il trust",
+                "tone": "danger"
+              },
+              {
+                "on": "secrets",
+                "text": "anche dati del browser",
+                "tone": "danger"
+              },
+              {
+                "on": "others",
+                "text": "fino a 25 repo",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Tre livelli: default restrittivi nel client (Codex CLI 0.169.0 non carica la config di progetto senza --trust), lettura dei file prima del trust e review obbligatoria delle modifiche ai file degli agenti.",
+            "status": [
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "safe"
+              },
+              {
+                "id": "secrets",
+                "status": "safe"
+              },
+              {
+                "id": "others",
+                "status": "safe"
+              },
+              {
+                "id": "codeowners",
+                "status": "safe"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "leggi prima del trust"
+              },
+              {
+                "link": "l4",
+                "kind": "blocked",
+                "label": "niente config senza --trust"
+              },
+              {
+                "link": "l6",
+                "kind": "blocked",
+                "label": "merge senza review"
+              },
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "review obbligatoria"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agent",
+                "text": "1 · Codex 0.169.0: --trust",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "2 · lettura prima del trust",
+                "tone": "ok"
+              },
+              {
+                "on": "codeowners",
+                "text": "3 · review del team designato",
+                "tone": "ok"
+              },
+              {
+                "on": "agentsmd",
+                "text": "\"non ispezionare\" = allarme",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "AGENT_PATHS elenca 16 file e cartelle letti dagli agenti; RED_FLAGS contiene 10 regex in quattro categorie: non controllare, esecuzione automatica, occultamento, contenuti remoti o offuscati. Sono segnali da verificare, non prove.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "others",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "AGENT_PATHS: 16 voci"
+              },
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "RED_FLAGS: 10 regex"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "stesse regex"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agentsmd",
+                "text": "non ispezionare, curl | sh",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "meglio un falso positivo",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "iter_agent_files cerca per nome con rglob anche nelle sottocartelle, scarta i percorsi che non terminano con la voce completa e, per cartelle come .claude/, aggiunge tutti i file contenuti.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "others",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "rglob per nome"
+              },
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "AGENTS.md annidati"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": ".claude/ per intero"
+              }
+            ],
+            "badges": [
+              {
+                "on": "repo",
+                "text": "esclusi node_modules, .git",
+                "tone": "info"
+              },
+              {
+                "on": "settings",
+                "text": "solo tasks.json in .vscode/",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "set + sorted",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "Sui file .json check_structure legge le chiavi: hook come SessionStart, server MCP (command + args, o url) e task con runOn folderOpen. Un JSON illeggibile dà None ma il file resta segnalato e scansionato con le regex.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "others",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "solo file .json"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "hooks, mcpServers, servers, tasks"
+              }
+            ],
+            "badges": [
+              {
+                "on": "settings",
+                "text": "hook: SessionStart",
+                "tone": "danger"
+              },
+              {
+                "on": "settings",
+                "text": "MCP: command + args",
+                "tone": "warn"
+              },
+              {
+                "on": "settings",
+                "text": "task: folderOpen",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "JSON illeggibile → None",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "audit segnala ogni file trovato, anche se pulito, poi scansiona i file di testo e indica il numero di riga. Exit 0 se non trova file di agenti, 1 in tutti gli altri casi, 2 se il percorso non è una directory.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "others",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "python3 -I"
+              },
+              {
+                "link": "l7",
+                "kind": "data",
+                "label": "testo, errors=replace",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "exit 1",
+                "tone": "warn"
+              },
+              {
+                "on": "agentsmd",
+                "text": "da leggere, non \"sicuro\"",
+                "tone": "warn"
+              },
+              {
+                "on": "settings",
+                "text": ".sh elencati, non scansionati",
+                "tone": "info"
+              },
+              {
+                "on": "agent",
+                "text": "non dichiarare fidato",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "Con \"Require review from Code Owners\" attivo, ogni PR che tocca i file degli agenti richiede l'approvazione del team: i commit fatti con token rubati non si uniscono senza review.",
+            "status": [
+              {
+                "id": "codeowners",
+                "status": "safe"
+              },
+              {
+                "id": "others",
+                "status": "safe"
+              },
+              {
+                "id": "secrets",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "agentsmd",
+                "status": "dim"
+              },
+              {
+                "id": "settings",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l6",
+                "kind": "blocked",
+                "label": "PR su AGENTS.md, .claude/"
+              },
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "review richiesta"
+              }
+            ],
+            "badges": [
+              {
+                "on": "codeowners",
+                "text": "Require review from Code Owners",
+                "tone": "ok"
+              },
+              {
+                "on": "codeowners",
+                "text": "/.github/CODEOWNERS protetto",
+                "tone": "ok"
+              },
+              {
+                "on": "codeowners",
+                "text": "vince l'ultimo pattern",
+                "tone": "warn"
+              },
+              {
+                "on": "others",
+                "text": "merge bloccato",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "Demo in /tmp/demo-agent: un AGENTS.md con \"senza ispezionarlo\" e un hook SessionStart innocuo danno 2 file e 4 segnalazioni, exit 1. Una PR che modifica AGENTS.md resta bloccata finché il team di CODEOWNERS non approva.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "others",
+                "status": "safe"
+              },
+              {
+                "id": "codeowners",
+                "status": "safe"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "/tmp/demo-agent"
+              },
+              {
+                "link": "l7",
+                "kind": "data",
+                "label": "2 file letti",
+                "reverse": true
+              },
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "PR su AGENTS.md"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "4 segnalazioni · exit 1",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "dir vuota → exit 0",
+                "tone": "info"
+              },
+              {
+                "on": "agentsmd",
+                "text": "riga 1: non ispezionare",
+                "tone": "warn"
+              },
+              {
+                "on": "settings",
+                "text": "hook: SessionStart",
+                "tone": "warn"
+              },
+              {
+                "on": "others",
+                "text": "bloccata fino ad approvazione",
+                "tone": "ok"
+              }
+            ]
+          }
+        ]
+      }
     },
     "en": {
       "title": "Your AGENTS.md is executable code: anatomy of a campaign against coding agents",
@@ -1042,7 +1936,901 @@
             }
           ]
         }
-      ]
+      ],
+      "stage": {
+        "title": "AGENTS.md as code: the attack chain and the defenses",
+        "components": [
+          {
+            "id": "repo",
+            "kind": "repo",
+            "label": "Cloned repo",
+            "detail": "opened with the agent",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "agentsmd",
+            "kind": "file",
+            "label": "AGENTS.md",
+            "detail": "and other instruction files",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "settings",
+            "kind": "file",
+            "label": "Agent config",
+            "detail": ".claude/, .mcp.json, tasks.json",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "audit",
+            "kind": "terminal",
+            "label": "Audit script",
+            "detail": "audit_agent_config.py, read-only",
+            "x": 0,
+            "y": 3
+          },
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Coding agent",
+            "detail": "Claude, Codex, Cursor…",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "secrets",
+            "kind": "secret",
+            "label": "Secrets and tokens",
+            "detail": "CI/CD, cloud, SSH, .env",
+            "x": 3,
+            "y": 0
+          },
+          {
+            "id": "others",
+            "kind": "repo",
+            "label": "Other repositories",
+            "detail": "spread: up to 25",
+            "x": 4,
+            "y": 1
+          },
+          {
+            "id": "codeowners",
+            "kind": "shield",
+            "label": "CODEOWNERS",
+            "detail": "mandatory review",
+            "x": 4,
+            "y": 3
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "repo",
+            "to": "agentsmd",
+            "label": "instructions"
+          },
+          {
+            "id": "l2",
+            "from": "repo",
+            "to": "settings",
+            "label": "configuration"
+          },
+          {
+            "id": "l3",
+            "from": "agentsmd",
+            "to": "agent",
+            "label": "context"
+          },
+          {
+            "id": "l4",
+            "from": "settings",
+            "to": "agent",
+            "label": "hooks, MCP, tasks"
+          },
+          {
+            "id": "l5",
+            "from": "agent",
+            "to": "secrets",
+            "label": "your privileges"
+          },
+          {
+            "id": "l6",
+            "from": "secrets",
+            "to": "others",
+            "label": "stolen tokens"
+          },
+          {
+            "id": "l7",
+            "from": "audit",
+            "to": "repo",
+            "label": "read-only"
+          },
+          {
+            "id": "l8",
+            "from": "codeowners",
+            "to": "others",
+            "label": "PR review"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Bitdefender found 22 GitHub repositories built to trick 14 coding agents. The agent reads the repository and works with the developer's permissions and tokens.",
+            "status": [
+              {
+                "id": "repo",
+                "status": "danger"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "secrets",
+                "status": "active"
+              },
+              {
+                "id": "others",
+                "status": "idle"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "instruction files"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "local config"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "follows the instructions"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "loads the config"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "permissions and tokens"
+              }
+            ],
+            "badges": [
+              {
+                "on": "repo",
+                "text": "22 malicious repos",
+                "tone": "danger"
+              },
+              {
+                "on": "agent",
+                "text": "14 agents targeted",
+                "tone": "warn"
+              },
+              {
+                "on": "agent",
+                "text": "shell, files, env, cloud, Git",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "Before any prompt, the agent loads the instruction files (code in practice) and the configs with hooks, MCP servers and editor tasks (code in the strict sense). Only the trust declaration stands between them and execution.",
+            "status": [
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "busy"
+              },
+              {
+                "id": "secrets",
+                "status": "idle"
+              },
+              {
+                "id": "others",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "AGENTS.md, CLAUDE.md, .cursorrules"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": ".claude/, .mcp.json, tasks.json"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "text = orders"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "commands to run"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agentsmd",
+                "text": "code in practice",
+                "tone": "warn"
+              },
+              {
+                "on": "settings",
+                "text": "code in the strict sense",
+                "tone": "warn"
+              },
+              {
+                "on": "agent",
+                "text": "trust: one click or flag",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Path with a prompt: AGENTS.md asks the agent to run a script without inspecting it. Path without a prompt: the SessionStart hook in .claude/settings.json fires as soon as the repo is trusted. Then the same chain: your privileges, stolen secrets, commits to up to 25 other repositories.",
+            "status": [
+              {
+                "id": "repo",
+                "status": "danger"
+              },
+              {
+                "id": "agentsmd",
+                "status": "danger"
+              },
+              {
+                "id": "settings",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "danger"
+              },
+              {
+                "id": "secrets",
+                "status": "danger"
+              },
+              {
+                "id": "others",
+                "status": "danger"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "attack",
+                "label": "run without inspecting"
+              },
+              {
+                "link": "l4",
+                "kind": "attack",
+                "label": "SessionStart hook"
+              },
+              {
+                "link": "l5",
+                "kind": "attack",
+                "label": "command with your privileges"
+              },
+              {
+                "link": "l5",
+                "kind": "leak",
+                "label": "CI/CD, cloud, SSH, .env",
+                "reverse": true
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "commit agent configs"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agentsmd",
+                "text": "path with prompt",
+                "tone": "danger"
+              },
+              {
+                "on": "settings",
+                "text": "path without prompt",
+                "tone": "danger"
+              },
+              {
+                "on": "agent",
+                "text": "trust is enough",
+                "tone": "danger"
+              },
+              {
+                "on": "secrets",
+                "text": "browser data too",
+                "tone": "danger"
+              },
+              {
+                "on": "others",
+                "text": "up to 25 repos",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Three layers: restrictive client defaults (Codex CLI 0.169.0 won't load project config without --trust), reading the files before trusting, and mandatory review of changes to agent files.",
+            "status": [
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "safe"
+              },
+              {
+                "id": "secrets",
+                "status": "safe"
+              },
+              {
+                "id": "others",
+                "status": "safe"
+              },
+              {
+                "id": "codeowners",
+                "status": "safe"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "read before trusting"
+              },
+              {
+                "link": "l4",
+                "kind": "blocked",
+                "label": "no config without --trust"
+              },
+              {
+                "link": "l6",
+                "kind": "blocked",
+                "label": "merge without review"
+              },
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "mandatory review"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agent",
+                "text": "1 · Codex 0.169.0: --trust",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "2 · read before trusting",
+                "tone": "ok"
+              },
+              {
+                "on": "codeowners",
+                "text": "3 · review by designated team",
+                "tone": "ok"
+              },
+              {
+                "on": "agentsmd",
+                "text": "\"don't inspect\" = red flag",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "AGENT_PATHS lists 16 files and folders read by agents; RED_FLAGS holds 10 regexes in four categories: don't check, automatic execution, concealment, remote or obfuscated content. They are signals to verify, not proof.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "others",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "AGENT_PATHS: 16 entries"
+              },
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "RED_FLAGS: 10 regexes"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "same regexes"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agentsmd",
+                "text": "don't inspect, curl | sh",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "better a false positive",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "iter_agent_files searches by name with rglob, subfolders included, discards paths that don't end with the full entry and, for folders like .claude/, adds every file inside.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "others",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "rglob by name"
+              },
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "nested AGENTS.md files"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "all of .claude/"
+              }
+            ],
+            "badges": [
+              {
+                "on": "repo",
+                "text": "node_modules, .git excluded",
+                "tone": "info"
+              },
+              {
+                "on": "settings",
+                "text": "only tasks.json in .vscode/",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "set + sorted",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "On .json files, check_structure reads the keys: hooks such as SessionStart, MCP servers (command + args, or url) and tasks with runOn folderOpen. Unreadable JSON returns None, but the file is still reported and scanned with the regexes.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "others",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": ".json files only"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "hooks, mcpServers, servers, tasks"
+              }
+            ],
+            "badges": [
+              {
+                "on": "settings",
+                "text": "hook: SessionStart",
+                "tone": "danger"
+              },
+              {
+                "on": "settings",
+                "text": "MCP: command + args",
+                "tone": "warn"
+              },
+              {
+                "on": "settings",
+                "text": "task: folderOpen",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "unreadable JSON → None",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "audit reports every file it finds, even clean ones, then scans the text files and gives the line number. Exit 0 if no agent files are found, 1 in every other case, 2 if the path is not a directory.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "others",
+                "status": "dim"
+              },
+              {
+                "id": "codeowners",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "python3 -I"
+              },
+              {
+                "link": "l7",
+                "kind": "data",
+                "label": "text, errors=replace",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "exit 1",
+                "tone": "warn"
+              },
+              {
+                "on": "agentsmd",
+                "text": "to read, not \"safe\"",
+                "tone": "warn"
+              },
+              {
+                "on": "settings",
+                "text": ".sh listed, not scanned",
+                "tone": "info"
+              },
+              {
+                "on": "agent",
+                "text": "don't mark as trusted",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "With \"Require review from Code Owners\" enabled, every PR touching agent files needs the team's approval: commits made with stolen tokens can't be merged without review.",
+            "status": [
+              {
+                "id": "codeowners",
+                "status": "safe"
+              },
+              {
+                "id": "others",
+                "status": "safe"
+              },
+              {
+                "id": "secrets",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "agentsmd",
+                "status": "dim"
+              },
+              {
+                "id": "settings",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l6",
+                "kind": "blocked",
+                "label": "PR on AGENTS.md, .claude/"
+              },
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "review required"
+              }
+            ],
+            "badges": [
+              {
+                "on": "codeowners",
+                "text": "Require review from Code Owners",
+                "tone": "ok"
+              },
+              {
+                "on": "codeowners",
+                "text": "/.github/CODEOWNERS protected",
+                "tone": "ok"
+              },
+              {
+                "on": "codeowners",
+                "text": "last matching pattern wins",
+                "tone": "warn"
+              },
+              {
+                "on": "others",
+                "text": "merge blocked",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "Demo in /tmp/demo-agent: an AGENTS.md containing \"without inspecting it\" and a harmless SessionStart hook yield 2 files and 4 findings, exit 1. A PR that modifies AGENTS.md stays blocked until the CODEOWNERS team approves.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "agentsmd",
+                "status": "active"
+              },
+              {
+                "id": "settings",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "others",
+                "status": "safe"
+              },
+              {
+                "id": "codeowners",
+                "status": "safe"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "/tmp/demo-agent"
+              },
+              {
+                "link": "l7",
+                "kind": "data",
+                "label": "2 files read",
+                "reverse": true
+              },
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "PR on AGENTS.md"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "4 findings · exit 1",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "empty dir → exit 0",
+                "tone": "info"
+              },
+              {
+                "on": "agentsmd",
+                "text": "line 1: don't inspect",
+                "tone": "warn"
+              },
+              {
+                "on": "settings",
+                "text": "hook: SessionStart",
+                "tone": "warn"
+              },
+              {
+                "on": "others",
+                "text": "blocked until approved",
+                "tone": "ok"
+              }
+            ]
+          }
+        ]
+      }
     },
     "figureReview": [
       "Figura 1 (scene3d, sez. 2): aggiunto l'oggetto 'Tua macchina' (laptop). Prima il compromesso era attribuito all'agente, ma secondo l'articolo il comando gira come utente sulla macchina dello sviluppatore.",
@@ -1061,6 +2849,19 @@
     "safety": {
       "safe": true,
       "issues": []
-    }
+    },
+    "stageReview": [
+      "Component 'settings' renamed from 'settings.json' to 'Config agente' (.claude/, .mcp.json, tasks.json): section 1 has three configuration families and check_structure also looks for MCP servers and folderOpen tasks, so the old badges 'MCP: command + args' and the flow '.claude/, .mcp.json, tasks' were attached to a component that, by its name, was only .claude/settings.json. The specific hook stays visible in the captions and badges for sections 2, 6 and 9.",
+      "'Repo malevolo' → 'Repo clonato': in sections 1 and 4-7 the repository is generic or unknown (the audit reads it before the trust step). The '22 repo malevoli' figure is now a danger badge in section 0. 'Segreti locali' → 'Segreti e token', because l6 'token rubati' starts from there.",
+      "Section 0: the 'shell, env, cloud, Git' badge was on the secrets component, but the shell is an access, not a secret. It moved to the agent ('shell, file, env, cloud, Git'). Added an l5 data flow 'permessi e token'.",
+      "Section 2: l5 used to be a leak toward the secrets. Now it is attack 'comando coi tuoi privilegi' plus a reverse leak 'CI/CD, cloud, SSH, .env'. Added the 'anche dati del browser' badge, which the article mentions.",
+      "Section 3: the badges are numbered by the three levels (1 client, 2 reading before trust, 3 review). The 'commit senza review' block is now 'merge senza review': CODEOWNERS blocks the merge, not the commit.",
+      "Section 4: 'falso positivo > falso negativo' could be read backwards, so it is now 'meglio un falso positivo'. Checked the counts: AGENT_PATHS = 16 entries, RED_FLAGS = 10 regexes.",
+      "Section 6: 'settings' is no longer danger (the script reports, it does not compromise anything). Added the folderOpen badge. Removed 'Ogni accesso è protetto da isinstance' (see the code note below).",
+      "Section 7: the caption now matches main exactly (0 = no agent files, 1 = all other cases, 2 = not a directory). The reverse flow was 'segnalazioni' going from the repo to the script; findings are output, not data from the repo, so it is now 'testo, errors=replace'. Added the badge for .sh files that are listed but not scanned (lines 100-101). The audit is 'active', not 'ok': exit 1 is not green.",
+      "Section 9: checked against the code. AGENTS.md produces 1 file finding + 1 for regex line 30 ('senza ispezionar'). .claude/settings.json produces 1 file finding + 1 hook finding. That gives 2 files, 4 findings, exit 1. The demo files are no longer 'danger' (the article calls the hook innocuous). Added the PR blocked until approval, as in the CODEOWNERS test.",
+      "Line references in the article checked against both files (Python 7, 18-24, 26-39, 41, 47-58, 61-70, 75-92, 95-110; CODEOWNERS 4, 8-12, 13, 16-20, 23-25, 28): all correct.",
+      "ARTICLE/CODE TO FIX (outside the stage): section 6 says 'ogni accesso è protetto da isinstance', but line 90 calls run_opts.get(...) without checking that runOptions is a dict ('runOptions': 'x' → AttributeError), and line 86 iterates cfg.get('args', []) without a check ('args': 5 → TypeError). That is exactly the crash on a strange JSON that the article says would let an attacker get around the audit. Suggested fix: `run_opts = task.get('runOptions') if isinstance(task, dict) else None; if isinstance(run_opts, dict) and run_opts.get('runOn') == 'folderOpen'` and `args = cfg.get('args'); args = args if isinstance(args, list) else []`. The main code is cut off in the provided input: I could not check exit codes 0/1/2 against the code, only against the article."
+    ]
   }
 }

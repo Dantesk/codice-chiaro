@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface CodeFile {
   filename: string;
@@ -17,38 +17,16 @@ export interface CodeRef {
   note: string;
 }
 
-/**
- * Sticky code panel that follows the reading: when a section scrolls into view,
- * its file opens and the lines it explains light up.
- */
-export function GuidedCode({ files, refs, labels }: { files: CodeFile[]; refs: CodeRef[]; labels: { copy: string; copied: string; lines: string } }) {
-  const [active, setActive] = useState<CodeRef | null>(refs[0] ?? null);
-  const [file, setFile] = useState(refs[0]?.file ?? files[0]?.filename);
+/** Code panel driven by the stage: opens the file of the current section and lights up its lines. */
+export function GuidedCode({ files, active, labels }: { files: CodeFile[]; active: CodeRef | null; labels: { copy: string; copied: string; lines: string } }) {
+  // a file picked by hand wins until the reading moves to another code section
+  const [manual, setManual] = useState<{ file: string; for: CodeRef | null } | null>(null);
   const [copied, setCopied] = useState(false);
   const body = useRef<HTMLDivElement>(null);
+  const file = manual && manual.for === active ? manual.file : (active?.file ?? files[0]?.filename);
   const current = files.find((f) => f.filename === file) ?? files[0];
+  const range = active && active.file === current?.filename ? [active.from, active.to] : null;
 
-  // follow the article: the section in the middle of the viewport drives the panel
-  useEffect(() => {
-    const els = refs.map((r) => document.getElementById(`s-${r.section}`)).filter(Boolean) as HTMLElement[];
-    const io = new IntersectionObserver(
-      (entries) => {
-        const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (!seen) return;
-        const ref = refs.find((r) => `s-${r.section}` === seen.target.id);
-        if (ref) {
-          setActive(ref);
-          setFile(ref.file);
-        }
-      },
-      { rootMargin: "-35% 0px -55% 0px" },
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [refs]);
-
-  // highlight the lines and bring them into view inside the panel
-  const range = useMemo(() => (active && active.file === current?.filename ? [active.from, active.to] : null), [active, current]);
   useEffect(() => {
     const el = body.current;
     if (!el) return;
@@ -59,14 +37,14 @@ export function GuidedCode({ files, refs, labels }: { files: CodeFile[]; refs: C
       if (first) el.scrollTo({ top: first.offsetTop - 60, behavior: "smooth" });
     }
     el.dataset.dim = range ? "1" : "";
-  }, [range, current]);
+  }, [range?.[0], range?.[1], current]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!current) return null;
   return (
     <div className="guided">
       <div className="guided-tabs" role="tablist">
         {files.map((f) => (
-          <button key={f.filename} role="tab" aria-selected={f.filename === current.filename} className={f.filename === current.filename ? "on" : ""} onClick={() => setFile(f.filename)}>
+          <button key={f.filename} role="tab" aria-selected={f.filename === current.filename} className={f.filename === current.filename ? "on" : ""} onClick={() => setManual({ file: f.filename, for: active })}>
             {f.filename.split("/").pop()}
           </button>
         ))}

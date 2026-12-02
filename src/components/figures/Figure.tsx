@@ -1,13 +1,10 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Figure as FigureData } from "@/lib/content";
 import { ChartView } from "./ChartView";
 import { SequenceView } from "./SequenceView";
 
-// WebGL only in the browser, and only once the figure is about to be seen
-const SceneView = dynamic(() => import("./SceneView").then((m) => m.SceneView), { ssr: false, loading: () => <div className="fig-loading" /> });
 
 export interface FigureLabels {
   play: string;
@@ -21,7 +18,7 @@ export interface FigureLabels {
 
 /** A figure with optional step-by-step playback (scenes and sequence diagrams). */
 export function Figure({ fig, labels, index, lang }: { fig: FigureData; labels: FigureLabels; index: number; lang: string }) {
-  const steps = fig.kind === "scene3d" ? fig.steps.map((s) => s.caption) : fig.kind === "sequence" ? fig.messages.map((m) => m.caption) : [];
+  const steps = fig.kind === "sequence" ? fig.messages.map((m) => m.caption) : [];
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [seen, setSeen] = useState(false);
@@ -48,7 +45,6 @@ export function Figure({ fig, labels, index, lang }: { fig: FigureData; labels: 
   // step 0 = the initial state, step k = after the k-th event
   const current = Math.max(0, step - 1);
   let body: ReactNode = null;
-  if (fig.kind === "scene3d") body = seen ? <SceneView fig={fig} step={step} /> : <div className="fig-loading" />;
   if (fig.kind === "sequence") body = <SequenceView fig={fig} step={step} />;
   if (fig.kind === "chart") body = <ChartView fig={fig} visible={seen} lang={lang} />;
 
@@ -57,7 +53,6 @@ export function Figure({ fig, labels, index, lang }: { fig: FigureData; labels: 
       <div className="fig-head">
         <span className="fig-n">FIG. {index + 1}</span>
         <span className="fig-title">{fig.title}</span>
-        {fig.kind === "scene3d" && <span className="fig-hint">{labels.drag}</span>}
       </div>
       <div className="fig-body">{body}</div>
       {steps.length > 0 && (

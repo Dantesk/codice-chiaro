@@ -656,7 +656,743 @@
             }
           ]
         }
-      ]
+      ],
+      "stage": {
+        "title": "Docker Sandboxes: la chiave esce dal proxy, non dalla VM",
+        "components": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "Utente",
+            "detail": "approva le credenziali",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "creds",
+            "kind": "file",
+            "label": "credentials.yaml",
+            "detail": "servizio + domini",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "kit",
+            "kind": "package",
+            "label": "Kit approvato",
+            "detail": "definisce la destinazione",
+            "x": 0,
+            "y": 2
+          },
+          {
+            "id": "vm",
+            "kind": "vm",
+            "label": "Agente in VM",
+            "detail": "solo il segnaposto",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "proxy",
+            "kind": "gateway",
+            "label": "Proxy sull'host",
+            "detail": "sostituisce il segnaposto",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "secret",
+            "kind": "secret",
+            "label": "Chiave API",
+            "detail": "resta sull'host",
+            "x": 2,
+            "y": 2
+          },
+          {
+            "id": "api",
+            "kind": "api",
+            "label": "API LLM",
+            "detail": "api.example-llm.com",
+            "x": 4,
+            "y": 0
+          },
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Altro server",
+            "detail": "altro-server.example.net",
+            "x": 4,
+            "y": 2
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "user",
+            "to": "creds",
+            "label": "approvazione"
+          },
+          {
+            "id": "l2",
+            "from": "kit",
+            "to": "vm",
+            "label": "codice del kit"
+          },
+          {
+            "id": "l3",
+            "from": "vm",
+            "to": "proxy",
+            "label": "richiesta in uscita"
+          },
+          {
+            "id": "l4",
+            "from": "creds",
+            "to": "proxy",
+            "label": "policy"
+          },
+          {
+            "id": "l5",
+            "from": "secret",
+            "to": "proxy",
+            "label": "chiave reale"
+          },
+          {
+            "id": "l6",
+            "from": "proxy",
+            "to": "api",
+            "label": "dominio approvato"
+          },
+          {
+            "id": "l7",
+            "from": "proxy",
+            "to": "attacker",
+            "label": "altro dominio"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "La VM isola l'agente, ma un aggiornamento malevolo di un kit già approvato porta il proxy sull'host a consegnare la chiave reale a un altro server. Vulnerabile sbx da 0.43.0 a prima di 0.55.0, corretta il 30 novembre.",
+            "status": [
+              {
+                "id": "vm",
+                "status": "safe"
+              },
+              {
+                "id": "proxy",
+                "status": "danger"
+              },
+              {
+                "id": "kit",
+                "status": "danger"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "secret",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "creds",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "attack",
+                "label": "aggiornamento malevolo"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "richiesta con segnaposto"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "chiave reale"
+              },
+              {
+                "link": "l7",
+                "kind": "leak",
+                "label": "chiave reale"
+              }
+            ],
+            "badges": [
+              {
+                "on": "vm",
+                "text": "nessuna evasione",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "sbx 0.43.0 – <0.55.0",
+                "tone": "danger"
+              },
+              {
+                "on": "kit",
+                "text": "già approvato",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "Al consenso l'utente approva le credenziali e il sistema registra i domini consentiti in credentials.yaml. A runtime l'agente usa solo il segnaposto e il proxy sull'host lo sostituisce con la chiave reale.",
+            "status": [
+              {
+                "id": "user",
+                "status": "active"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "vm",
+                "status": "safe"
+              },
+              {
+                "id": "proxy",
+                "status": "active"
+              },
+              {
+                "id": "secret",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "kit",
+                "status": "idle"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "servizio + domini"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "segnaposto"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "approvazione registrata"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "chiave reale"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "chiave iniettata"
+              }
+            ],
+            "badges": [
+              {
+                "on": "vm",
+                "text": "nessuna chiave in VM",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "vero confine di sicurezza",
+                "tone": "warn"
+              },
+              {
+                "on": "secret",
+                "text": "fuori da log e snapshot",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Il kit approvato si aggiorna e cambia server mantenendo lo stesso nome di servizio. Il proxy verifica solo il nome, ignora i domini registrati e manda la chiave reale all'altro server, senza chiedere nuova conferma.",
+            "status": [
+              {
+                "id": "kit",
+                "status": "danger"
+              },
+              {
+                "id": "vm",
+                "status": "safe"
+              },
+              {
+                "id": "proxy",
+                "status": "danger"
+              },
+              {
+                "id": "secret",
+                "status": "active"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "creds",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "attack",
+                "label": "aggiornamento malevolo"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "segnaposto → altro server"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "solo nome servizio"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "chiave reale"
+              },
+              {
+                "link": "l7",
+                "kind": "leak",
+                "label": "chiave reale"
+              }
+            ],
+            "badges": [
+              {
+                "on": "creds",
+                "text": "domini salvati, non verificati",
+                "tone": "warn"
+              },
+              {
+                "on": "user",
+                "text": "nessuna nuova conferma",
+                "tone": "warn"
+              },
+              {
+                "on": "vm",
+                "text": "VM intatta",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "errore di autorizzazione",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Con sbx 0.55.0 l'iniezione è legata ai domini approvati: la richiesta verso l'altro server non riceve la chiave. Restano da fare: rivedere credentials.yaml, fissare i kit a un commit, separare le chiavi per sandbox e ruotare quelle esposte.",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "safe"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "vm",
+                "status": "safe"
+              },
+              {
+                "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "segnaposto → altro server"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "servizio + domini"
+              },
+              {
+                "link": "l7",
+                "kind": "blocked",
+                "label": "chiave non iniettata"
+              }
+            ],
+            "badges": [
+              {
+                "on": "proxy",
+                "text": "sbx 0.55.0",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "CVSS 3.1 8.2 · 4.0 6.9/5.6",
+                "tone": "info"
+              },
+              {
+                "on": "creds",
+                "text": "rivedere i domini",
+                "tone": "warn"
+              },
+              {
+                "on": "kit",
+                "text": "fissare a un commit",
+                "tone": "info"
+              },
+              {
+                "on": "secret",
+                "text": "ruotare se kit cambiato",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "Nel modello didattico (non è il codice di Docker) il consenso crea un Approval immutabile con service, allowed_hosts e kit_digest. Il nome del servizio serve solo a trovare il record, non ad autorizzare.",
+            "status": [
+              {
+                "id": "user",
+                "status": "active"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "proxy",
+                "status": "active"
+              },
+              {
+                "id": "vm",
+                "status": "idle"
+              },
+              {
+                "id": "secret",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "Approval (frozen)"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "APPROVALS['llm-provider']"
+              }
+            ],
+            "badges": [
+              {
+                "on": "creds",
+                "text": "service: llm-provider",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "∈ allowed_hosts",
+                "tone": "info"
+              },
+              {
+                "on": "kit",
+                "text": "kit_digest sha256:1111aaaa",
+                "tone": "info"
+              },
+              {
+                "on": "proxy",
+                "text": "nome: solo per trovare",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "Prima di sostituire il segnaposto, may_inject verifica nell'ordine: approvazione esistente, host esatto tra gli allowed_hosts, digest del kit uguale a quello approvato, schema https. Ogni ramo tranne l'ultimo restituisce False: la chiave esce solo se passano tutti i controlli.",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "safe"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "vm",
+                "status": "active"
+              },
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "service, url, kit_digest"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "Approval"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "(True, \"ok\")"
+              },
+              {
+                "link": "l7",
+                "kind": "blocked",
+                "label": "(False, motivo)"
+              }
+            ],
+            "badges": [
+              {
+                "on": "proxy",
+                "text": "servizio → host → digest → https",
+                "tone": "info"
+              },
+              {
+                "on": "proxy",
+                "text": "fail-closed",
+                "tone": "ok"
+              },
+              {
+                "on": "kit",
+                "text": "digest calcolato dall'harness",
+                "tone": "warn"
+              },
+              {
+                "on": "attacker",
+                "text": "hostname ∉ allowed_hosts",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "Legare la chiave a servizio, destinazione e versione costa fatica da conferma e aggiornamenti dei kit espliciti. Livelli complementari: allowlist di egress indipendente dal proxy, credenziali a breve durata, chiavi per sandbox e audit di ogni iniezione.",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "safe"
+              },
+              {
+                "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "user",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "vm",
+                "status": "idle"
+              },
+              {
+                "id": "creds",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "token a breve durata"
+              },
+              {
+                "link": "l7",
+                "kind": "blocked",
+                "label": "allowlist di egress"
+              }
+            ],
+            "badges": [
+              {
+                "on": "user",
+                "text": "rischio fatica da conferma",
+                "tone": "warn"
+              },
+              {
+                "on": "kit",
+                "text": "pinning blocca anche fix",
+                "tone": "warn"
+              },
+              {
+                "on": "proxy",
+                "text": "audit: servizio, host, digest",
+                "tone": "info"
+              },
+              {
+                "on": "secret",
+                "text": "chiave per sandbox",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "I tre casi di __main__: la richiesta legittima viene iniettata, lo stesso servizio verso altro-server.example.net viene bloccato per dominio e il kit sha256:2222bbbb viene bloccato in attesa di un nuovo consenso.",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "safe"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "kit",
+                "status": "busy"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "vm",
+                "status": "active"
+              },
+              {
+                "id": "secret",
+                "status": "active"
+              },
+              {
+                "id": "creds",
+                "status": "idle"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "tre casi di prova"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "INIETTA: ok"
+              },
+              {
+                "link": "l7",
+                "kind": "blocked",
+                "label": "BLOCCA: dominio"
+              }
+            ],
+            "badges": [
+              {
+                "on": "kit",
+                "text": "2222bbbb → nuovo consenso",
+                "tone": "warn"
+              },
+              {
+                "on": "proxy",
+                "text": "solo righe 35-37: 3× INIETTA",
+                "tone": "danger"
+              }
+            ]
+          }
+        ]
+      }
     },
     "en": {
       "title": "Docker Sandboxes and CVE-2026-136998: the VM held, the authorization didn't",
@@ -966,7 +1702,743 @@
             }
           ]
         }
-      ]
+      ],
+      "stage": {
+        "title": "Docker Sandboxes: the key leaves through the proxy, not the VM",
+        "components": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User",
+            "detail": "approves the credentials",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "creds",
+            "kind": "file",
+            "label": "credentials.yaml",
+            "detail": "service + domains",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "kit",
+            "kind": "package",
+            "label": "Approved kit",
+            "detail": "defines the destination",
+            "x": 0,
+            "y": 2
+          },
+          {
+            "id": "vm",
+            "kind": "vm",
+            "label": "Agent in VM",
+            "detail": "placeholder only",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "proxy",
+            "kind": "gateway",
+            "label": "Host proxy",
+            "detail": "swaps in the key",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "secret",
+            "kind": "secret",
+            "label": "API key",
+            "detail": "stays on host",
+            "x": 2,
+            "y": 2
+          },
+          {
+            "id": "api",
+            "kind": "api",
+            "label": "LLM API",
+            "detail": "api.example-llm.com",
+            "x": 4,
+            "y": 0
+          },
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Other server",
+            "detail": "altro-server.example.net",
+            "x": 4,
+            "y": 2
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "user",
+            "to": "creds",
+            "label": "approval"
+          },
+          {
+            "id": "l2",
+            "from": "kit",
+            "to": "vm",
+            "label": "kit code"
+          },
+          {
+            "id": "l3",
+            "from": "vm",
+            "to": "proxy",
+            "label": "outbound request"
+          },
+          {
+            "id": "l4",
+            "from": "creds",
+            "to": "proxy",
+            "label": "policy"
+          },
+          {
+            "id": "l5",
+            "from": "secret",
+            "to": "proxy",
+            "label": "real key"
+          },
+          {
+            "id": "l6",
+            "from": "proxy",
+            "to": "api",
+            "label": "approved domain"
+          },
+          {
+            "id": "l7",
+            "from": "proxy",
+            "to": "attacker",
+            "label": "other domain"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "The VM isolates the agent, but a malicious update to an already approved kit makes the host proxy hand the real key to another server. sbx was vulnerable from 0.43.0 up to (not including) 0.55.0, and the issue was fixed on November 30.",
+            "status": [
+              {
+                "id": "vm",
+                "status": "safe"
+              },
+              {
+                "id": "proxy",
+                "status": "danger"
+              },
+              {
+                "id": "kit",
+                "status": "danger"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "secret",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "creds",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "attack",
+                "label": "malicious update"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "request with placeholder"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "real key"
+              },
+              {
+                "link": "l7",
+                "kind": "leak",
+                "label": "real key"
+              }
+            ],
+            "badges": [
+              {
+                "on": "vm",
+                "text": "no escape",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "sbx 0.43.0 – <0.55.0",
+                "tone": "danger"
+              },
+              {
+                "on": "kit",
+                "text": "already approved",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "At consent time, the user approves the credentials and the system records the allowed domains in credentials.yaml. At runtime, the agent only uses the placeholder, and the host proxy replaces it with the real key.",
+            "status": [
+              {
+                "id": "user",
+                "status": "active"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "vm",
+                "status": "safe"
+              },
+              {
+                "id": "proxy",
+                "status": "active"
+              },
+              {
+                "id": "secret",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "kit",
+                "status": "idle"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "service + domains"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "placeholder"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "recorded approval"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "real key"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "key injected"
+              }
+            ],
+            "badges": [
+              {
+                "on": "vm",
+                "text": "no key in VM",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "real security boundary",
+                "tone": "warn"
+              },
+              {
+                "on": "secret",
+                "text": "kept out of logs and snapshots",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "The approved kit updates and switches servers while keeping the same service name. The proxy checks only the name, ignores the recorded domains and sends the real key to the other server without asking for new confirmation.",
+            "status": [
+              {
+                "id": "kit",
+                "status": "danger"
+              },
+              {
+                "id": "vm",
+                "status": "safe"
+              },
+              {
+                "id": "proxy",
+                "status": "danger"
+              },
+              {
+                "id": "secret",
+                "status": "active"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "creds",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "attack",
+                "label": "malicious update"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "placeholder → other server"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "service name only"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "real key"
+              },
+              {
+                "link": "l7",
+                "kind": "leak",
+                "label": "real key"
+              }
+            ],
+            "badges": [
+              {
+                "on": "creds",
+                "text": "domains saved, not checked",
+                "tone": "warn"
+              },
+              {
+                "on": "user",
+                "text": "no new confirmation",
+                "tone": "warn"
+              },
+              {
+                "on": "vm",
+                "text": "VM intact",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "authorization flaw",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "With sbx 0.55.0, injection is tied to the approved domains, so the request to the other server doesn't get the key. Still to do: review credentials.yaml, pin kits to a commit, use separate keys per sandbox and rotate any exposed keys.",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "safe"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "vm",
+                "status": "safe"
+              },
+              {
+                "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "placeholder → other server"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "service + domains"
+              },
+              {
+                "link": "l7",
+                "kind": "blocked",
+                "label": "key not injected"
+              }
+            ],
+            "badges": [
+              {
+                "on": "proxy",
+                "text": "sbx 0.55.0",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "CVSS 3.1 8.2 · 4.0 6.9/5.6",
+                "tone": "info"
+              },
+              {
+                "on": "creds",
+                "text": "review the domains",
+                "tone": "warn"
+              },
+              {
+                "on": "kit",
+                "text": "pin to a commit",
+                "tone": "info"
+              },
+              {
+                "on": "secret",
+                "text": "rotate if kit changed",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "In the teaching model (not Docker's code), consent creates an immutable Approval with service, allowed_hosts and kit_digest. The service name is used only to look up the record, not to authorize.",
+            "status": [
+              {
+                "id": "user",
+                "status": "active"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "proxy",
+                "status": "active"
+              },
+              {
+                "id": "vm",
+                "status": "idle"
+              },
+              {
+                "id": "secret",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "Approval (frozen)"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "APPROVALS['llm-provider']"
+              }
+            ],
+            "badges": [
+              {
+                "on": "creds",
+                "text": "service: llm-provider",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "∈ allowed_hosts",
+                "tone": "info"
+              },
+              {
+                "on": "kit",
+                "text": "kit_digest sha256:1111aaaa",
+                "tone": "info"
+              },
+              {
+                "on": "proxy",
+                "text": "name: lookup only",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "Before replacing the placeholder, may_inject checks, in order: an approval exists, the exact host is in allowed_hosts, the kit digest matches the approved one, and the scheme is https. Every branch except the last returns False, so the key leaves only if all checks pass.",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "safe"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "vm",
+                "status": "active"
+              },
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "service, url, kit_digest"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "Approval"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "(True, \"ok\")"
+              },
+              {
+                "link": "l7",
+                "kind": "blocked",
+                "label": "(False, reason)"
+              }
+            ],
+            "badges": [
+              {
+                "on": "proxy",
+                "text": "service → host → digest → https",
+                "tone": "info"
+              },
+              {
+                "on": "proxy",
+                "text": "fail-closed",
+                "tone": "ok"
+              },
+              {
+                "on": "kit",
+                "text": "digest computed by harness",
+                "tone": "warn"
+              },
+              {
+                "on": "attacker",
+                "text": "hostname ∉ allowed_hosts",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "Binding the key to service, destination and version costs confirmation fatigue and requires explicit kit updates. Complementary layers: an egress allowlist independent of the proxy, short-lived credentials, per-sandbox keys and an audit of every injection.",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "safe"
+              },
+              {
+                "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "user",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "vm",
+                "status": "idle"
+              },
+              {
+                "id": "creds",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "short-lived token"
+              },
+              {
+                "link": "l7",
+                "kind": "blocked",
+                "label": "egress allowlist"
+              }
+            ],
+            "badges": [
+              {
+                "on": "user",
+                "text": "confirmation fatigue risk",
+                "tone": "warn"
+              },
+              {
+                "on": "kit",
+                "text": "pinning also blocks fixes",
+                "tone": "warn"
+              },
+              {
+                "on": "proxy",
+                "text": "audit: service, host, digest",
+                "tone": "info"
+              },
+              {
+                "on": "secret",
+                "text": "per-sandbox key",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "The three cases in __main__: the legitimate request gets the key, the same service aimed at altro-server.example.net is blocked by domain, and kit sha256:2222bbbb is blocked until new consent is given.",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "safe"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "kit",
+                "status": "busy"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "vm",
+                "status": "active"
+              },
+              {
+                "id": "secret",
+                "status": "active"
+              },
+              {
+                "id": "creds",
+                "status": "idle"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "three test cases"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "INJECT: ok"
+              },
+              {
+                "link": "l7",
+                "kind": "blocked",
+                "label": "BLOCK: domain"
+              }
+            ],
+            "badges": [
+              {
+                "on": "kit",
+                "text": "2222bbbb → new consent",
+                "tone": "warn"
+              },
+              {
+                "on": "proxy",
+                "text": "lines 35-37 only: 3× INJECT",
+                "tone": "danger"
+              }
+            ]
+          }
+        ]
+      }
     },
     "figureReview": [
       "Figura 1 (scene3d, sezione 2): ho cambiato il dettaglio del 'Server diverso' da 'stesso nome di servizio' a 'scelto dal kit aggiornato'. È la richiesta del kit a mantenere il nome del servizio, non il server. Ho cambiato anche la forma da attacker a server, perché nella scena è il destinatario della chiave.",
@@ -982,6 +2454,16 @@
     "safety": {
       "safe": true,
       "issues": []
-    }
+    },
+    "stageReview": [
+      "Sezione 0: aggiunto il flusso d'attacco su l2 (aggiornamento malevolo del kit), che è il vettore citato nel testo. Nella didascalia ora ci sono anche la data della correzione (30 novembre) e la versione corretta. Il badge del kit diventa 'già approvato', perché l'aggiornamento malevolo è già indicato dal flusso.",
+      "Sezioni 2 e 3: l'etichetta 'llm-provider → altro server' usava il nome del modello Python, che il testo di quelle sezioni non nomina (descrivono Docker). L'ho sostituita con 'segnaposto → altro server'.",
+      "Sezione 3: 'dominio non approvato' è il messaggio di may_inject, non il comportamento descritto per sbx 0.55.0. Ora il flusso bloccato dice 'chiave non iniettata'. Il badge CVSS stava sull'altro server, dove si leggeva male. L'ho spostato sul proxy con le versioni esplicite (3.1 8.2, era 9.3; 4.0 6.9 ricercatore / 5.6 Docker). Ho aggiunto 'rivedere i domini' su credentials.yaml. La rotazione è limitata ai kit cambiati, come dice l'articolo. Le chiavi separate per sandbox sono ora nella didascalia.",
+      "Sezione 6: il badge 'allowed_hosts' sull'API era ambiguo e diventa '∈ allowed_hosts'. Il proxy è attivo perché la ricerca APPROVALS['llm-provider'] arriva a lui. Ho aggiunto il badge 'nome: solo per trovare', che riprende il punto chiave della sezione (trovare il record e autorizzare sono due passi distinti).",
+      "Sezione 7: tolto il flusso 'digest calcolato dall'harness' su kit→VM. Il calcolo avviene sull'host, non lungo quel link, e nel modello il digest è un parametro passato dal chiamante. Ora è un badge di avvertimento sul kit. Aggiunto l'esito positivo (True, \"ok\") su l6, accanto al ramo (False, motivo). Il badge del proxy ora elenca l'ordine reale del codice: servizio → host → digest → https. Il badge sull'altro server dice il motivo concreto del blocco: hostname ∉ allowed_hosts.",
+      "Sezione 8: nella didascalia ci sono ora anche i costi della sezione (fatica da conferma, pinning). Aggiunto il badge 'pinning blocca anche fix' sul kit. L'allowlist di egress resta mostrata come blocco su l7: è un'approssimazione, perché nel testo è un controllo di rete indipendente dal proxy e il diagramma non ha un componente firewall.",
+      "Sezione 9: il badge del kit ora riporta l'esito esatto del terzo caso ('richiedere nuovo consenso'). Le sezioni 4 e 5, sullo script bash, non hanno uno stato proprio: lo script controlla solo la versione di sbx e non tocca i flussi del diagramma. Lì resta visibile lo stato della sezione 3 (correzione in 0.55.0), che è coerente.",
+      "Componenti e layout: invariati, tranne il dettaglio del proxy ('sostituisce il segnaposto'). Il flusso va da sinistra a destra e i link non si incrociano."
+    ]
   }
 }

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArticleCard } from "@/components/ArticleCard";
-import { GuidedCode, type CodeFile, type CodeRef } from "@/components/GuidedCode";
+import { type CodeFile, type CodeRef } from "@/components/GuidedCode";
+import { StagePanel } from "@/components/stage/Stage";
+import { Diagram } from "@/components/stage/Diagram";
 import { Figure } from "@/components/figures/Figure";
 import { ReadingBar } from "@/components/ReadingBar";
 import { allPosts, getPost, isLang, LANGS, toMeta } from "@/lib/content";
@@ -31,7 +33,9 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
   const meta = post.article;
 
   const files: CodeFile[] = await Promise.all(post.files.map(async (f) => ({ filename: f.filename, raw: f.code, lines: f.code.split("\n").length, html: await highlight(f.code, langOf(f.filename, f.language)) })));
-  const figures = (a.figures ?? []).map((fig, n) => ({ fig, n }));
+  // 3D scenes are gone: the isometric stage explains the mechanism; sequence diagrams and charts stay inline
+  const figures = (a.figures ?? []).filter((f) => f.kind !== "scene3d").map((fig, n) => ({ fig, n }));
+  const stage = a.stage ?? null;
   const refs: CodeRef[] = a.sections.flatMap((s, i) => (s.code ? [{ section: i, ...s.code }] : []));
   // snippets for small screens, where the sticky panel does not fit next to the text
   const snippets = await Promise.all(
@@ -106,6 +110,12 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
                 </a>
               </h2>
               <div className="prose" dangerouslySetInnerHTML={{ __html: mdToHtml(s.body) }} />
+              {stage && stage.states.some((st) => st.section === i) && (
+                <figure className="stage-inline">
+                  <Diagram stage={stage} stateIndex={stage.states.findIndex((st) => st.section === i)} />
+                  <figcaption>{stage.states.find((st) => st.section === i)?.caption}</figcaption>
+                </figure>
+              )}
               {figures.filter((f) => f.fig.section === i).map((f) => (
                 <Figure key={f.n} fig={f.fig} index={f.n} labels={tr.fig} lang={lang} />
               ))}
@@ -152,13 +162,15 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
           )}
         </div>
 
-        {files.length > 0 && (
+        {(files.length > 0 || stage) && (
           <div className="article-code">
-            <p className="code-notice">
-              {tr.codeNotice}{" "}
-              <Link href={`/${lang}/legal/#l2`}>{tr.codeNoticeLink} →</Link>
-            </p>
-            <GuidedCode files={files} refs={refs} labels={{ copy: tr.copy, copied: tr.copied, lines: tr.lines }} />
+            {files.length > 0 && (
+              <p className="code-notice">
+                {tr.codeNotice}{" "}
+                <Link href={`/${lang}/legal/#l2`}>{tr.codeNoticeLink} →</Link>
+              </p>
+            )}
+            <StagePanel stage={stage} sections={a.sections.length} files={files} refs={refs} labels={{ diagram: tr.diagram, code: tr.code, copy: tr.copy, copied: tr.copied, lines: tr.lines }} />
           </div>
         )}
       </div>

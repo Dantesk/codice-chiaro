@@ -718,7 +718,833 @@
             }
           ]
         }
-      ]
+      ],
+      "stage": {
+        "title": "Idempotency key su POST /payments con PostgreSQL",
+        "components": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "Cliente",
+            "detail": "Bottega Rapida",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "app",
+            "kind": "phone",
+            "label": "App checkout",
+            "detail": "web/mobile, timeout 10s",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "key",
+            "kind": "key",
+            "label": "Idempotency-Key",
+            "detail": "UUID v4 per intento",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "api",
+            "kind": "server",
+            "label": "API Fastify",
+            "detail": "POST /payments",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "keys",
+            "kind": "database",
+            "label": "idempotency_keys",
+            "detail": "PostgreSQL, PK per merchant",
+            "x": 3,
+            "y": 0
+          },
+          {
+            "id": "payments",
+            "kind": "database",
+            "label": "payments",
+            "detail": "psp_charge_id UNIQUE",
+            "x": 3,
+            "y": 2
+          },
+          {
+            "id": "psp",
+            "kind": "cloud",
+            "label": "PSP esterno",
+            "detail": "FakeProvider, dedup chiave",
+            "x": 4,
+            "y": 1
+          }
+        ],
+        "links": [
+          {
+            "id": "l_user_app",
+            "from": "user",
+            "to": "app",
+            "label": "Paga"
+          },
+          {
+            "id": "l_app_key",
+            "from": "app",
+            "to": "key",
+            "label": "genera e salva"
+          },
+          {
+            "id": "l_app_api",
+            "from": "app",
+            "to": "api",
+            "label": "POST /payments"
+          },
+          {
+            "id": "l_api_keys",
+            "from": "api",
+            "to": "keys",
+            "label": "claim / lookup"
+          },
+          {
+            "id": "l_api_pay",
+            "from": "api",
+            "to": "payments",
+            "label": "persist"
+          },
+          {
+            "id": "l_api_psp",
+            "from": "api",
+            "to": "psp",
+            "label": "charge"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Senza idempotency key: il client va in timeout dopo 10 s mentre il server aspetta ancora il PSP (12-15 s), ripete POST /payments e il server, che non riconosce il retry, addebita una seconda volta.",
+            "status": [
+              {
+                "id": "user",
+                "status": "danger"
+              },
+              {
+                "id": "app",
+                "status": "busy"
+              },
+              {
+                "id": "key",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "danger"
+              },
+              {
+                "id": "keys",
+                "status": "dim"
+              },
+              {
+                "id": "payments",
+                "status": "dim"
+              },
+              {
+                "id": "psp",
+                "status": "busy"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_user_app",
+                "kind": "request",
+                "label": "Paga"
+              },
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "POST ×2 (retry)"
+              },
+              {
+                "link": "l_api_psp",
+                "kind": "request",
+                "label": "charge ×2"
+              }
+            ],
+            "badges": [
+              {
+                "on": "app",
+                "text": "timeout 10 s → retry",
+                "tone": "warn"
+              },
+              {
+                "on": "psp",
+                "text": "risposta in 12-15 s",
+                "tone": "warn"
+              },
+              {
+                "on": "psp",
+                "text": "2 addebiti",
+                "tone": "danger"
+              },
+              {
+                "on": "user",
+                "text": "doppio addebito → rimborso",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "Il client genera la chiave all'apertura del checkout, la salva prima della chiamata e la reinvia identica a ogni retry nell'header Idempotency-Key. Il server esegue la prima richiesta; le successive ricevono il risultato già prodotto.",
+            "status": [
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "safe"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "keys",
+                "status": "idle"
+              },
+              {
+                "id": "payments",
+                "status": "idle"
+              },
+              {
+                "id": "psp",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_app_key",
+                "kind": "data",
+                "label": "UUID v4 al checkout"
+              },
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "Idempotency-Key: k1"
+              }
+            ],
+            "badges": [
+              {
+                "on": "key",
+                "text": "salvata prima della chiamata",
+                "tone": "info"
+              },
+              {
+                "on": "app",
+                "text": "stessa chiave a ogni retry",
+                "tone": "ok"
+              },
+              {
+                "on": "api",
+                "text": "1ª esegue, le altre replay",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Implementazione ingenua con check-then-insert: due richieste concorrenti fanno SELECT, vedono entrambe \"nessuna chiave\" ed entrambe addebitano. Gli altri quattro errori sono segnati sui componenti.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "danger"
+              },
+              {
+                "id": "keys",
+                "status": "danger"
+              },
+              {
+                "id": "payments",
+                "status": "idle"
+              },
+              {
+                "id": "psp",
+                "status": "danger"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "2 richieste concorrenti"
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "request",
+                "label": "SELECT ×2: nessuna chiave"
+              },
+              {
+                "link": "l_api_psp",
+                "kind": "request",
+                "label": "charge ×2"
+              }
+            ],
+            "badges": [
+              {
+                "on": "api",
+                "text": "1. check-then-insert",
+                "tone": "danger"
+              },
+              {
+                "on": "api",
+                "text": "2. crash dopo l'addebito",
+                "tone": "danger"
+              },
+              {
+                "on": "keys",
+                "text": "3. esito incerto salvato",
+                "tone": "warn"
+              },
+              {
+                "on": "keys",
+                "text": "4. stessa chiave, altro payload",
+                "tone": "warn"
+              },
+              {
+                "on": "keys",
+                "text": "5. chiavi globali multi-tenant",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Lo schema: idempotency_keys con PK (merchant_id, idem_key), request_hash, due soli stati e locked_at; payments con psp_charge_id UNIQUE come seconda rete.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "dim"
+              },
+              {
+                "id": "key",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "idle"
+              },
+              {
+                "id": "keys",
+                "status": "active"
+              },
+              {
+                "id": "payments",
+                "status": "safe"
+              },
+              {
+                "id": "psp",
+                "status": "dim"
+              }
+            ],
+            "flows": [],
+            "badges": [
+              {
+                "on": "keys",
+                "text": "PK (merchant_id, idem_key)",
+                "tone": "info"
+              },
+              {
+                "on": "keys",
+                "text": "status: in_progress | completed",
+                "tone": "info"
+              },
+              {
+                "on": "keys",
+                "text": "locked_at NULL = libera",
+                "tone": "info"
+              },
+              {
+                "on": "payments",
+                "text": "psp_charge_id UNIQUE",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "hashRequest ordina ricorsivamente le chiavi del body, aggiunge metodo e rotta e calcola lo SHA-256; nel database finisce solo l'hash.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "keys",
+                "status": "active"
+              },
+              {
+                "id": "payments",
+                "status": "dim"
+              },
+              {
+                "id": "psp",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "body JSON"
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "data",
+                "label": "request_hash (hex)"
+              }
+            ],
+            "badges": [
+              {
+                "on": "api",
+                "text": "SHA-256(POST /payments + body)",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "chiavi ordinate, array invariati",
+                "tone": "info"
+              },
+              {
+                "on": "keys",
+                "text": "solo hash, niente body",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "claim usa un solo INSERT ... ON CONFLICT: la PK serializza le richieste concorrenti. Una ottiene la riga (acquired), le altre ricevono 0 righe e passano a lookup.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "busy"
+              },
+              {
+                "id": "keys",
+                "status": "active"
+              },
+              {
+                "id": "payments",
+                "status": "dim"
+              },
+              {
+                "id": "psp",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "stessa chiave, concorrenti"
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "request",
+                "label": "INSERT ... ON CONFLICT"
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "response",
+                "label": "RETURNING: 1 o 0",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "keys",
+                "text": "in_progress, locked_at",
+                "tone": "info"
+              },
+              {
+                "on": "keys",
+                "text": "lock NULL/scaduto → ripreso",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "rowCount 1 → acquired",
+                "tone": "ok"
+              },
+              {
+                "on": "api",
+                "text": "rowCount 0 → lookup",
+                "tone": "warn"
+              },
+              {
+                "on": "api",
+                "text": "hash prima del replay",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "Il server chiama il PSP con la chiave derivata merchant:key. Se la risposta si perde, release mette locked_at a NULL lasciando in_progress e il client riceve 503 con Retry-After: 2.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "busy"
+              },
+              {
+                "id": "keys",
+                "status": "active"
+              },
+              {
+                "id": "payments",
+                "status": "dim"
+              },
+              {
+                "id": "psp",
+                "status": "busy"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_api_psp",
+                "kind": "request",
+                "label": "merchant_42:k1"
+              },
+              {
+                "link": "l_api_psp",
+                "kind": "blocked",
+                "label": "TransientProviderError",
+                "reverse": true
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "data",
+                "label": "release: locked_at NULL"
+              },
+              {
+                "link": "l_app_api",
+                "kind": "response",
+                "label": "503 Retry-After: 2",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "psp",
+                "text": "addebito già creato",
+                "tone": "warn"
+              },
+              {
+                "on": "keys",
+                "text": "resta in_progress",
+                "tone": "warn"
+              },
+              {
+                "on": "keys",
+                "text": "crash: 409 fino al timeout",
+                "tone": "warn"
+              },
+              {
+                "on": "api",
+                "text": "409 in corso · 422 mismatch",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "Con un esito definitivo, complete apre una transazione: prima UPDATE della chiave a completed (solo se in_progress), poi INSERT in payments. Entrambe o nessuna.",
+            "status": [
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "app",
+                "status": "ok"
+              },
+              {
+                "id": "key",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "keys",
+                "status": "ok"
+              },
+              {
+                "id": "payments",
+                "status": "ok"
+              },
+              {
+                "id": "psp",
+                "status": "ok"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_api_psp",
+                "kind": "response",
+                "label": "chargeId ch_…",
+                "reverse": true
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "data",
+                "label": "1. UPDATE → completed"
+              },
+              {
+                "link": "l_api_pay",
+                "kind": "data",
+                "label": "2. INSERT payments"
+              },
+              {
+                "link": "l_app_api",
+                "kind": "response",
+                "label": "201 Created",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "api",
+                "text": "BEGIN … COMMIT",
+                "tone": "info"
+              },
+              {
+                "on": "keys",
+                "text": "rowCount ≠ 1 → ROLLBACK, lookup",
+                "tone": "warn"
+              },
+              {
+                "on": "payments",
+                "text": "1 riga",
+                "tone": "ok"
+              },
+              {
+                "on": "psp",
+                "text": "declined → 402 salvato",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "Trade-off: TTL delle chiavi (24 h), timeout del lock (30 s), disciplina lato client. In produzione il merchant arriva dall'autenticazione, non dall'header x-merchant-id.",
+            "status": [
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "keys",
+                "status": "active"
+              },
+              {
+                "id": "payments",
+                "status": "idle"
+              },
+              {
+                "id": "psp",
+                "status": "idle"
+              }
+            ],
+            "flows": [],
+            "badges": [
+              {
+                "on": "keys",
+                "text": "KEY_TTL_HOURS = 24",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "LOCK_TIMEOUT_SECONDS = 30",
+                "tone": "info"
+              },
+              {
+                "on": "key",
+                "text": "una per checkout, non per tap",
+                "tone": "warn"
+              },
+              {
+                "on": "api",
+                "text": "x-merchant-id solo demo",
+                "tone": "warn"
+              },
+              {
+                "on": "user",
+                "text": "senza retry preme di nuovo Paga",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "Test after_charge: dopo il 503 il retry riprende il lock rilasciato e richiama il PSP con la stessa chiave derivata. Riceve lo stesso addebito, risponde 201 e in payments c'è una sola riga.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "ok"
+              },
+              {
+                "id": "key",
+                "status": "safe"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "keys",
+                "status": "ok"
+              },
+              {
+                "id": "payments",
+                "status": "ok"
+              },
+              {
+                "id": "psp",
+                "status": "safe"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "retry, stessa chiave"
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "request",
+                "label": "claim: lock ripreso"
+              },
+              {
+                "link": "l_api_psp",
+                "kind": "request",
+                "label": "stessa chiave derivata"
+              },
+              {
+                "link": "l_api_psp",
+                "kind": "response",
+                "label": "stesso addebito",
+                "reverse": true
+              },
+              {
+                "link": "l_api_pay",
+                "kind": "data",
+                "label": "INSERT payments"
+              },
+              {
+                "link": "l_app_api",
+                "kind": "response",
+                "label": "201 Created",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "app",
+                "text": "503 → 201",
+                "tone": "ok"
+              },
+              {
+                "on": "psp",
+                "text": "createdCharges = 1",
+                "tone": "ok"
+              },
+              {
+                "on": "payments",
+                "text": "1 riga",
+                "tone": "ok"
+              },
+              {
+                "on": "api",
+                "text": "concorrenza: 201 + 4×409",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
     },
     "en": {
       "title": "Timeouts, retries and double charges: idempotency keys for a payment API on PostgreSQL",
@@ -1102,7 +1928,833 @@
             }
           ]
         }
-      ]
+      ],
+      "stage": {
+        "title": "Idempotency key on POST /payments with PostgreSQL",
+        "components": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "Customer",
+            "detail": "Bottega Rapida",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "app",
+            "kind": "phone",
+            "label": "Checkout app",
+            "detail": "web/mobile, 10s timeout",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "key",
+            "kind": "key",
+            "label": "Idempotency-Key",
+            "detail": "UUID v4 per attempt",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "api",
+            "kind": "server",
+            "label": "Fastify API",
+            "detail": "POST /payments",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "keys",
+            "kind": "database",
+            "label": "idempotency_keys",
+            "detail": "PostgreSQL, per-merchant PK",
+            "x": 3,
+            "y": 0
+          },
+          {
+            "id": "payments",
+            "kind": "database",
+            "label": "payments",
+            "detail": "psp_charge_id UNIQUE",
+            "x": 3,
+            "y": 2
+          },
+          {
+            "id": "psp",
+            "kind": "cloud",
+            "label": "External PSP",
+            "detail": "FakeProvider, key dedup",
+            "x": 4,
+            "y": 1
+          }
+        ],
+        "links": [
+          {
+            "id": "l_user_app",
+            "from": "user",
+            "to": "app",
+            "label": "Pay"
+          },
+          {
+            "id": "l_app_key",
+            "from": "app",
+            "to": "key",
+            "label": "generate and store"
+          },
+          {
+            "id": "l_app_api",
+            "from": "app",
+            "to": "api",
+            "label": "POST /payments"
+          },
+          {
+            "id": "l_api_keys",
+            "from": "api",
+            "to": "keys",
+            "label": "claim / lookup"
+          },
+          {
+            "id": "l_api_pay",
+            "from": "api",
+            "to": "payments",
+            "label": "persist"
+          },
+          {
+            "id": "l_api_psp",
+            "from": "api",
+            "to": "psp",
+            "label": "charge"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Without an idempotency key: the client times out after 10 s while the server is still waiting on the PSP (12-15 s), so it repeats POST /payments. The server can't tell it's a retry and charges a second time.",
+            "status": [
+              {
+                "id": "user",
+                "status": "danger"
+              },
+              {
+                "id": "app",
+                "status": "busy"
+              },
+              {
+                "id": "key",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "danger"
+              },
+              {
+                "id": "keys",
+                "status": "dim"
+              },
+              {
+                "id": "payments",
+                "status": "dim"
+              },
+              {
+                "id": "psp",
+                "status": "busy"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_user_app",
+                "kind": "request",
+                "label": "Pay"
+              },
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "POST ×2 (retry)"
+              },
+              {
+                "link": "l_api_psp",
+                "kind": "request",
+                "label": "charge ×2"
+              }
+            ],
+            "badges": [
+              {
+                "on": "app",
+                "text": "10 s timeout → retry",
+                "tone": "warn"
+              },
+              {
+                "on": "psp",
+                "text": "responds in 12-15 s",
+                "tone": "warn"
+              },
+              {
+                "on": "psp",
+                "text": "2 charges",
+                "tone": "danger"
+              },
+              {
+                "on": "user",
+                "text": "double charge → refund",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "The client generates the key when checkout opens, stores it before the call and resends the same key in the Idempotency-Key header on every retry. The server executes the first request; later ones get the result already produced.",
+            "status": [
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "safe"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "keys",
+                "status": "idle"
+              },
+              {
+                "id": "payments",
+                "status": "idle"
+              },
+              {
+                "id": "psp",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_app_key",
+                "kind": "data",
+                "label": "UUID v4 at checkout"
+              },
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "Idempotency-Key: k1"
+              }
+            ],
+            "badges": [
+              {
+                "on": "key",
+                "text": "stored before the call",
+                "tone": "info"
+              },
+              {
+                "on": "app",
+                "text": "same key every retry",
+                "tone": "ok"
+              },
+              {
+                "on": "api",
+                "text": "1st executes, rest replay",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Naive check-then-insert implementation: two concurrent requests run SELECT, both see \"no key\" and both charge. The other four mistakes are marked on the components.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "danger"
+              },
+              {
+                "id": "keys",
+                "status": "danger"
+              },
+              {
+                "id": "payments",
+                "status": "idle"
+              },
+              {
+                "id": "psp",
+                "status": "danger"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "2 concurrent requests"
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "request",
+                "label": "SELECT ×2: no key"
+              },
+              {
+                "link": "l_api_psp",
+                "kind": "request",
+                "label": "charge ×2"
+              }
+            ],
+            "badges": [
+              {
+                "on": "api",
+                "text": "1. check-then-insert",
+                "tone": "danger"
+              },
+              {
+                "on": "api",
+                "text": "2. crash after the charge",
+                "tone": "danger"
+              },
+              {
+                "on": "keys",
+                "text": "3. uncertain outcome stored",
+                "tone": "warn"
+              },
+              {
+                "on": "keys",
+                "text": "4. same key, different payload",
+                "tone": "warn"
+              },
+              {
+                "on": "keys",
+                "text": "5. global keys across tenants",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "The schema: idempotency_keys with PK (merchant_id, idem_key), request_hash, just two statuses and locked_at; payments with psp_charge_id UNIQUE as a second safety net.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "dim"
+              },
+              {
+                "id": "key",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "idle"
+              },
+              {
+                "id": "keys",
+                "status": "active"
+              },
+              {
+                "id": "payments",
+                "status": "safe"
+              },
+              {
+                "id": "psp",
+                "status": "dim"
+              }
+            ],
+            "flows": [],
+            "badges": [
+              {
+                "on": "keys",
+                "text": "PK (merchant_id, idem_key)",
+                "tone": "info"
+              },
+              {
+                "on": "keys",
+                "text": "status: in_progress | completed",
+                "tone": "info"
+              },
+              {
+                "on": "keys",
+                "text": "locked_at NULL = free",
+                "tone": "info"
+              },
+              {
+                "on": "payments",
+                "text": "psp_charge_id UNIQUE",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "hashRequest recursively sorts the body's keys, adds the method and route, and computes SHA-256; only the hash goes into the database.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "keys",
+                "status": "active"
+              },
+              {
+                "id": "payments",
+                "status": "dim"
+              },
+              {
+                "id": "psp",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "JSON body"
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "data",
+                "label": "request_hash (hex)"
+              }
+            ],
+            "badges": [
+              {
+                "on": "api",
+                "text": "SHA-256(POST /payments + body)",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "keys sorted, arrays unchanged",
+                "tone": "info"
+              },
+              {
+                "on": "keys",
+                "text": "hash only, no body",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "claim uses a single INSERT ... ON CONFLICT: the PK serializes concurrent requests. One gets the row (acquired); the others get 0 rows and fall through to lookup.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "busy"
+              },
+              {
+                "id": "keys",
+                "status": "active"
+              },
+              {
+                "id": "payments",
+                "status": "dim"
+              },
+              {
+                "id": "psp",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "same key, concurrent"
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "request",
+                "label": "INSERT ... ON CONFLICT"
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "response",
+                "label": "RETURNING: 1 or 0",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "keys",
+                "text": "in_progress, locked_at",
+                "tone": "info"
+              },
+              {
+                "on": "keys",
+                "text": "lock NULL/expired → reclaimed",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "rowCount 1 → acquired",
+                "tone": "ok"
+              },
+              {
+                "on": "api",
+                "text": "rowCount 0 → lookup",
+                "tone": "warn"
+              },
+              {
+                "on": "api",
+                "text": "hash checked before replay",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "The server calls the PSP with the derived key merchant:key. If the response is lost, release sets locked_at to NULL but leaves the key in_progress, and the client gets a 503 with Retry-After: 2.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "busy"
+              },
+              {
+                "id": "keys",
+                "status": "active"
+              },
+              {
+                "id": "payments",
+                "status": "dim"
+              },
+              {
+                "id": "psp",
+                "status": "busy"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_api_psp",
+                "kind": "request",
+                "label": "merchant_42:k1"
+              },
+              {
+                "link": "l_api_psp",
+                "kind": "blocked",
+                "label": "TransientProviderError",
+                "reverse": true
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "data",
+                "label": "release: locked_at NULL"
+              },
+              {
+                "link": "l_app_api",
+                "kind": "response",
+                "label": "503 Retry-After: 2",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "psp",
+                "text": "charge already created",
+                "tone": "warn"
+              },
+              {
+                "on": "keys",
+                "text": "stays in_progress",
+                "tone": "warn"
+              },
+              {
+                "on": "keys",
+                "text": "crash: 409 until timeout",
+                "tone": "warn"
+              },
+              {
+                "on": "api",
+                "text": "409 in progress · 422 mismatch",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "With a final outcome, complete opens a transaction: first it UPDATEs the key to completed (only if in_progress), then INSERTs into payments. Both happen or neither does.",
+            "status": [
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "app",
+                "status": "ok"
+              },
+              {
+                "id": "key",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "keys",
+                "status": "ok"
+              },
+              {
+                "id": "payments",
+                "status": "ok"
+              },
+              {
+                "id": "psp",
+                "status": "ok"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_api_psp",
+                "kind": "response",
+                "label": "chargeId ch_…",
+                "reverse": true
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "data",
+                "label": "1. UPDATE → completed"
+              },
+              {
+                "link": "l_api_pay",
+                "kind": "data",
+                "label": "2. INSERT payments"
+              },
+              {
+                "link": "l_app_api",
+                "kind": "response",
+                "label": "201 Created",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "api",
+                "text": "BEGIN … COMMIT",
+                "tone": "info"
+              },
+              {
+                "on": "keys",
+                "text": "rowCount ≠ 1 → ROLLBACK, lookup",
+                "tone": "warn"
+              },
+              {
+                "on": "payments",
+                "text": "1 row",
+                "tone": "ok"
+              },
+              {
+                "on": "psp",
+                "text": "declined → 402 stored",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "Trade-offs: key TTL (24 h), lock timeout (30 s), client-side discipline. In production the merchant comes from authentication, not from the x-merchant-id header.",
+            "status": [
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "app",
+                "status": "active"
+              },
+              {
+                "id": "key",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "keys",
+                "status": "active"
+              },
+              {
+                "id": "payments",
+                "status": "idle"
+              },
+              {
+                "id": "psp",
+                "status": "idle"
+              }
+            ],
+            "flows": [],
+            "badges": [
+              {
+                "on": "keys",
+                "text": "KEY_TTL_HOURS = 24",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "LOCK_TIMEOUT_SECONDS = 30",
+                "tone": "info"
+              },
+              {
+                "on": "key",
+                "text": "one per checkout, not per tap",
+                "tone": "warn"
+              },
+              {
+                "on": "api",
+                "text": "x-merchant-id is demo-only",
+                "tone": "warn"
+              },
+              {
+                "on": "user",
+                "text": "no retry → taps Pay again",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "after_charge test: after the 503, the retry reclaims the released lock and calls the PSP again with the same derived key. It gets the same charge back, responds 201, and payments holds a single row.",
+            "status": [
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "app",
+                "status": "ok"
+              },
+              {
+                "id": "key",
+                "status": "safe"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "keys",
+                "status": "ok"
+              },
+              {
+                "id": "payments",
+                "status": "ok"
+              },
+              {
+                "id": "psp",
+                "status": "safe"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_app_api",
+                "kind": "request",
+                "label": "retry, same key"
+              },
+              {
+                "link": "l_api_keys",
+                "kind": "request",
+                "label": "claim: lock reclaimed"
+              },
+              {
+                "link": "l_api_psp",
+                "kind": "request",
+                "label": "same derived key"
+              },
+              {
+                "link": "l_api_psp",
+                "kind": "response",
+                "label": "same charge",
+                "reverse": true
+              },
+              {
+                "link": "l_api_pay",
+                "kind": "data",
+                "label": "INSERT payments"
+              },
+              {
+                "link": "l_app_api",
+                "kind": "response",
+                "label": "201 Created",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "app",
+                "text": "503 → 201",
+                "tone": "ok"
+              },
+              {
+                "on": "psp",
+                "text": "createdCharges = 1",
+                "tone": "ok"
+              },
+              {
+                "on": "payments",
+                "text": "1 row",
+                "tone": "ok"
+              },
+              {
+                "on": "api",
+                "text": "concurrency: 201 + 4×409",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
     },
     "figureReview": [
       "Figura 1 (sezione 5, claim atomico): ordine dei passi e nomi coincidono con claim/lookup in src/idempotency.ts e con il test di concorrenza ([201, 409, 409, 409, 409], createdCharges = 1). Ho riscritto la didascalia di lookup, che diceva in modo confuso 'l'hash coincide, quindi viene controllato prima del replay': ora dice chiaramente che l'hash viene controllato prima del replay e che l'esito è in_progress. Ho aggiunto il body del 409 (\"request_in_progress\"), la nota che k1 sta per la chiave UUID del test e il conteggio di payments = 1 nel passo finale.",
@@ -1119,6 +2771,18 @@
         "(non-blocking) src/server.ts: app.listen uses host 0.0.0.0, so anyone on the reader's network can reach an endpoint that trusts the x-merchant-id header. The impact is small because the provider is fake, but listening on 127.0.0.1 by default would be safer.",
         "(non-blocking) README.md: the warning that x-merchant-id is demo-only and must come from authentication in production is only a code comment. Consider repeating it in the README's Trade-offs section so readers who only read the article see it."
       ]
-    }
+    },
+    "stageReview": [
+      "Sezione 0: il doppio addebito lo causa il server, che non riconosce il retry. Lo stato 'danger' passa quindi dal PSP all'API, e il PSP diventa 'busy' perché è lento. Il badge sull'app ora indica anche il retry.",
+      "Sezione 1: la didascalia ora dice anche cosa fa il server: esegue la prima richiesta e alle successive restituisce il risultato già prodotto.",
+      "Sezione 2: il flusso 'charge ×2' passa da 'leak' a 'request', perché non c'è nessuna fuga di dati, solo un addebito duplicato. Il badge '2. crash dopo l'addebito' passa dal PSP all'API, perché è il server che muore prima di scrivere il pagamento. Il SELECT ora è 'SELECT ×2', per mostrare le due letture concorrenti.",
+      "Sezione 4: il badge 'array no' era ambiguo ed è diventato 'array invariati': gli array mantengono il loro ordine.",
+      "Sezione 5: aggiunto il secondo caso di claim, cioè il lock NULL o scaduto che viene ripreso. Il badge 'hash prima del replay' passa dal database all'API, perché quell'ordine lo applica lookup nel codice applicativo.",
+      "Sezione 6: aggiunto il badge sul crash del processo, che il testo tratta esplicitamente: release non viene chiamato e i retry ricevono 409 finché il lock non scade.",
+      "Sezione 7: la didascalia e le etichette dei flussi (1., 2.) mostrano l'ordine voluto, prima UPDATE della chiave e poi INSERT in payments, come nel testo. Il badge rowCount ora include anche la rilettura con lookup. Il badge sul PSP ora dice 'declined → 402 salvato': il PSP restituisce 'declined' ed è il handler a salvarlo come 402.",
+      "Sezione 8: la didascalia separava male i costi dalla nota di sicurezza; ora tiene distinti i trade-off e il merchant preso dall'autenticazione. Il badge 'ripreme Paga' è stato riscritto in un italiano corretto.",
+      "Ho aggiunto lo stato del componente 'user' a tutti gli stati in cui mancava, così nessuno stato eredita valori non voluti.",
+      "Ho ricontrollato i limiti di lunghezza: label al massimo 3 parole, detail e flussi al massimo 4. Il layout resta senza incroci: il collegamento API-PSP passa dalla cella libera (3,1)."
+    ]
   }
 }

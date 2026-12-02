@@ -45,3 +45,9 @@ Code comments are always in English.
 ## License
 
 Code: MIT. Text content © Codice Chiaro.
+
+## Stage (isometric diagram that follows the reading)
+
+`node scripts/generate-stage.mjs [slug]` — Claude designs one isometric diagram per article with a state for each
+narrative section, a second Claude pass reviews it against the article and the code, then it is validated and translated.
+The page shows it next to the text and switches state while the reader scrolls (code sections show the code instead).

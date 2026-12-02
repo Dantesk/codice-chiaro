@@ -67,6 +67,24 @@ export interface ChartFigure extends FigureBase {
 
 export type Figure = SceneFigure | SequenceFigure | ChartFigure;
 
+/* ---------- stage: one isometric diagram that follows the reading ---------- */
+
+export type StageStatus = "idle" | "active" | "ok" | "danger" | "safe" | "dim" | "busy";
+export type FlowKind = "data" | "request" | "response" | "attack" | "blocked" | "leak";
+
+export interface Stage {
+  title: string;
+  components: { id: string; kind: string; label: string; detail?: string; x: number; y: number }[];
+  links: { id: string; from: string; to: string; label?: string }[];
+  states: {
+    section: number;
+    caption: string;
+    status?: { id: string; status: StageStatus }[];
+    flows?: { link: string; kind: FlowKind; reverse?: boolean; label?: string }[];
+    badges?: { on: string; text: string; tone?: "info" | "ok" | "danger" | "warn" }[];
+  }[];
+}
+
 export interface Article {
   title: string;
   subtitle: string;
@@ -74,6 +92,7 @@ export interface Article {
   sections: ArticleSection[];
   takeaways: string[];
   figures?: Figure[];
+  stage?: Stage;
 }
 
 export interface Post {
