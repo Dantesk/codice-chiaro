@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { allPosts, isLang } from "@/lib/content";
@@ -6,7 +7,7 @@ import { langOf } from "@/lib/highlight";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/code">) {
   const { lang } = await params;
-  return { title: isLang(lang) ? t(lang).codeTitle : "Code" };
+  return isLang(lang) ? pageMeta(lang, "code/", t(lang).codeTitle) : {};
 }
 
 export default async function Code({ params }: PageProps<"/[lang]/code">) {

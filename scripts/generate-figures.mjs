@@ -12,8 +12,6 @@ const DIR = path.resolve("content/posts");
 const CACHE = path.resolve("content/.translations");
 fs.mkdirSync(CACHE, { recursive: true });
 
-const SHAPES = ["server", "database", "cloud", "agent", "user", "attacker", "laptop", "phone", "document", "email", "code", "lock", "key", "shield", "firewall", "bug", "package", "chip", "globe", "router", "eye", "cube", "sphere"];
-const ACTIONS = ["appear", "flow", "attack", "compromise", "block", "shield", "highlight", "leak"];
 
 function claude(prompt, schema, effort = "high") {
   return new Promise((resolve, reject) => {
@@ -40,32 +38,10 @@ function claude(prompt, schema, effort = "high") {
 const FIGURE = {
   type: "object",
   properties: {
-    kind: { type: "string", enum: ["scene3d", "sequence", "chart"] },
+    kind: { type: "string", enum: ["sequence", "chart"] },
     section: { type: "integer", description: "Index (from 0) of the section the figure illustrates; it is shown after that section's text" },
     title: { type: "string" },
     caption: { type: "string", description: "One or two sentences: what the figure shows and why it matters" },
-    layout: { type: "string", enum: ["row", "ring", "hub", "column", "grid"], description: "scene3d only" },
-    objects: {
-      type: "array",
-      description: "scene3d only: 2-7 objects",
-      items: {
-        type: "object",
-        properties: {
-          id: { type: "string" },
-          shape: { type: "string", enum: SHAPES },
-          label: { type: "string", description: "max 3 words" },
-          detail: { type: "string", description: "max 4 words" },
-          role: { type: "string", enum: ["neutral", "primary", "accent", "danger", "safe"] },
-        },
-        required: ["id", "shape", "label"],
-      },
-    },
-    links: { type: "array", description: "scene3d only", items: { type: "object", properties: { from: { type: "string" }, to: { type: "string" }, kind: { type: "string", enum: ["flow", "attack", "dependency"] } }, required: ["from", "to"] } },
-    steps: {
-      type: "array",
-      description: "scene3d only: 3-7 steps in order; target is an object id or 'from>to' for flow/attack/block/leak",
-      items: { type: "object", properties: { action: { type: "string", enum: ACTIONS }, target: { type: "string" }, caption: { type: "string", description: "What happens in this step, precisely (1-2 sentences)" } }, required: ["action", "target", "caption"] },
-    },
     actors: { type: "array", description: "sequence only: 2-5 participants", items: { type: "object", properties: { id: { type: "string" }, label: { type: "string" } }, required: ["id", "label"] } },
     messages: {
       type: "array",
@@ -98,14 +74,6 @@ const REVIEW = {
 function validate(figs, nSections) {
   return figs.filter((f) => {
     if (!Number.isInteger(f.section) || f.section < 0 || f.section >= nSections) return false;
-    if (f.kind === "scene3d") {
-      const ids = new Set((f.objects ?? []).map((o) => o.id));
-      if (ids.size < 2 || ids.size > 7 || !f.layout) return false;
-      if ((f.objects ?? []).some((o) => !SHAPES.includes(o.shape))) return false;
-      f.links = (f.links ?? []).filter((l) => ids.has(l.from) && ids.has(l.to));
-      f.steps = (f.steps ?? []).filter((s) => ACTIONS.includes(s.action) && (s.target.includes(">") ? s.target.split(">").every((x) => ids.has(x.trim())) : ids.has(s.target)));
-      return f.steps.length >= 2;
-    }
     if (f.kind === "sequence") {
       const ids = new Set((f.actors ?? []).map((a) => a.id));
       f.messages = (f.messages ?? []).filter((m) => ids.has(m.from) && ids.has(m.to));
@@ -126,10 +94,9 @@ async function cached(key, fn) {
 }
 
 const GUIDE = `Kinds of figure:
-- scene3d: an interactive 3D scene of the MECHANISM (who talks to whom, where the data goes, where the attack enters, where it is stopped). Objects are real actors/components with fitting shapes (${SHAPES.join(", ")}). Steps tell the story in order: appear, flow (a>b data), attack (a>b), compromise (object), block (a>b stopped by a control), shield (object protected), highlight (object), leak (a>b exfiltration). Each step caption explains precisely what happens.
 - sequence: a sequence diagram of a protocol or of the calls in the code (requests, responses, retries, errors), with the exact names used in the article/code.
 - chart: ONLY if the article cites real numbers from its sources; never invent data.
-Rules: 2-3 figures per article, each tied to the section it explains, each adding understanding that the text alone does not give. Technical accuracy first: names, order of events and behavior must match the article and the code exactly.`;
+Rules: 0-2 figures per article (the mechanism is already shown by the isometric stage, generate-stage.mjs: add a figure only for a protocol exchange or real numbers), each tied to the section it explains, each adding understanding that the text alone does not give. Technical accuracy first: names, order of events and behavior must match the article and the code exactly.`;
 
 const slugs = process.argv.slice(2);
 for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
@@ -150,7 +117,7 @@ for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
   process.stdout.write("reviewing… ");
   const review = await cached(`fig-review-${p.id}-${hash([material, draft])}`, () =>
     claude(
-      `You are the technical reviewer of "Codice Chiaro". Review these figures against the article, its code and its sources. Check: every step and message matches what the article and the code really do, in the right order, with the right names; objects and shapes make sense; captions are correct and precise; chart numbers exist in the sources (otherwise remove the chart); each figure is tied to the right section. Fix everything that is wrong, improve clarity, drop figures that cannot be made accurate. Keep Italian. ${GUIDE}\n\nARTICLE, CODE AND SOURCES:\n${JSON.stringify(material)}\n\nFIGURES TO REVIEW:\n${JSON.stringify(draft.figures)}`,
+      `You are the technical reviewer of "Codice Chiaro". Review these figures against the article, its code and its sources. Check: every message matches what the article and the code really do, in the right order, with the right names; captions are correct and precise; chart numbers exist in the sources (otherwise remove the chart); each figure is tied to the right section. Fix everything that is wrong, improve clarity, drop figures that cannot be made accurate. Keep Italian. ${GUIDE}\n\nARTICLE, CODE AND SOURCES:\n${JSON.stringify(material)}\n\nFIGURES TO REVIEW:\n${JSON.stringify(draft.figures)}`,
       REVIEW,
     ),
   );
@@ -158,7 +125,7 @@ for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
   process.stdout.write(`translating (${it.length} figures, ${review.notes.length} review notes)… `);
   const en = await cached(`fig-en-${p.id}-${hash(it)}`, () =>
     claude(
-      `Translate the human-readable text of these figures into natural, precise English: title, caption, labels, details, step captions, message labels and captions, series labels, source. Do NOT change ids, kinds, shapes, layouts, targets, from/to, numbers or the number/order of items.\n\n${JSON.stringify({ figures: it })}`,
+      `Translate the human-readable text of these figures into natural, precise English: title, caption, labels, details, message labels and captions, series labels, source. Do NOT change ids, kinds, from/to, numbers or the number/order of items.\n\n${JSON.stringify({ figures: it })}`,
       FIGURES,
       "medium",
     ),

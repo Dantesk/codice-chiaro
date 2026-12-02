@@ -63,7 +63,7 @@ export const T = {
     footer: "Blog tecnico a scopo didattico. Nessun cookie, nessun tracciamento.",
     codeNotice: "Codice didattico: serve a capire, non a essere copiato in produzione. Leggilo, adattalo e provalo in un ambiente isolato.",
     codeNoticeLink: "Termini d'uso del codice",
-    fig: { play: "Riproduci", pause: "Pausa", prev: "Passo precedente", next: "Passo successivo", step: "Passo", drag: "trascina per ruotare", source: "Fonte" },
+    fig: { play: "Riproduci", pause: "Pausa", prev: "Passo precedente", next: "Passo successivo", step: "Passo", source: "Fonte" },
   },
   en: {
     nav: { articles: "Articles", code: "Code", topics: "Topics" },
@@ -110,7 +110,7 @@ export const T = {
     footer: "Educational tech blog. No cookies, no tracking.",
     codeNotice: "Teaching code: it is here to be understood, not copied into production. Read it, adapt it and test it in an isolated environment.",
     codeNoticeLink: "Terms of use for the code",
-    fig: { play: "Play", pause: "Pause", prev: "Previous step", next: "Next step", step: "Step", drag: "drag to rotate", source: "Source" },
+    fig: { play: "Play", pause: "Pause", prev: "Previous step", next: "Next step", step: "Step", source: "Source" },
   },
 } as const;
 

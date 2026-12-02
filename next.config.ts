@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   basePath,
   images: { unoptimized: true },
+  // one 404 page for every unknown URL: the site has two root layouts (language redirect and [lang])
+  experimental: { globalNotFound: true },
 };
 
 export default nextConfig;

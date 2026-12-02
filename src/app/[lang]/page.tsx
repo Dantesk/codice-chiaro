@@ -3,6 +3,14 @@ import { notFound } from "next/navigation";
 import { ArticleCard } from "@/components/ArticleCard";
 import { allPosts, CATEGORIES, isLang, toMeta } from "@/lib/content";
 import { CATEGORY_LABEL, t } from "@/lib/i18n";
+import { pageMeta } from "@/lib/seo";
+
+export async function generateMetadata({ params }: PageProps<"/[lang]">) {
+  const { lang } = await params;
+  if (!isLang(lang)) return {};
+  const m = pageMeta(lang, "", "Codice Chiaro", t(lang).heroText);
+  return { ...m, title: { absolute: "Codice Chiaro" } };
+}
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;

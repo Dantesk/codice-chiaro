@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArticleBrowser } from "@/components/ArticleBrowser";
@@ -6,7 +7,7 @@ import { t } from "@/lib/i18n";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/articles">) {
   const { lang } = await params;
-  return { title: isLang(lang) ? t(lang).nav.articles : "Articles" };
+  return isLang(lang) ? pageMeta(lang, "articles/", t(lang).nav.articles) : {};
 }
 
 export default async function Articles({ params }: PageProps<"/[lang]/articles">) {

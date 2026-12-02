@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { isLang, type Lang } from "@/lib/content";
 import { fmtDate, REPO_URL } from "@/lib/i18n";
@@ -5,7 +6,7 @@ import { LEGAL_UPDATED, OWNER } from "@/lib/site";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/legal">) {
   const { lang } = await params;
-  return { title: lang === "en" ? "Legal notes" : "Note legali" };
+  return isLang(lang) ? pageMeta(lang, "legal/", lang === "en" ? "Legal notes" : "Note legali") : {};
 }
 
 const contact = (lang: Lang) =>

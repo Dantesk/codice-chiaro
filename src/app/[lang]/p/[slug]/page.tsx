@@ -1,3 +1,5 @@
+import { abs } from "@/lib/site";
+import { pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -21,7 +23,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/p/[slug]">
   const { lang, slug } = await params;
   const p = getPost(slug);
   if (!p?.article || !isLang(lang)) return {};
-  return { title: p.article[lang].title, description: p.article[lang].subtitle, alternates: { languages: { it: `/it/p/${slug}/`, en: `/en/p/${slug}/` } } };
+  const m = pageMeta(lang, `p/${slug}/`, p.article[lang].title, p.article[lang].subtitle);
+  return { ...m, openGraph: { ...m.openGraph, type: "article", publishedTime: p.date, tags: p.article.tags, images: [{ url: abs(`/${lang}/p/${slug}/og.png`), width: 1200, height: 630, alt: p.article[lang].title }] }, twitter: { card: "summary_large_image" } };
 }
 
 export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug]">) {
@@ -33,8 +36,8 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
   const meta = post.article;
 
   const files: CodeFile[] = await Promise.all(post.files.map(async (f) => ({ filename: f.filename, raw: f.code, lines: f.code.split("\n").length, html: await highlight(f.code, langOf(f.filename, f.language)) })));
-  // 3D scenes are gone: the isometric stage explains the mechanism; sequence diagrams and charts stay inline
-  const figures = (a.figures ?? []).filter((f) => f.kind !== "scene3d").map((fig, n) => ({ fig, n }));
+  // the isometric stage explains the mechanism; sequence diagrams and charts stay inline
+  const figures = (a.figures ?? []).map((fig, n) => ({ fig, n }));
   const stage = a.stage ?? null;
   const refs: CodeRef[] = a.sections.flatMap((s, i) => (s.code ? [{ section: i, ...s.code }] : []));
   // snippets for small screens, where the sticky panel does not fit next to the text

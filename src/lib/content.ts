@@ -43,14 +43,6 @@ interface FigureBase {
   caption: string;
 }
 
-export interface SceneFigure extends FigureBase {
-  kind: "scene3d";
-  layout: "row" | "ring" | "hub" | "column" | "grid";
-  objects: { id: string; shape: string; label: string; detail?: string; role?: "neutral" | "primary" | "accent" | "danger" | "safe" }[];
-  links: { from: string; to: string; kind?: "flow" | "attack" | "dependency" }[];
-  steps: { action: SceneAction; target: string; caption: string }[];
-}
-
 export interface SequenceFigure extends FigureBase {
   kind: "sequence";
   actors: { id: string; label: string }[];
@@ -65,7 +57,7 @@ export interface ChartFigure extends FigureBase {
   source: string;
 }
 
-export type Figure = SceneFigure | SequenceFigure | ChartFigure;
+export type Figure = SequenceFigure | ChartFigure;
 
 /* ---------- stage: one isometric diagram that follows the reading ---------- */
 

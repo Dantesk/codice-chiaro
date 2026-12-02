@@ -12,7 +12,6 @@ export interface FigureLabels {
   prev: string;
   next: string;
   step: string;
-  drag: string;
   source: string;
 }
 
