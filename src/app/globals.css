@@ -1333,16 +1333,6 @@ main {
   }
 }
 /* the window frame of the card: rounded border and the three dots */
-/* the top of the card window: rounded corners and border, the rest fades out with the band */
-.bd-frame {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  height: 900px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 22px;
-}
 @media (max-width: 760px) {
   .bd-col {
     width: 60vw;
@@ -1827,8 +1817,26 @@ html[data-scrolled] .site-header {
   backdrop-filter: blur(12px);
   border-bottom-color: rgba(160, 170, 255, 0.08);
 }
-/* the three window buttons, in the top-left corner of the card frame (same size as in the card) */
-.bd-frame i {
+/* phones: the page content starts at the edge, so the title bar sits just below the window buttons */
+@media (max-width: 760px) {
+  .site-header {
+    padding-top: 30px;
+  }
+}
+
+/* ---------- the fixed card window around the whole site ---------- */
+/* a rounded border fixed to the viewport; everything outside it is covered with the page background,
+   so the content scrolls inside the window and never shows beyond its edges */
+.window-frame {
+  position: fixed;
+  inset: 10px;
+  z-index: 50;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  box-shadow: 0 0 0 40px var(--bg);
+}
+.window-frame i {
   position: absolute;
   top: 14px;
   width: 9px;
@@ -1836,28 +1844,39 @@ html[data-scrolled] .site-header {
   border-radius: 50%;
   opacity: 0.85;
 }
-.bd-frame i:nth-child(1) {
+.window-frame i:nth-child(1) {
   left: 18px;
   background: #ff5f57;
 }
-.bd-frame i:nth-child(2) {
+.window-frame i:nth-child(2) {
   left: 34px;
   background: #febc2e;
 }
-.bd-frame i:nth-child(3) {
+.window-frame i:nth-child(3) {
   left: 50px;
   background: #28c840;
 }
-/* phones: the page content starts at the edge, so the title bar sits just below the window buttons */
+/* the header hangs just below the top border of the window */
+.site-header {
+  top: 10px;
+  margin-top: 10px;
+}
+html[data-scrolled] .site-header {
+  background: rgba(7, 8, 15, 0.9);
+}
+/* sticky elements move down by the window border */
+.readbar {
+  top: 71px;
+}
+.guided {
+  top: 126px;
+  max-height: calc(100vh - 146px);
+}
+.archive-side {
+  top: 94px;
+}
 @media (max-width: 760px) {
-  .site-header {
-    padding-top: 40px;
-    transition:
-      padding 0.3s,
-      background 0.3s,
-      border-color 0.3s;
-  }
-  html[data-scrolled] .site-header {
-    padding-top: 14px;
+  .readbar {
+    top: 84px;
   }
 }

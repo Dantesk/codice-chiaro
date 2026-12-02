@@ -54,6 +54,12 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
         {tr.skip}
       </a>
       <Backdrop />
+      {/* the card window, fixed: rounded border, the three buttons, nothing visible outside it */}
+      <div className="window-frame" aria-hidden>
+        <i />
+        <i />
+        <i />
+      </div>
       <header className="site-header">
         <div className="titlebar">
           <Link href={`/${lang}/`} className="brand">

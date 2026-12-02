@@ -66,12 +66,7 @@ export function Backdrop() {
       <Column seed={11} side="left" />
       <Column seed={29} side="right" />
       <div className="bd-scan" />
-      {/* the card window: top border and the three buttons in its corner */}
-      <div className="bd-frame">
-        <i />
-        <i />
-        <i />
-      </div>
+
     </div>
   );
 }
