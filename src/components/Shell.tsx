@@ -3,119 +3,149 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
-import type { Lang, PostMeta } from "@/lib/content";
+import { useEffect, useRef, type ReactNode } from "react";
+import type { Lang } from "@/lib/content";
 import { REPO_URL, t } from "@/lib/i18n";
-import { DURATION, nav, reducedMotion, sampleText, useNav } from "@/lib/nav";
+import { assemble, DURATION, nav, reducedMotion, samplePieces, shatter, useNav } from "@/lib/nav";
+import { Hud } from "./journey/Hud";
 
 // WebGL only in the browser
-const World = dynamic(() => import("./world/World").then((m) => m.World), { ssr: false });
+const Journey = dynamic(() => import("./journey/Journey").then((m) => m.Journey), { ssr: false });
 
-const slugFrom = (path: string) => path.match(/^\/(?:it|en)\/p\/([^/]+)/)?.[1] ?? null;
-export const hrefFor = (lang: Lang, slug: string | null) => (slug ? `/${lang}/p/${slug}/` : `/${lang}/`);
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
+const PARTICLES = () => (innerWidth < 700 ? 900 : 2000);
 
-/** Starts the "page → current → chip" transition (or a plain navigation with reduced motion). */
-export function navigate(slug: string | null) {
-  window.dispatchEvent(new CustomEvent("cc:navigate", { detail: { slug } }));
-}
-
-export function Shell({ lang, metas, children }: { lang: Lang; metas: PostMeta[]; children: ReactNode }) {
+export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const phase = useNav((s) => s.phase);
   const tr = t(lang);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const awaiting = useRef<string | null>(null);
 
-  // browser back/forward or first load: the board follows the URL (no animation)
+  // the new page is in the DOM: it assembles out of the particles
   useEffect(() => {
-    if (nav.get().phase === "idle") nav.set({ current: slugFrom(pathname) });
+    const s = nav.get();
+    if (!awaiting.current || s.phase === "idle") return;
+    awaiting.current = null;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const main = document.querySelector("main");
+        if (main) main.dataset.fx = "";
+        const target = samplePieces(PARTICLES());
+        assemble(main);
+        nav.set({ phase: "assemble", since: performance.now(), target });
+        timers.current.push(
+          setTimeout(() => {
+            nav.set({ phase: "idle", burst: null, target: null });
+            if (main) main.dataset.fx = "";
+          }, DURATION.assemble[nav.get().mode] + 450),
+        );
+      }),
+    );
   }, [pathname]);
 
   useEffect(() => {
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const onNavigate = (e: Event) => {
-      const slug = (e as CustomEvent<{ slug: string | null }>).detail.slug;
+    const clear = () => {
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
+    };
+    const arrive = (href: string) => {
+      awaiting.current = href;
+      router.push(href, { scroll: false });
+      window.scrollTo({ top: 0 });
+    };
+    const go = (href: string) => {
       const s = nav.get();
-      if (s.phase !== "idle" || slug === s.current) return;
-      const href = hrefFor(lang, slug);
-      if (reducedMotion()) {
-        router.push(href);
-        return;
-      }
+      if (s.phase !== "idle") return;
+      // opening an article = the full journey; other pages = the short one
+      const mode = /\/p\//.test(href) ? "full" : "short";
       router.prefetch(href);
-      const now = performance.now();
-      nav.set({ phase: "dissolve", since: now, run: s.run + 1, target: slug, from: s.current, hover: null, href, burst: sampleText(document.querySelector("main")) });
-      timers.push(
-        setTimeout(() => nav.set({ phase: "travel", since: performance.now() }), DURATION.dissolve),
-        setTimeout(() => {
-          router.push(href, { scroll: false });
-          window.scrollTo({ top: 0 });
-          nav.set({ phase: "open", since: performance.now() });
-        }, DURATION.dissolve + DURATION.travel),
-        setTimeout(() => nav.set({ phase: "idle", current: slug, target: null, from: null, burst: null }), DURATION.dissolve + DURATION.travel + DURATION.open),
+      const main = document.querySelector("main");
+      const burst = samplePieces(PARTICLES());
+      shatter(main);
+      nav.set({ phase: "break", mode, since: performance.now(), run: s.run + 1, href, burst, target: null });
+      timers.current.push(
+        setTimeout(() => nav.set({ phase: "journey", since: performance.now() }), DURATION.break[mode]),
+        setTimeout(() => arrive(href), DURATION.break[mode] + DURATION.journey[mode]),
       );
     };
-    window.addEventListener("cc:navigate", onNavigate);
-    return () => {
-      window.removeEventListener("cc:navigate", onNavigate);
-      timers.forEach(clearTimeout);
+    // skip: jump straight to the destination
+    const skip = () => {
+      const s = nav.get();
+      if ((s.phase !== "break" && s.phase !== "journey") || !s.href) return;
+      clear();
+      nav.set({ phase: "journey", mode: "short", since: performance.now() - DURATION.journey.short });
+      arrive(s.href);
     };
-  }, [lang, router]);
+    const onClick = (e: MouseEvent) => {
+      if (nav.get().phase === "break" || nav.get().phase === "journey") {
+        e.preventDefault();
+        skip();
+        return;
+      }
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as HTMLElement).closest("a");
+      if (!a || a.target === "_blank" || a.origin !== location.origin) return;
+      const path = a.pathname.startsWith(BASE) ? a.pathname.slice(BASE.length) || "/" : a.pathname;
+      if (!/^\/(it|en)\//.test(path) || path === pathname || reducedMotion()) return;
+      e.preventDefault();
+      go(path + a.search);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === " " || e.key === "Enter") skip();
+    };
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("keydown", onKey);
+      clear();
+    };
+  }, [router, pathname]);
 
   const other: Lang = lang === "it" ? "en" : "it";
   const otherHref = pathname.replace(/^\/(it|en)/, `/${other}`);
+  const active = (p: string) => (pathname.startsWith(`/${lang}${p}`) ? "active" : "");
 
   return (
     <>
       <a href="#content" className="skip">
         {tr.skip}
       </a>
-      <World metas={metas} lang={lang} />
+      <Journey />
       <header className="site-header">
-        <Link
-          href={hrefFor(lang, null)}
-          className="brand"
-          onClick={(e) => {
-            if (slugFrom(pathname)) {
-              e.preventDefault();
-              navigate(null);
-            }
-          }}
-        >
+        <Link href={`/${lang}/`} className="brand">
           <span className="brand-mark">{"</>"}</span> Codice Chiaro
         </Link>
-        <nav className="flex items-center gap-4 text-sm">
+        <nav className="site-nav">
+          <Link href={`/${lang}/articles/`} className={active("/articles")}>
+            {tr.nav.articles}
+          </Link>
+          <Link href={`/${lang}/code/`} className={active("/code")}>
+            {tr.nav.code}
+          </Link>
           {REPO_URL && (
-            <a href={REPO_URL} target="_blank" rel="noreferrer" className="nav-link">
+            <a href={REPO_URL} target="_blank" rel="noreferrer">
               GitHub ↗
             </a>
           )}
-          <Link href={otherHref} className="nav-link" hrefLang={other}>
-            {tr.lang}
+          <Link href={otherHref} hrefLang={other} className="lang">
+            {other.toUpperCase()}
           </Link>
         </nav>
       </header>
-      <main id="content" data-phase={phase}>
-        {children}
-      </main>
+      <main id="content">{children}</main>
+      <Hud lang={lang} />
+      <PhaseClass />
     </>
   );
 }
 
-/** Link to a post that triggers the circuit transition. Plain <a> for accessibility and crawlers. */
-export function PostLink({ lang, slug, className, children }: { lang: Lang; slug: string | null; className?: string; children: ReactNode }) {
-  return (
-    <Link
-      href={hrefFor(lang, slug)}
-      className={className}
-      onMouseEnter={() => nav.get().current === null && slug && nav.set({ hover: slug })}
-      onMouseLeave={() => nav.get().hover === slug && nav.set({ hover: null })}
-      onClick={(e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-        e.preventDefault();
-        navigate(slug);
-      }}
-    >
-      {children}
-    </Link>
-  );
+/** Mirrors the phase on <html> for CSS (scroll lock, header fade). */
+function PhaseClass() {
+  const phase = useNav((s) => s.phase);
+  useEffect(() => {
+    document.documentElement.dataset.phase = phase;
+  }, [phase]);
+  return null;
 }

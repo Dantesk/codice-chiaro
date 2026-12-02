@@ -1,42 +1,82 @@
-import { PostLink } from "@/components/Shell";
-import { Decode } from "@/components/Decode";
-import { allPosts, isLang } from "@/lib/content";
-import { fmtDate, t } from "@/lib/i18n";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArticleCard } from "@/components/ArticleCard";
+import { allPosts, CATEGORIES, isLang, toMeta } from "@/lib/content";
+import { CATEGORY_LABEL, t } from "@/lib/i18n";
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLang(lang)) notFound();
   const tr = t(lang);
-  const posts = allPosts();
+  const metas = allPosts().map(toMeta);
+  const [featured, ...rest] = metas;
+  const counts = CATEGORIES.map((c) => ({ c, n: metas.filter((m) => m.category === c).length })).filter((x) => x.n > 0);
+  const files = metas.flatMap((m) => m.files.filter((f) => !/readme|package\.json|compose/i.test(f.name)).slice(0, 2).map((f) => ({ ...f, m })));
   return (
-    <div className="home">
-      <section className="panel home-panel">
-        <p className="eyebrow">Codice Chiaro</p>
-        <h1 className="hero">
-          <Decode text={tr.tagline} duration={900} />
-        </h1>
-        <div className="legend">
-          <span data-track="news">{tr.tracks.news}</span>
-          <span data-track="coding">{tr.tracks.coding}</span>
+    <div className="page">
+      <section className="hero" data-piece>
+        <p className="kicker">{tr.heroKicker}</p>
+        <h1>{tr.heroTitle}</h1>
+        <p className="hero-text">{tr.heroText}</p>
+        <div className="hero-cta">
+          <Link href={`/${lang}/articles/`} className="btn primary">
+            {tr.ctaArticles}
+          </Link>
+          <Link href={`/${lang}/code/`} className="btn">
+            {tr.ctaCode}
+          </Link>
         </div>
-        <h2 className="section-title">{tr.latest}</h2>
-        <ul className="post-list">
-          {posts.map((p) => (
-            <li key={p.slug}>
-              <PostLink lang={lang} slug={p.slug} className="post-item">
-                <span className="post-meta" data-track={p.track}>
-                  {fmtDate(p.date, lang)} · {tr.tracks[p.track]}
-                  {p.files.length > 0 && ` · ${p.files.length} ${tr.files}`}
-                </span>
-                <span className="post-title">{p[lang].title}</span>
-                <span className="post-excerpt">{p[lang].excerpt}</span>
-              </PostLink>
-            </li>
-          ))}
-        </ul>
-        <p className="hint">{tr.hint}</p>
       </section>
+
+      {featured && (
+        <section className="block">
+          <h2 className="block-title">{tr.featured}</h2>
+          <ArticleCard meta={featured} lang={lang} big />
+        </section>
+      )}
+
+      {rest.length > 0 && (
+        <section className="block">
+          <div className="block-head">
+            <h2 className="block-title">{tr.latest}</h2>
+            <Link href={`/${lang}/articles/`} className="more">
+              {tr.allArticles} →
+            </Link>
+          </div>
+          <div className="grid">
+            {rest.slice(0, 6).map((m) => (
+              <ArticleCard key={m.slug} meta={m} lang={lang} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="block">
+        <h2 className="block-title">{tr.topics}</h2>
+        <div className="topics">
+          {counts.map(({ c, n }) => (
+            <Link key={c} href={`/${lang}/articles/?c=${c}`} className="card topic" data-cat={c}>
+              <span className="topic-name">{CATEGORY_LABEL[c][lang]}</span>
+              <span className="topic-hint">{CATEGORY_LABEL[c].hint[lang]}</span>
+              <span className="topic-n">{n}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {files.length > 0 && (
+        <section className="block">
+          <h2 className="block-title">{tr.fromCode}</h2>
+          <div className="code-strip">
+            {files.slice(0, 8).map((f) => (
+              <Link key={`${f.m.slug}-${f.name}`} href={`/${lang}/p/${f.m.slug}/`} className="card code-chip">
+                <span className="code-file">{f.name}</span>
+                <span className="code-from">{f.m[lang].title}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

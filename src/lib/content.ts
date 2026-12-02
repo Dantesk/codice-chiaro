@@ -22,6 +22,24 @@ export interface Localized {
   examples: { title: string; description: string }[];
 }
 
+export const CATEGORIES = ["ai-engineering", "ai-security", "appsec", "supply-chain", "cloud-devops", "architecture", "api", "data"] as const;
+export type Category = (typeof CATEGORIES)[number];
+export type Level = "beginner" | "intermediate" | "advanced";
+
+export interface ArticleSection {
+  heading: string;
+  body: string;
+  code?: { file: string; from: number; to: number; note: string };
+}
+
+export interface Article {
+  title: string;
+  subtitle: string;
+  tldr: string[];
+  sections: ArticleSection[];
+  takeaways: string[];
+}
+
 export interface Post {
   id: number;
   slug: string;
@@ -36,36 +54,50 @@ export interface Post {
   it: Localized;
   en: Localized;
   files: { filename: string; language: string; code: string }[];
+  /** Long-form guided article (only posts that have one are published on the site). */
+  article?: { category: Category; tags: string[]; level: Level; readingMinutes: number; it: Article; en: Article };
 }
 
-/** What the 3D board and the index need: no bodies, no code. */
+/** What lists and filters need: no bodies, no code. */
 export interface PostMeta {
   slug: string;
   date: string;
   track: Post["track"];
-  files: number;
+  category: Category;
+  tags: string[];
+  level: Level;
+  minutes: number;
+  series: string | null;
+  files: { name: string; lang: string }[];
   it: { title: string; excerpt: string };
   en: { title: string; excerpt: string };
 }
 
 const DIR = path.join(process.cwd(), "content", "posts");
 
-export function allPosts(): Post[] {
+/** Published articles: posts that have a long-form article, newest first. */
+export function allPosts(): (Post & { article: NonNullable<Post["article"]> })[] {
   if (!fs.existsSync(DIR)) return [];
   return fs
     .readdirSync(DIR)
     .filter((f) => f.endsWith(".json"))
     .map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")) as Post)
+    .filter((p): p is Post & { article: NonNullable<Post["article"]> } => Boolean(p.article))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 }
 
 export const getPost = (slug: string) => allPosts().find((p) => p.slug === slug) ?? null;
 
-export const toMeta = (p: Post): PostMeta => ({
+export const toMeta = (p: ReturnType<typeof allPosts>[number]): PostMeta => ({
   slug: p.slug,
   date: p.date,
   track: p.track,
-  files: p.files.length,
-  it: { title: p.it.title, excerpt: p.it.excerpt },
-  en: { title: p.en.title, excerpt: p.en.excerpt },
+  category: p.article.category,
+  tags: p.article.tags,
+  level: p.article.level,
+  minutes: p.article.readingMinutes,
+  series: p.series,
+  files: p.files.map((f) => ({ name: f.filename, lang: f.language })),
+  it: { title: p.article.it.title, excerpt: p.article.it.subtitle },
+  en: { title: p.article.en.title, excerpt: p.article.en.subtitle },
 });

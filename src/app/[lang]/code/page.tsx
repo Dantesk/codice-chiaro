@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { allPosts, isLang } from "@/lib/content";
+import { CATEGORY_LABEL, t } from "@/lib/i18n";
+import { langOf } from "@/lib/highlight";
+
+export async function generateMetadata({ params }: PageProps<"/[lang]/code">) {
+  const { lang } = await params;
+  return { title: isLang(lang) ? t(lang).codeTitle : "Code" };
+}
+
+export default async function Code({ params }: PageProps<"/[lang]/code">) {
+  const { lang } = await params;
+  if (!isLang(lang)) notFound();
+  const tr = t(lang);
+  const posts = allPosts().filter((p) => p.files.length);
+  return (
+    <div className="page">
+      <h1 className="page-title" data-piece>
+        {tr.codeTitle}
+      </h1>
+      <p className="page-text" data-piece>
+        {tr.codeText}
+      </p>
+      <div className="projects">
+        {posts.map((p) => {
+          const langs = [...new Set(p.files.map((f) => langOf(f.filename, f.language)))].filter((l) => !["markdown", "json", "yaml", "text"].includes(l));
+          return (
+            <Link key={p.slug} href={`/${lang}/p/${p.slug}/`} className="card project" data-cat={p.article.category}>
+              <span className="cat">{CATEGORY_LABEL[p.article.category][lang]}</span>
+              <span className="card-title">{p.article[lang].title}</span>
+              <span className="tree">
+                {p.files.map((f) => (
+                  <span key={f.filename}>{f.filename}</span>
+                ))}
+              </span>
+              <span className="card-foot">
+                {langs.map((l) => (
+                  <span key={l} className="lang-tag">
+                    {l}
+                  </span>
+                ))}
+                <span>
+                  {p.files.length} {tr.files}
+                </span>
+                <span className="go">{tr.readArticle} →</span>
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
