@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArticleCard } from "@/components/ArticleCard";
 import { GuidedCode, type CodeFile, type CodeRef } from "@/components/GuidedCode";
 import { Figure } from "@/components/figures/Figure";
+import { ReadingBar } from "@/components/ReadingBar";
 import { allPosts, getPost, isLang, LANGS, toMeta } from "@/lib/content";
 import { highlight, langOf } from "@/lib/highlight";
 import { CATEGORY_LABEL, fmtDate, LEVEL_LABEL, REPO_URL, t } from "@/lib/i18n";
@@ -43,6 +44,10 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
     }),
   );
   const all = allPosts();
+  // all is newest first: the previous (older) article comes after this one
+  const at = all.findIndex((p) => p.slug === slug);
+  const older = at >= 0 ? all[at + 1] : undefined;
+  const newer = at > 0 ? all[at - 1] : undefined;
   const related = all
     .filter((p) => p.slug !== slug)
     .map((p) => ({ p, score: (p.article.category === meta.category ? 3 : 0) + p.article.tags.filter((x) => meta.tags.includes(x)).length }))
@@ -52,6 +57,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
 
   return (
     <article className="article" data-has-code={files.length > 0}>
+      <ReadingBar sections={a.sections.map((s, i) => ({ id: `s-${i}`, title: s.heading }))} labels={{ toc: tr.toc, top: tr.top }} />
       <header className="article-head">
         <p className="article-meta">
           <span className="cat" data-cat={meta.category}>
@@ -93,7 +99,12 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
           )}
           {a.sections.map((s, i) => (
             <section key={i} id={`s-${i}`} className="article-section" data-code={s.code ? "1" : undefined}>
-              <h2>{s.heading}</h2>
+              <h2>
+                {s.heading}
+                <a href={`#s-${i}`} className="anchor" aria-label={tr.sectionLink}>
+                  #
+                </a>
+              </h2>
               <div className="prose" dangerouslySetInnerHTML={{ __html: mdToHtml(s.body) }} />
               {figures.filter((f) => f.fig.section === i).map((f) => (
                 <Figure key={f.n} fig={f.fig} index={f.n} labels={tr.fig} lang={lang} />
@@ -151,6 +162,25 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
           </div>
         )}
       </div>
+
+      <nav className="prevnext">
+        {older ? (
+          <Link href={`/${lang}/p/${older.slug}/`} className="card pn prev">
+            <span>← {tr.prevArticle}</span>
+            <b>{older.article[lang].title}</b>
+          </Link>
+        ) : (
+          <span />
+        )}
+        {newer ? (
+          <Link href={`/${lang}/p/${newer.slug}/`} className="card pn next">
+            <span>{tr.nextArticle} →</span>
+            <b>{newer.article[lang].title}</b>
+          </Link>
+        ) : (
+          <span />
+        )}
+      </nav>
 
       {related.length > 0 && (
         <section className="block related">

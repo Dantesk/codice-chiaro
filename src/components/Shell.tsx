@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import type { Lang } from "@/lib/content";
 import { REPO_URL, t } from "@/lib/i18n";
+import { Backdrop } from "./Backdrop";
 import { morphText, reducedMotion, setPendingMorph, takePendingMorph, visibleTextNodes } from "@/lib/morph";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -44,6 +45,7 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
       <a href="#content" className="skip">
         {tr.skip}
       </a>
+      <Backdrop />
       <header className="site-header">
         <Link href={`/${lang}/`} className="brand">
           <span className="brand-mark">{"</>"}</span> Codice Chiaro

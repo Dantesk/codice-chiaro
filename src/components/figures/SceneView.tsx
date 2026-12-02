@@ -2,7 +2,7 @@
 
 import { Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { SceneFigure } from "@/lib/content";
 import { ShapeMesh, SHAPES, type Shape3D } from "./shapes";
@@ -22,14 +22,29 @@ const NEUTRAL = "#aeb7cc";
 const roleColor = (role?: string) => (role === "danger" ? DANGER : role === "safe" ? SAFE : role === "accent" ? CYAN : role === "primary" ? VIOLET : NEUTRAL);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-function positions(fig: SceneFigure): THREE.Vector3[] {
+/**
+ * Object positions. The layout adapts to the frame: a long row wraps on two lines (keeping the flow order),
+ * and in a narrow frame (phones) rows become a two-column grid.
+ */
+function positions(fig: SceneFigure, narrow = false): THREE.Vector3[] {
   const n = fig.objects.length;
+  const layout = narrow && (fig.layout === "row" || fig.layout === "column") && n >= 3 ? "grid2" : fig.layout === "row" && n >= 5 ? "row2" : fig.layout;
   const ring = (i: number, k: number, r: number) => {
     const a = ((i + 0.5) / k) * Math.PI * 2;
     return new THREE.Vector3(Math.sin(a) * r * 1.15, Math.cos(a) * r * 0.55, -Math.cos(a) * r * 0.45);
   };
   return fig.objects.map((_, i) => {
-    switch (fig.layout) {
+    switch (layout) {
+      case "row2": {
+        // two lines, left to right then left to right again
+        const perRow = Math.ceil(n / 2);
+        const row = Math.floor(i / perRow);
+        const col = i % perRow;
+        const cols = row === 0 ? perRow : n - perRow;
+        return new THREE.Vector3((col - (cols - 1) / 2) * 2.5 + (row ? 0.6 : -0.6), row ? -1.15 : 1.15, row ? -0.4 : 0.4);
+      }
+      case "grid2":
+        return new THREE.Vector3((i % 2 ? 1 : -1) * 1.35, (Math.ceil(n / 2) - 1) * 0.95 - Math.floor(i / 2) * 1.9, 0);
       case "column":
         return new THREE.Vector3(0, ((n - 1) / 2 - i) * 1.8, 0);
       case "ring":
@@ -142,7 +157,7 @@ function Obj({ fig, i, pos, state }: { fig: SceneFigure; i: number; pos: THREE.V
         </mesh>
       )}
       {state.visible && (
-        <Html position={[0, 0.95, 0]} center distanceFactor={5.5} zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+        <Html position={[0, 0.95, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
           <div className={`fig-label ${state.compromised ? "danger" : state.shield ? "safe" : state.highlight ? "hot" : ""}`}>
             <b>{o.label}</b>
             {o.detail && <span>{o.detail}</span>}
@@ -153,8 +168,8 @@ function Obj({ fig, i, pos, state }: { fig: SceneFigure; i: number; pos: THREE.V
   );
 }
 
-function World({ fig, step }: { fig: SceneFigure; step: number }) {
-  const pos = useMemo(() => positions(fig), [fig]);
+function World({ fig, step, narrow }: { fig: SceneFigure; step: number; narrow: boolean }) {
+  const pos = useMemo(() => positions(fig, narrow), [fig, narrow]);
   const idx = useMemo(() => new Map(fig.objects.map((o, i) => [o.id, i])), [fig]);
   const pair = (target: string) => {
     const [a, b] = target.split(">").map((x) => x.trim());
@@ -239,18 +254,65 @@ function World({ fig, step }: { fig: SceneFigure; step: number }) {
   );
 }
 
+/**
+ * Frames the whole scene: the bounding sphere of every object and its label must fit both the vertical and the
+ * horizontal field of view of the current canvas size. Recomputed when the canvas is resized.
+ */
+function Fit({ fig, narrow }: { fig: SceneFigure; narrow: boolean }) {
+  const sphere = useMemo(() => {
+    const pts = positions(fig, narrow).flatMap((p) => [p.clone().add(new THREE.Vector3(0, 1.35, 0)), p.clone().add(new THREE.Vector3(0, -0.7, 0)), p.clone().add(new THREE.Vector3(0.9, 0, 0)), p.clone().add(new THREE.Vector3(-0.9, 0, 0))]);
+    return new THREE.Sphere().setFromPoints(pts);
+  }, [fig, narrow]);
+  const done = useRef("");
+  useFrame(({ camera, size, controls }) => {
+    const key = `${size.width}x${size.height}x${narrow}`;
+    if (done.current === key) return;
+    done.current = key;
+    const cam = camera as THREE.PerspectiveCamera;
+    const vfov = THREE.MathUtils.degToRad(cam.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * (size.width / size.height));
+    const dist = (sphere.radius / Math.sin(Math.min(vfov, hfov) / 2)) * 1.04;
+    const dir = new THREE.Vector3(0, 0.34, 1).normalize();
+    cam.position.copy(sphere.center).addScaledVector(dir, dist);
+    cam.near = Math.max(0.1, dist - sphere.radius * 3);
+    cam.far = dist + sphere.radius * 4;
+    cam.updateProjectionMatrix();
+    const c = controls as unknown as { target: THREE.Vector3; update: () => void } | null;
+    if (c) {
+      c.target.copy(sphere.center);
+      c.update();
+    } else cam.lookAt(sphere.center);
+  });
+  return null;
+}
+
+/** A slow sway of the whole scene, so it reads as 3D without ever leaving the frame. */
+function Sway({ children }: { children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (g.current) g.current.rotation.y = Math.sin(clock.elapsedTime * 0.22) * 0.16;
+  });
+  return <group ref={g}>{children}</group>;
+}
+
 export function SceneView({ fig, step }: { fig: SceneFigure; step: number }) {
-  const width = useMemo(() => {
-    const p = positions(fig);
-    return Math.max(4, ...p.map((v) => Math.abs(v.x) * 2 + 2.4));
-  }, [fig]);
-  // frame the whole scene: the camera distance follows the width of the layout
-  const dist = Math.max(6, width * (fig.objects.length >= 5 ? 1.18 : 0.98));
+  const box = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < 520));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div className="scene">
-      <Canvas dpr={[1, 1.75]} camera={{ fov: 38, position: [0, dist * 0.32, dist] }} gl={{ antialias: true, alpha: true }}>
-        <World fig={fig} step={step} />
-        <OrbitControls enableZoom={false} enablePan={false} autoRotate autoRotateSpeed={0.35} minPolarAngle={Math.PI / 4} maxPolarAngle={Math.PI / 1.9} minAzimuthAngle={-0.6} maxAzimuthAngle={0.6} />
+    <div ref={box} className="scene" data-narrow={narrow}>
+      <Canvas dpr={[1, 1.75]} camera={{ fov: 36, position: [0, 3, 10] }} gl={{ antialias: true, alpha: true }}>
+        <Sway>
+          <World fig={fig} step={step} narrow={narrow} />
+        </Sway>
+        <Fit fig={fig} narrow={narrow} />
+        <OrbitControls makeDefault enableZoom={false} enablePan={false} minPolarAngle={Math.PI / 4} maxPolarAngle={Math.PI / 1.9} minAzimuthAngle={-0.7} maxAzimuthAngle={0.7} />
       </Canvas>
     </div>
   );
