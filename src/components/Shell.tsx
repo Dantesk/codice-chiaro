@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Lang } from "@/lib/content";
 import { REPO_URL, t } from "@/lib/i18n";
-import { assemble, DURATION, morphText, nav, reducedMotion, samplePieces, setPendingMorph, shatter, takePendingMorph, useNav, visibleTextNodes } from "@/lib/nav";
+import { assemble, DURATION, morphText, nav, reducedMotion, rise, samplePieces, setPendingMorph, shatter, swallow, takePendingMorph, useNav, visibleTextNodes } from "@/lib/nav";
 import { Hud } from "./journey/Hud";
 
 // WebGL only in the browser
@@ -38,7 +38,8 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
         const main = document.querySelector("main");
         if (main) main.dataset.fx = "";
         const target = samplePieces(PARTICLES());
-        assemble(main);
+        if (nav.get().mode === "short") rise(main);
+        else assemble(main);
         nav.set({ phase: "assemble", since: performance.now(), target });
         timers.current.push(
           setTimeout(() => {
@@ -63,12 +64,16 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
     const go = (href: string) => {
       const s = nav.get();
       if (s.phase !== "idle") return;
-      // opening an article = the full journey; other pages = the short one
-      const mode = /\/p\//.test(href) ? "full" : "short";
+      // the full journey inside the computer plays once per visit, when an article is opened;
+      // every other navigation is the black hole / hyperspace jump
+      const firstJourney = /\/p\//.test(href) && !sessionStorage.getItem("cc-journey");
+      const mode = firstJourney ? "full" : "short";
+      if (firstJourney) sessionStorage.setItem("cc-journey", "1");
       router.prefetch(href);
       const main = document.querySelector("main");
       const burst = samplePieces(PARTICLES());
-      shatter(main);
+      if (mode === "full") shatter(main);
+      else swallow(main);
       nav.set({ phase: "break", mode, since: performance.now(), run: s.run + 1, href, burst, target: null });
       timers.current.push(
         setTimeout(() => nav.set({ phase: "journey", since: performance.now() }), DURATION.break[mode]),

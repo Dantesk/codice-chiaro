@@ -853,6 +853,33 @@ main[data-fx="shatter"] [data-p] {
   opacity: 0;
   filter: blur(3px);
 }
+/* quick transition: the page spirals into the black hole… */
+main[data-fx="swallow"] [data-p] {
+  transition:
+    transform 0.7s cubic-bezier(0.55, 0, 0.75, 0.25) var(--delay, 0ms),
+    opacity 0.55s ease-in var(--delay, 0ms),
+    filter 0.55s ease-in var(--delay, 0ms);
+  transform: perspective(1400px) rotate(var(--spin, 240deg)) translateZ(-500px) scale(0.02);
+  opacity: 0;
+  filter: blur(2px) brightness(1.6);
+}
+/* …and the new page rises from below */
+main[data-fx="rise"] [data-p] {
+  animation: rise 0.9s cubic-bezier(0.16, 0.9, 0.24, 1) var(--delay, 0ms) both;
+}
+@keyframes rise {
+  from {
+    transform: perspective(1400px) translate3d(0, 55vh, -260px) rotateX(-28deg);
+    opacity: 0;
+    filter: blur(6px);
+  }
+  to {
+    transform: none;
+    opacity: 1;
+    filter: none;
+  }
+}
+
 /* while travelling nothing of the page is visible */
 html[data-phase="journey"] main {
   visibility: hidden;

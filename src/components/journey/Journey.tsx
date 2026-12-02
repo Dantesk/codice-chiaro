@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { DURATION, nav, useNav, type Piece } from "@/lib/nav";
 import { cameraPose, clamp01, ease, progress, Stations, Z, type Pose } from "./Scene";
+import { Hyperspace, hyperCameraZ, OFFSET } from "./Hyperspace";
 
 /*
  * The journey inside the computer, rendered only during a transition (see Scene.tsx for the hardware).
@@ -30,7 +31,7 @@ function Particles() {
     }),
     [],
   );
-  const buf = useRef({ ...init, n: 0, run: -1, targetRun: -1 });
+  const buf = useRef({ ...init, n: 0, run: -1, targetRun: -1, cx: 0 });
   const mat = useRef<THREE.PointsMaterial>(null);
 
   const toWorld = (p: Piece, dist: number, out: Float32Array, j: number) => {
@@ -48,6 +49,7 @@ function Particles() {
     if (!p || !mat.current) return;
     if (s.burst && b.run !== s.run) {
       b.run = s.run;
+      b.cx = camera.position.x;
       b.n = Math.min(MAX, s.burst.length);
       s.burst.slice(0, b.n).forEach((q, i) => {
         toWorld(q, 6, b.from, i * 3);
@@ -60,7 +62,9 @@ function Particles() {
       for (let i = 0; i < b.n; i++) toWorld(s.target[i % s.target.length], 6, b.to, i * 3);
     }
     // while travelling only a thin stream of the page goes ahead of the camera, so the hardware stays visible
-    p.geometry.setDrawRange(0, s.phase === "journey" ? Math.floor(b.n * 0.3) : b.n);
+    // quick transition: the particles only exist while the page is swallowed
+    const quick = s.mode === "short";
+    p.geometry.setDrawRange(0, quick ? (s.phase === "break" ? b.n : 0) : s.phase === "journey" ? Math.floor(b.n * 0.3) : b.n);
     const el = performance.now() - s.since;
     const time = clock.elapsedTime;
     const cz = camera.position.z;
@@ -70,7 +74,17 @@ function Particles() {
       const sy = b.seed[j + 1];
       const sz = b.seed[j + 2];
       let x: number, y: number, z: number;
-      if (s.phase === "break") {
+      if (s.phase === "break" && quick) {
+        // swallowed by the black hole: a spiral that tightens and falls towards the center
+        const k = ease(clamp01(el / DURATION.break.short - (sz + 0.5) * 0.25));
+        const rx = b.from[j] - b.cx;
+        const ry = b.from[j + 1];
+        const ang = k * (3.2 + sx * 1.5);
+        const shrink = 1 - k;
+        x = OFFSET + (rx * Math.cos(ang) - ry * Math.sin(ang)) * shrink;
+        y = (rx * Math.sin(ang) + ry * Math.cos(ang)) * shrink;
+        z = b.from[j + 2] - k * 30;
+      } else if (s.phase === "break") {
         // pieces are sucked into the center of the screen
         const k = ease(clamp01(el / DURATION.break[s.mode] - (sz + 0.5) * 0.3));
         x = b.from[j] * (1 - k) + sx * 0.6 * k;
@@ -119,7 +133,13 @@ function Rig() {
   useFrame(({ clock, size, camera }) => {
     const cam = camera as THREE.PerspectiveCamera;
     const { s, u } = progress();
-    if (s.phase === "journey") cameraPose(u, s.mode, pose);
+    if (s.mode === "short" && s.phase !== "idle") {
+      // quick transition: falling into the black hole, far from the hardware stations
+      pose.pos.set(OFFSET, 0, hyperCameraZ());
+      pose.look.set(OFFSET, 0, pose.pos.z - 20);
+      pose.fov = 62;
+      pose.roll = 0;
+    } else if (s.phase === "journey") cameraPose(u, s.mode, pose);
     else {
       pose.pos.set(0, 0, Z.start);
       pose.look.set(0, 0, 0);
@@ -133,7 +153,7 @@ function Rig() {
       cam.updateProjectionMatrix();
     }
     // a gentle hand-held drift
-    const drift = s.phase === "journey" ? 0.035 : 0;
+    const drift = s.phase === "journey" && s.mode === "full" ? 0.035 : 0;
     cam.position.set(pose.pos.x + Math.sin(clock.elapsedTime * 1.3) * drift, pose.pos.y + Math.cos(clock.elapsedTime * 1.1) * drift, pose.pos.z);
     cam.lookAt(pose.look);
     cam.rotateZ(pose.roll);
@@ -176,6 +196,15 @@ function Effects() {
   );
 }
 
+/** The hardware is only drawn during the full journey. */
+function FullOnly({ children }: { children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (g.current) g.current.visible = nav.get().mode === "full";
+  });
+  return <group ref={g}>{children}</group>;
+}
+
 export function Journey() {
   const active = useNav((s) => s.phase !== "idle");
   // render a few frames after load (hidden) to compile shaders and upload textures, then sleep until a navigation
@@ -187,7 +216,10 @@ export function Journey() {
   return (
     <div className="journey" data-active={active} aria-hidden>
       <Canvas frameloop={active || !warmed ? "always" : "never"} dpr={[1, 1.25]} camera={{ fov: 55, position: [0, 0, Z.start], near: 0.05, far: 90 }} gl={{ antialias: false, alpha: true, toneMapping: THREE.ACESFilmicToneMapping }}>
-        <Stations />
+        <FullOnly>
+          <Stations />
+        </FullOnly>
+        <Hyperspace />
         <Particles />
         <Rig />
         <Effects />

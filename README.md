@@ -25,9 +25,10 @@ Depth: physically based materials, a light travelling with the camera, a depth o
 component (desktop), fog, and dust streaming past the lens. Shaders and textures are prepared at page load; the
 journey runs at 60 fps.
 
-Opening an article plays the full journey (~9 s, filmed as a sequence of shots: dolly zoom into the screen, crane over
+The full journey plays once per visit, the first time an article is opened (~9 s, filmed as a sequence of shots: dolly zoom into the screen, crane over
 the boards, banking inside the cable, orbits around the CPU and the AES unit, a tracking shot along the pipeline);
-other pages use a short version. Click, Esc, Space or Enter skip it. Switching language is not a journey: the words
+every other navigation is a black hole jump: the page spirals into a black hole, the stars at the edges stretch
+into hyperspace streaks, then they slow down and the new page rises from below. Click, Esc, Space or Enter skip it. Switching language is not a journey: the words
 on screen decode into the other language in place.
 Reduced-motion users get no animation. Phones get the same journey with a wider lens.
 

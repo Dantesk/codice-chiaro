@@ -51,9 +51,9 @@ export function useNav<T>(select: (s: NavState) => T): T {
 }
 
 export const DURATION = {
-  break: { full: 900, short: 600 },
-  journey: { full: 7200, short: 1100 },
-  assemble: { full: 1100, short: 800 },
+  break: { full: 900, short: 750 },
+  journey: { full: 7200, short: 1000 },
+  assemble: { full: 1100, short: 1000 },
 };
 
 export const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -217,4 +217,37 @@ export function morphText(oldTexts: string[], duration = 900) {
     if (p < 1) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+}
+
+/** Quick transition, part 1: every piece spirals into the center of the screen (the black hole). */
+export function swallow(root: HTMLElement | null) {
+  if (!root) return;
+  const cx = innerWidth / 2;
+  const cy = innerHeight / 2;
+  pieces(root).forEach((el) => {
+    el.dataset.p = "1";
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    const d = Math.min(1.2, Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy) / Math.hypot(cx, cy));
+    // rotating around the screen center, pieces travel along a spiral as they shrink into it
+    el.style.setProperty("--ox", `${(cx - r.left).toFixed(0)}px`);
+    el.style.setProperty("--oy", `${(cy - r.top).toFixed(0)}px`);
+    el.style.setProperty("--spin", `${(200 + Math.random() * 120).toFixed(0)}deg`);
+    el.style.setProperty("--delay", `${Math.round((1.2 - d) * 160 + Math.random() * 90)}ms`);
+  });
+  root.dataset.fx = "swallow";
+}
+
+/** Quick transition, part 2: the new page rises from below, the lower pieces first. */
+export function rise(root: HTMLElement | null) {
+  if (!root) return;
+  pieces(root).forEach((el) => {
+    el.dataset.p = "1";
+    const r = el.getBoundingClientRect();
+    const fromBottom = 1 - Math.min(1, Math.max(0, r.top / innerHeight));
+    el.style.setProperty("--ox", "50%");
+    el.style.setProperty("--oy", "100%");
+    el.style.setProperty("--delay", `${Math.round(fromBottom * 280 + Math.random() * 80)}ms`);
+  });
+  root.dataset.fx = "rise";
 }
