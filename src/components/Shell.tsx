@@ -21,6 +21,14 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
     if (old) requestAnimationFrame(() => morphText(old));
   }, [pathname]);
 
+  // the header is transparent over the top band (one piece with the card frame); once scrolled it gets a background
+  useEffect(() => {
+    const onScroll = () => document.documentElement.toggleAttribute("data-scrolled", scrollY > 24);
+    onScroll();
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => removeEventListener("scroll", onScroll);
+  }, []);
+
   // the language link keeps the scroll position and morphs the words instead of jumping to the top
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -48,12 +56,6 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
       <Backdrop />
       <header className="site-header">
         <div className="titlebar">
-          {/* the three window buttons of the card, in the title bar */}
-          <span className="traffic" aria-hidden>
-            <i />
-            <i />
-            <i />
-          </span>
           <Link href={`/${lang}/`} className="brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`${BASE}/logo-128.png`} alt="" width={34} height={34} className="brand-logo" />
