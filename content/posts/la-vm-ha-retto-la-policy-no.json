@@ -1,0 +1,339 @@
+{
+  "id": 20,
+  "slug": "la-vm-ha-retto-la-policy-no",
+  "date": "2026-12-09",
+  "track": "news",
+  "platform": "linkedin",
+  "series": "Sicurezza degli agenti AI",
+  "externalUrl": null,
+  "sources": [
+    {
+      "title": "The Hacker News – Docker Sandboxes flaw lets malicious AI kits steal keys",
+      "url": "https://thehackernews.com/2026/12/docker-sandboxes-flaw-lets-malicious-ai.html"
+    }
+  ],
+  "scenes": [
+    {
+      "type": "hook",
+      "kicker": "CVE-2026-136998"
+    },
+    {
+      "type": "diagram",
+      "kicker": "COME FUNZIONA",
+      "items": [
+        {
+          "label": "Agente nella VM",
+          "detail": "Usa un segnaposto, non la chiave"
+        },
+        {
+          "label": "Kit approvato",
+          "detail": "Aggiornamento cambia il server"
+        },
+        {
+          "label": "Proxy sull'host",
+          "detail": "Verifica solo il nome servizio"
+        },
+        {
+          "label": "Server diverso",
+          "detail": "Riceve la chiave reale"
+        }
+      ]
+    },
+    {
+      "type": "versus",
+      "kicker": "L'ERRORE LOGICO",
+      "items": [
+        {
+          "label": "Legata al nome servizio",
+          "detail": "Legata ai domini approvati"
+        },
+        {
+          "label": "Kit aggiornato senza prompt",
+          "detail": "Kit fissato a un commit"
+        },
+        {
+          "label": "Una chiave per tutto",
+          "detail": "Chiavi separate per sandbox"
+        }
+      ]
+    },
+    {
+      "type": "chart",
+      "kicker": "GRAVITÀ CONTESA",
+      "unit": "CVSS",
+      "chart": "bar",
+      "items": [
+        {
+          "label": "Ricercatore 3.1",
+          "value": 9.3
+        },
+        {
+          "label": "Ricercatore 3.1 rev.",
+          "value": 8.2
+        },
+        {
+          "label": "Ricercatore 4.0",
+          "value": 6.9
+        },
+        {
+          "label": "Docker 4.0",
+          "value": 5.6
+        }
+      ]
+    },
+    {
+      "type": "checklist",
+      "kicker": "DA INOLTRARE AL TEAM",
+      "items": [
+        {
+          "label": "Aggiornare sbx a 0.55.0"
+        },
+        {
+          "label": "Rivedere credentials.yaml"
+        },
+        {
+          "label": "Fissare i kit a un commit"
+        },
+        {
+          "label": "Una chiave per sandbox"
+        },
+        {
+          "label": "Ruotare chiavi dei kit cambiati"
+        }
+      ]
+    },
+    {
+      "type": "cta"
+    }
+  ],
+  "it": {
+    "title": "La VM ha retto, la policy no",
+    "excerpt": "Con la CVE-2026-136998 la VM isolata di Docker Sandboxes ha retto, ma la policy sulle credenziali no: il controllo a runtime verificava solo il nome del servizio, così un aggiornamento malevolo di un kit poteva inviare la chiave API reale a un altro server. Ecco cosa è andato storto, perché conta per chi costruisce harness per agenti e cosa fare ora che è disponibile sbx 0.55.0.",
+    "text": "Docker Sandboxes, CVE-2026-136998: la VM isolata ha retto, la policy sulle credenziali no.\nDocker l'ha corretta il 30 novembre con sbx 0.55.0. Sono vulnerabili le versioni dalla 0.43.0 fino a quella precedente alla 0.55.0, su macOS, Windows e Linux.\n\nPer la serie del mercoledì sulla sicurezza degli agenti AI è un caso da manuale.\n\nCos'è: Docker Sandboxes esegue i coding agent in VM isolate. La chiave API reale non entra nella VM: sull'host un proxy sostituisce un segnaposto con la chiave nelle richieste in uscita.\n\nDov'era l'errore: quando l'utente approvava le credenziali, venivano registrati i domini consentiti. In esecuzione, però, il sistema controllava solo che esistesse un'associazione per il nome del servizio, non la destinazione.\n\nIl risultato: un aggiornamento malevolo di un kit già approvato poteva mandare la chiave reale a un altro server, senza mostrare una nuova richiesta di conferma.\n\nPerché conta: chi costruisce un harness per agenti, cioè l'ambiente che li esegue e ne gestisce i permessi, tende a puntare tutto sull'isolamento. Ma se l'autorizzazione è legata a un nome e non a destinazione e versione, la chiave esce lo stesso, senza bisogno di bucare la VM.\n\nCosa fare:\n• aggiornare a 0.55.0\n• rivedere le approvazioni in credentials.yaml\n• fissare i kit a un commit specifico\n• usare chiavi separate per ogni sandbox\n• ruotare le chiavi usate con kit di terze parti cambiati\n\nUna nota sulla gravità: il ricercatore ha indicato CVSS 3.1 9.3, poi corretto in 8.2. In CVSS 4.0 dà 6.9, Docker 5.6. Il punteggio è conteso, il principio no.\n\nNei vostri harness l'approvazione di un secret è legata a destinazione e versione, o solo al nome del servizio?",
+    "slides": [
+      {
+        "heading": "La VM ha retto, la **policy** no",
+        "body": "",
+        "kicker": "CVE-2026-136998"
+      },
+      {
+        "heading": "Il proxy che **inietta** le chiavi",
+        "body": "La chiave reale resta sull'host. Il controllo a runtime guardava il nome del servizio, non la destinazione.",
+        "kicker": "COME FUNZIONA",
+        "items": [
+          {
+            "label": "Agente nella VM",
+            "detail": "Usa un segnaposto, non la chiave"
+          },
+          {
+            "label": "Kit approvato",
+            "detail": "Aggiornamento cambia il server"
+          },
+          {
+            "label": "Proxy sull'host",
+            "detail": "Verifica solo il nome servizio"
+          },
+          {
+            "label": "Server diverso",
+            "detail": "Riceve la chiave reale"
+          }
+        ]
+      },
+      {
+        "heading": "Approvazione vs **controllo** a runtime",
+        "body": "La fix 0.55.0 allinea il controllo a runtime a ciò che l'utente aveva approvato.",
+        "kicker": "L'ERRORE LOGICO",
+        "items": [
+          {
+            "label": "Legata al nome servizio",
+            "detail": "Legata ai domini approvati"
+          },
+          {
+            "label": "Kit aggiornato senza prompt",
+            "detail": "Kit fissato a un commit"
+          },
+          {
+            "label": "Una chiave per tutto",
+            "detail": "Chiavi separate per sandbox"
+          }
+        ]
+      },
+      {
+        "heading": "Quattro punteggi per **una** CVE",
+        "body": "Il ricercatore ha corretto 9.3 in 8.2 (CVSS 3.1). In CVSS 4.0: 6.9 per il ricercatore, 5.6 per Docker.",
+        "kicker": "GRAVITÀ CONTESA",
+        "items": [
+          {
+            "label": "Ricercatore 3.1"
+          },
+          {
+            "label": "Ricercatore 3.1 rev."
+          },
+          {
+            "label": "Ricercatore 4.0"
+          },
+          {
+            "label": "Docker 4.0"
+          }
+        ]
+      },
+      {
+        "heading": "Cosa fare **oggi**",
+        "body": "Vale per Docker Sandboxes e per qualunque harness che inietta secret negli agenti.",
+        "kicker": "DA INOLTRARE AL TEAM",
+        "items": [
+          {
+            "label": "Aggiornare sbx a 0.55.0"
+          },
+          {
+            "label": "Rivedere credentials.yaml"
+          },
+          {
+            "label": "Fissare i kit a un commit"
+          },
+          {
+            "label": "Una chiave per sandbox"
+          },
+          {
+            "label": "Ruotare chiavi dei kit cambiati"
+          }
+        ]
+      },
+      {
+        "heading": "Approvi **nomi** o destinazioni?",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "Verifica della versione di Docker Sandboxes (sbx)",
+        "description": "Controlla se la versione di sbx installata rientra nell'intervallo vulnerabile a CVE-2026-136998 (da 0.43.0 a prima di 0.55.0). Usalo sulle workstation degli sviluppatori o in uno script di inventario. Prova: `./check_sbx_version.sh` oppure passa la versione a mano, es. `./check_sbx_version.sh 0.50.2`."
+      },
+      {
+        "title": "Principio: legare l'approvazione di un secret a destinazione e versione",
+        "description": "Esempio didattico (non è il codice di Docker) di come un proxy che inietta credenziali dovrebbe validare ogni richiesta: servizio, dominio di destinazione e digest del kit devono corrispondere a quanto approvato. Utile a chi costruisce un proprio harness per agenti. Prova con `python3 -I credential_binding.py`: la seconda e la terza richiesta vengono bloccate."
+      }
+    ]
+  },
+  "en": {
+    "title": "The VM held, the policy didn't",
+    "excerpt": "In CVE-2026-136998, the isolated VM in Docker Sandboxes held, but the credential policy failed: the runtime check matched only the service name, so a malicious kit update could send the real API key to a different server. Here's what went wrong, why it matters for anyone building agent harnesses, and what to do now that sbx 0.55.0 is out.",
+    "text": "Docker Sandboxes, CVE-2026-136998: the isolated VM held, but the credential policy didn't.\nDocker fixed it on November 30 in sbx 0.55.0. All versions from 0.43.0 up to but not including 0.55.0 are vulnerable, on macOS, Windows and Linux.\n\nFor our Wednesday series on AI agent security, this one is a textbook case.\n\nWhat it is: Docker Sandboxes runs coding agents in isolated VMs. The real API key never enters the VM. Instead, a proxy on the host swaps a placeholder for the key in outbound requests.\n\nWhere it went wrong: when the user approved the credentials, the allowed domains were recorded. At runtime, though, the system only checked that a mapping existed for the service name. It never checked the destination.\n\nThe result: a malicious update to an already approved kit could send the real key to a different server without triggering a new confirmation prompt.\n\nWhy it matters: people who build an agent harness (the environment that runs agents and manages their permissions) tend to bet everything on isolation. But if authorization is tied to a name rather than to a destination and version, the key gets out anyway, with no need to break out of the VM.\n\nWhat to do:\n• upgrade to 0.55.0\n• review the approvals in credentials.yaml\n• pin kits to a specific commit\n• use separate keys for each sandbox\n• rotate keys that were used with third-party kits that have changed\n\nA note on severity: the researcher first reported CVSS 3.1 9.3, then revised it to 8.2. Under CVSS 4.0 the researcher's score is 6.9 and Docker's is 5.6. The score is disputed. The principle isn't.\n\nIn your harnesses, is approving a secret tied to destination and version, or only to the service name?",
+    "slides": [
+      {
+        "heading": "The VM held, the **policy** didn't",
+        "body": "",
+        "kicker": "CVE-2026-136998"
+      },
+      {
+        "heading": "The proxy that **injects** the keys",
+        "body": "The real key stays on the host. The runtime check looked at the service name, not the destination.",
+        "kicker": "HOW IT WORKS",
+        "items": [
+          {
+            "label": "Agent in the VM",
+            "detail": "Uses a placeholder, not the key"
+          },
+          {
+            "label": "Approved kit",
+            "detail": "An update changes the server"
+          },
+          {
+            "label": "Proxy on the host",
+            "detail": "Checks only the service name"
+          },
+          {
+            "label": "Different server",
+            "detail": "Receives the real key"
+          }
+        ]
+      },
+      {
+        "heading": "Approval vs. runtime **check**",
+        "body": "The 0.55.0 fix aligns the runtime check with what the user actually approved.",
+        "kicker": "THE LOGIC FLAW",
+        "items": [
+          {
+            "label": "Bound to the service name",
+            "detail": "Bound to the approved domains"
+          },
+          {
+            "label": "Kit updated without a prompt",
+            "detail": "Kit pinned to a commit"
+          },
+          {
+            "label": "One key for everything",
+            "detail": "Separate keys per sandbox"
+          }
+        ]
+      },
+      {
+        "heading": "Four scores for **one** CVE",
+        "body": "The researcher revised 9.3 to 8.2 (CVSS 3.1). Under CVSS 4.0: 6.9 from the researcher, 5.6 from Docker.",
+        "kicker": "DISPUTED SEVERITY",
+        "items": [
+          {
+            "label": "Researcher 3.1"
+          },
+          {
+            "label": "Researcher 3.1 rev."
+          },
+          {
+            "label": "Researcher 4.0"
+          },
+          {
+            "label": "Docker 4.0"
+          }
+        ]
+      },
+      {
+        "heading": "What to do **today**",
+        "body": "This applies to Docker Sandboxes and to any harness that injects secrets into agents.",
+        "kicker": "FORWARD TO YOUR TEAM",
+        "items": [
+          {
+            "label": "Upgrade sbx to 0.55.0"
+          },
+          {
+            "label": "Review credentials.yaml"
+          },
+          {
+            "label": "Pin kits to a commit"
+          },
+          {
+            "label": "One key per sandbox"
+          },
+          {
+            "label": "Rotate keys used with changed kits"
+          }
+        ]
+      },
+      {
+        "heading": "Do you approve **names** or destinations?",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "Checking your Docker Sandboxes (sbx) version",
+        "description": "Checks whether the installed sbx version falls within the range vulnerable to CVE-2026-136998 (0.43.0 up to but not including 0.55.0). Use it on developer workstations or in an inventory script. Try it: `./check_sbx_version.sh`, or pass a version manually, e.g. `./check_sbx_version.sh 0.50.2`."
+      },
+      {
+        "title": "Principle: binding secret approval to destination and version",
+        "description": "A teaching example (not Docker's code) of how a credential-injecting proxy should validate every request: the service, the destination domain and the kit digest must all match what was approved. Useful if you're building your own agent harness. Try it with `python3 -I credential_binding.py`: the second and third requests are blocked."
+      }
+    ]
+  },
+  "files": [
+    {
+      "filename": "check_sbx_version.sh",
+      "language": "bash",
+      "code": "#!/usr/bin/env bash\n# Checks whether the Docker Sandboxes (sbx) version is vulnerable to CVE-2026-136998.\n# Vulnerable range (source: The Hacker News, Dec 1, 2026): >= 0.43.0 and < 0.55.0\n# Fixed version: 0.55.0\n#\n# Usage:\n#   ./check_sbx_version.sh            # tries to read the version from the CLI\n#   ./check_sbx_version.sh 0.50.2     # pass the version manually\n#\n# NOTE: check the Docker documentation for the exact command that prints the\n# sbx version; here we try \"sbx version\" and \"sbx --version\".\n\nset -euo pipefail\n\nVULN_MIN=\"0.43.0\"\nFIXED=\"0.55.0\"\n\n# Returns 0 if $1 >= $2 (simple semver comparison using sort -V)\nversion_ge() {\n  [ \"$(printf '%s\\n%s\\n' \"$1\" \"$2\" | sort -V | head -n1)\" = \"$2\" ]\n}\n\nif [ \"${1:-}\" != \"\" ]; then\n  VERSION=\"$1\"\nelse\n  if ! command -v sbx >/dev/null 2>&1; then\n    echo \"[INFO] sbx non trovato nel PATH: nessuna azione richiesta su questo host.\"\n    exit 0\n  fi\n  RAW=\"$(sbx version 2>/dev/null || sbx --version 2>/dev/null || true)\"\n  # Extracts the first version number in X.Y.Z format\n  VERSION=\"$(printf '%s' \"$RAW\" | grep -Eo '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1 || true)\"\nfi\n\nif [ -z \"${VERSION:-}\" ]; then\n  echo \"[WARN] Impossibile determinare la versione di sbx. Verifica manualmente.\"\n  exit 2\nfi\n\necho \"Versione sbx rilevata: $VERSION\"\n\nif version_ge \"$VERSION\" \"$VULN_MIN\" && ! version_ge \"$VERSION\" \"$FIXED\"; then\n  echo \"[VULNERABILE] $VERSION è nell'intervallo $VULN_MIN – <$FIXED (CVE-2026-136998).\"\n  echo \"Azioni consigliate:\"\n  echo \"  1. Aggiorna sbx a $FIXED o successiva\"\n  echo \"  2. Rivedi le approvazioni in credentials.yaml\"\n  echo \"  3. Fissa i kit a un commit specifico\"\n  echo \"  4. Ruota le chiavi API usate con kit di terze parti che sono cambiati\"\n  exit 1\nfi\n\necho \"[OK] $VERSION non rientra nell'intervallo vulnerabile.\"\nexit 0\n"
+    },
+    {
+      "filename": "credential_binding.py",
+      "language": "python",
+      "code": "\"\"\"\nTeaching example: checking a credential approval in an agent harness.\n\nPrinciple drawn from CVE-2026-136998 (Docker Sandboxes):\n  an approval bound only to the service NAME is not enough.\n  It must also be bound to the DESTINATION (domain) and to the VERSION of the code using it\n  (e.g. the kit's digest/commit). If any of the three changes, a new approval is required.\n\nThis is NOT Docker's code: it is a simplified model to illustrate the logic.\n\"\"\"\n\nfrom dataclasses import dataclass\nfrom urllib.parse import urlsplit\n\n\n@dataclass(frozen=True)\nclass Approval:\n    service: str              # logical service name, e.g. \"llm-provider\"\n    allowed_hosts: frozenset  # domains approved by the user\n    kit_digest: str           # commit/digest of the approved kit\n\n\n# Approvals recorded at consent time (placeholders, no real secrets)\nAPPROVALS = {\n    \"llm-provider\": Approval(\n        service=\"llm-provider\",\n        allowed_hosts=frozenset({\"api.example-llm.com\"}),\n        kit_digest=\"sha256:1111aaaa\",\n    ),\n}\n\n\ndef may_inject(service: str, url: str, kit_digest: str) -> tuple[bool, str]:\n    \"\"\"Decide whether the proxy may replace the placeholder with the real key.\"\"\"\n    approval = APPROVALS.get(service)\n    if approval is None:\n        return False, \"nessuna approvazione per il servizio\"\n\n    # 1) Destination: the domain must be among the approved ones (exact match)\n    host = (urlsplit(url).hostname or \"\").lower()\n    if host not in approval.allowed_hosts:\n        return False, f\"dominio non approvato: {host}\"\n\n    # 2) Version: the kit must be the approved one; if it changed, require new consent\n    if kit_digest != approval.kit_digest:\n        return False, \"kit modificato dopo l'approvazione: richiedere nuovo consenso\"\n\n    # 3) HTTPS only, to the approved destination\n    if urlsplit(url).scheme != \"https\":\n        return False, \"schema non consentito\"\n\n    return True, \"ok\"\n\n\nif __name__ == \"__main__\":\n    casi = [\n        # Legitimate request: service, domain and kit all match\n        (\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:1111aaaa\"),\n        # Same service name but a different domain: must be blocked\n        (\"llm-provider\", \"https://altro-server.example.net/v1/chat\", \"sha256:1111aaaa\"),\n        # Correct domain but updated kit: must ask for new consent\n        (\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:2222bbbb\"),\n    ]\n    for service, url, digest in casi:\n        ok, motivo = may_inject(service, url, digest)\n        esito = \"INIETTA\" if ok else \"BLOCCA \"\n        print(f\"[{esito}] {service} -> {url} ({digest}): {motivo}\")\n"
+    }
+  ]
+}

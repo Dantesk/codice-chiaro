@@ -1,0 +1,327 @@
+{
+  "id": 24,
+  "slug": "timeout-retry-doppio-addebito",
+  "date": "2026-12-01",
+  "track": "coding",
+  "platform": "linkedin",
+  "series": null,
+  "externalUrl": null,
+  "sources": [
+    {
+      "title": "IETF – RFC 9110 HTTP Semantics, §9.2.2 Idempotent Methods",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2"
+    },
+    {
+      "title": "Stripe API Reference – Idempotent requests",
+      "url": "https://docs.stripe.com/api/idempotent_requests"
+    },
+    {
+      "title": "IETF HTTPAPI WG – The Idempotency-Key HTTP Header Field (draft)",
+      "url": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/"
+    },
+    {
+      "title": "PostgreSQL Documentation – INSERT … ON CONFLICT",
+      "url": "https://www.postgresql.org/docs/current/sql-insert.html"
+    }
+  ],
+  "scenes": [
+    {
+      "type": "hook",
+      "kicker": "API DI PAGAMENTO"
+    },
+    {
+      "type": "3d",
+      "world": {
+        "layout": "row",
+        "objects": [
+          {
+            "id": "client",
+            "shape": "phone",
+            "label": "App mobile",
+            "detail": "timeout a 10s",
+            "role": "neutral"
+          },
+          {
+            "id": "api",
+            "shape": "server",
+            "label": "API pagamenti",
+            "detail": "POST /payments",
+            "role": "primary"
+          },
+          {
+            "id": "db",
+            "shape": "database",
+            "label": "Chiavi",
+            "detail": "UNIQUE merchant+key",
+            "role": "safe"
+          },
+          {
+            "id": "psp",
+            "shape": "cloud",
+            "label": "PSP",
+            "detail": "dedup per chiave",
+            "role": "accent"
+          }
+        ],
+        "links": [
+          {
+            "from": "client",
+            "to": "api",
+            "kind": "flow"
+          },
+          {
+            "from": "api",
+            "to": "db",
+            "kind": "dependency"
+          },
+          {
+            "from": "api",
+            "to": "psp",
+            "kind": "flow"
+          }
+        ],
+        "steps": [
+          {
+            "action": "flow",
+            "target": "client>api"
+          },
+          {
+            "action": "flow",
+            "target": "api>db"
+          },
+          {
+            "action": "flow",
+            "target": "api>psp"
+          },
+          {
+            "action": "block",
+            "target": "client>api"
+          },
+          {
+            "action": "highlight",
+            "target": "db"
+          }
+        ]
+      }
+    },
+    {
+      "type": "code",
+      "kicker": "POSTGRESQL",
+      "lines": [
+        "INSERT INTO idempotency_keys",
+        "  (merchant_id, idem_key, hash)",
+        "VALUES ($1, $2, $3)",
+        "ON CONFLICT DO NOTHING",
+        "RETURNING idem_key;",
+        "-- 1 riga: esegui il pagamento",
+        "-- 0 righe: replay, 409 o 422"
+      ],
+      "highlight": [
+        4,
+        5
+      ]
+    },
+    {
+      "type": "versus",
+      "items": [
+        {
+          "label": "Retry dopo timeout",
+          "detail": "Risposta salvata, 1 addebito"
+        },
+        {
+          "label": "Richiesta ancora in corso",
+          "detail": "409 + Retry-After"
+        },
+        {
+          "label": "Stessa chiave, body diverso",
+          "detail": "422: chiave riusata"
+        },
+        {
+          "label": "PSP giù a metà",
+          "detail": "503, retry con stessa chiave"
+        }
+      ]
+    },
+    {
+      "type": "cta"
+    }
+  ],
+  "it": {
+    "title": "Timeout + retry = doppio addebito",
+    "excerpt": "Un'API di pagamento che ripete POST /payments dopo un timeout può addebitare due volte il cliente. Il post mostra come le idempotency key su PostgreSQL garantiscono un solo addebito per ogni intento di pagamento, con il codice Fastify completo e i test di concorrenza su GitHub.",
+    "text": "Il PSP risponde in 12 secondi, l'app va in timeout a 10 e ripete POST /payments.\nRisultato: due addebiti per lo stesso ordine.\n\nIl problema non è il retry. Il problema è che un timeout non ti dice se il pagamento è andato a buon fine. E la RFC 9110 dice che POST non è un metodo idempotente: se lo ripeti, puoi causare un secondo effetto.\n\nLa soluzione standard è l'idempotency key. È un identificativo univoco, per esempio un UUID, che il client genera quando nasce l'intento di pagamento e reinvia identico a ogni tentativo. Stripe documenta questo schema e l'IETF lo sta standardizzando con l'header Idempotency-Key.\n\nLato server il flusso è questo:\n• INSERT atomico della chiave con vincolo UNIQUE (merchant + chiave): esegue una sola richiesta\n• stessa chiave ancora in corso → 409, il client riprova\n• chiave già completata → stessa risposta salvata, nessun nuovo addebito\n• stessa chiave con payload diverso → 422\n• la chiave passa anche al PSP, così un crash a metà non crea un doppione\n\nIl prezzo da pagare: una scrittura in più per ogni richiesta e una TTL da gestire (Stripe può eliminare le chiavi dopo 24 ore). In più il client deve salvare la chiave prima di fare la chiamata.\n\nHo scartato un vincolo UNIQUE solo su orderId, perché bloccherebbe anche un retry legittimo: chi riprova con un'altra carta dopo un rifiuto.\n\nIl codice completo (Fastify + PostgreSQL, con i test di concorrenza) è nell'esempio su GitHub.\n\nVoi dove tenete le chiavi: nello stesso database dei pagamenti o in Redis?",
+    "slides": [
+      {
+        "heading": "Timeout + retry = **doppio addebito**",
+        "body": "",
+        "kicker": "API DI PAGAMENTO"
+      },
+      {
+        "heading": "Una **chiave**, un solo addebito",
+        "body": "Al retry il client rimanda la stessa chiave. Il server la trova nel database e restituisce la risposta salvata: nessun nuovo addebito."
+      },
+      {
+        "heading": "Il cuore: un **INSERT atomico**",
+        "body": "Il vincolo UNIQUE decide chi esegue. Zero righe inserite: la chiave esiste già, quindi si legge lo stato e si risponde.",
+        "kicker": "POSTGRESQL"
+      },
+      {
+        "heading": "Ogni **retry** ha la sua risposta",
+        "body": "409 e 422 seguono la bozza IETF sull'header Idempotency-Key. Il 503 lascia il retry sicuro quando l'esito del PSP è incerto.",
+        "items": [
+          {
+            "label": "Retry dopo timeout",
+            "detail": "Risposta salvata, 1 addebito"
+          },
+          {
+            "label": "Richiesta ancora in corso",
+            "detail": "409 + Retry-After"
+          },
+          {
+            "label": "Stessa chiave, body diverso",
+            "detail": "422: chiave riusata"
+          },
+          {
+            "label": "PSP giù a metà",
+            "detail": "503, retry con stessa chiave"
+          }
+        ]
+      },
+      {
+        "heading": "Salva il pattern, **codice su GitHub**",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "README: scenario, scelte e trade-off",
+        "description": "Descrive lo scenario simulato (e-commerce con doppi addebiti dopo i timeout), la soluzione con idempotency key su PostgreSQL, le alternative scartate e i comandi esatti per avviare e provare il progetto. Da leggere per primo."
+      },
+      {
+        "title": "Dipendenze e script",
+        "description": "Progetto Node.js 22 in ESM con Fastify 5, node-postgres e Vitest. Il codice TypeScript gira direttamente con tsx, senza un passaggio di build. Avvialo con 'npm install' e poi 'npm test' o 'npm start'."
+      },
+      {
+        "title": "PostgreSQL locale con docker-compose",
+        "description": "Avvia PostgreSQL 17 con un healthcheck, per lo sviluppo e per i test. La password vale solo in locale: non va mai riusata altrove."
+      },
+      {
+        "title": "Store delle idempotency key su PostgreSQL",
+        "description": "Il cuore del pattern. Contiene lo schema, l'hash canonico della richiesta e il claim atomico con INSERT ... ON CONFLICT, con ripresa del lock dopo un crash. Gestisce anche il completamento transazionale insieme al pagamento, il rilascio dopo gli errori transitori e la pulizia per TTL."
+      },
+      {
+        "title": "API Fastify POST /payments con PSP simulato",
+        "description": "Espone POST /payments. Valida il body e l'header Idempotency-Key, usa lo store per decidere tra esecuzione, replay, 409 e 422 e passa la chiave al PSP. Il FakeProvider deduplica per chiave e può simulare errori prima o dopo l'addebito. Avvialo con 'npm start' dopo aver impostato DATABASE_URL."
+      },
+      {
+        "title": "Test: retry, concorrenza ed errori del PSP",
+        "description": "Test Vitest su un PostgreSQL reale. Verificano quattro cose: un retry dopo timeout restituisce lo stesso pagamento, cinque richieste concorrenti generano un solo addebito, un payload diverso riceve 422 e una risposta persa dopo l'addebito non lo duplica al retry. Avviali con 'docker compose up -d', poi imposta DATABASE_URL e lancia 'npm test'."
+      }
+    ]
+  },
+  "en": {
+    "title": "Timeout + retry = double charge",
+    "excerpt": "A payment API that retries POST /payments after a timeout can charge the customer twice. This post shows how idempotency keys on PostgreSQL ensure each payment intent produces exactly one charge, with full Fastify code and concurrency tests on GitHub.",
+    "text": "The PSP responds in 12 seconds, the app times out at 10 and repeats POST /payments.\nResult: two charges for the same order.\n\nThe problem isn't the retry. The problem is that a timeout doesn't tell you whether the payment went through. And RFC 9110 says POST is not an idempotent method: if you repeat it, you can cause a second effect.\n\nThe standard solution is the idempotency key. It's a unique identifier, for example a UUID, that the client generates when the payment intent is created and sends unchanged on every attempt. Stripe documents this pattern, and the IETF is standardizing it with the Idempotency-Key header.\n\nOn the server side, the flow looks like this:\n• Atomic INSERT of the key with a UNIQUE constraint (merchant + key): only one request executes\n• same key still in progress → 409, the client retries\n• key already completed → the same stored response, no new charge\n• same key with a different payload → 422\n• the key is also passed to the PSP, so a crash halfway through doesn't create a duplicate\n\nThe cost: one extra write per request and a TTL to manage (Stripe may delete keys after 24 hours). Plus, the client has to save the key before making the call.\n\nI ruled out a UNIQUE constraint on orderId alone, because it would also block a legitimate retry: someone trying again with a different card after a decline.\n\nThe full code (Fastify + PostgreSQL, with concurrency tests) is in the example on GitHub.\n\nWhere do you keep your keys: in the same database as your payments, or in Redis?",
+    "slides": [
+      {
+        "heading": "Timeout + retry = **double charge**",
+        "body": "",
+        "kicker": "PAYMENT APIS"
+      },
+      {
+        "heading": "One **key**, one charge",
+        "body": "On retry, the client sends the same key again. The server finds it in the database and returns the stored response: no new charge."
+      },
+      {
+        "heading": "The core: an **atomic INSERT**",
+        "body": "The UNIQUE constraint decides who executes. Zero rows inserted means the key already exists, so the server reads its state and responds.",
+        "kicker": "POSTGRESQL"
+      },
+      {
+        "heading": "Every **retry** gets its own response",
+        "body": "409 and 422 follow the IETF draft on the Idempotency-Key header. A 503 keeps the retry safe when the PSP outcome is uncertain.",
+        "items": [
+          {
+            "label": "Retry after timeout",
+            "detail": "Stored response, 1 charge"
+          },
+          {
+            "label": "Request still in progress",
+            "detail": "409 + Retry-After"
+          },
+          {
+            "label": "Same key, different body",
+            "detail": "422: key reused"
+          },
+          {
+            "label": "PSP down mid-request",
+            "detail": "503, retry with the same key"
+          }
+        ]
+      },
+      {
+        "heading": "Save the pattern, **code on GitHub**",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "README: scenario, decisions and trade-offs",
+        "description": "Describes the simulated scenario (an e-commerce site hit by double charges after timeouts), the idempotency key solution on PostgreSQL, the alternatives that were ruled out, and the exact commands to run and try the project. Read this first."
+      },
+      {
+        "title": "Dependencies and scripts",
+        "description": "A Node.js 22 ESM project with Fastify 5, node-postgres and Vitest. The TypeScript code runs directly with tsx, with no build step. Get started with 'npm install', then 'npm test' or 'npm start'."
+      },
+      {
+        "title": "Local PostgreSQL with docker-compose",
+        "description": "Starts PostgreSQL 17 with a healthcheck, for development and testing. The password is for local use only: never reuse it anywhere else."
+      },
+      {
+        "title": "Idempotency key store on PostgreSQL",
+        "description": "The core of the pattern. Contains the schema, the canonical request hash and the atomic claim with INSERT ... ON CONFLICT, including lock recovery after a crash. It also handles transactional completion together with the payment, release after transient errors, and TTL-based cleanup."
+      },
+      {
+        "title": "Fastify POST /payments API with a simulated PSP",
+        "description": "Exposes POST /payments. It validates the body and the Idempotency-Key header, uses the store to choose between execution, replay, 409 and 422, and passes the key to the PSP. The FakeProvider deduplicates by key and can simulate failures before or after the charge. Start it with 'npm start' after setting DATABASE_URL."
+      },
+      {
+        "title": "Tests: retries, concurrency and PSP failures",
+        "description": "Vitest tests against a real PostgreSQL instance. They verify four things: a retry after a timeout returns the same payment, five concurrent requests produce a single charge, a different payload gets a 422, and a response lost after the charge doesn't duplicate it on retry. Run them with 'docker compose up -d', then set DATABASE_URL and run 'npm test'."
+      }
+    ]
+  },
+  "files": [
+    {
+      "filename": "README.md",
+      "language": "markdown",
+      "code": "# Idempotency keys for a payment API (Fastify + PostgreSQL)\n\n## Scenario (simulated)\n\n**Bottega Rapida** is an Italian B2C e-commerce company (fictional):\n\n- ~40,000 orders per day, peaks of ~120 checkouts/s during promotions;\n- mobile and web apps with a **10-second client timeout** and automatic retry;\n- an external PSP (Payment Service Provider) that during peaks can take **12-15 seconds** to respond;\n- a 4-person backend team, PostgreSQL already in production, no appetite for adding infrastructure.\n\n**What breaks:** the client times out while the server is still talking to the PSP.\nThe client retries `POST /payments`, the server doesn't know it's the same payment and charges again.\nThe customer sees two charges, and support has to issue a refund.\n\n## The technical problem\n\n- A client-side timeout **says nothing about the outcome**: the payment may have failed, succeeded, or still be in progress.\n- `POST` is not an idempotent method (RFC 9110, §9.2.2): repeating it can produce a second effect.\n- Giving up on retries is not a solution: mobile networks lose responses all the time.\n\n## The solution: idempotency key\n\nThe client generates a unique key (e.g. UUID v4) **when the payment intent is created** (checkout opened),\nstores it and resends it unchanged on every retry in the `Idempotency-Key` header.\n\nThe server (`src/idempotency.ts`):\n\n1. computes the SHA-256 hash of the canonicalized body;\n2. tries to register the key with an atomic `INSERT ... ON CONFLICT` on the PK `(merchant_id, idem_key)`:\n   only one request \"wins\" and executes the payment;\n3. the others read the key's state:\n   - **completed** → returns the stored response with `Idempotent-Replayed: true`;\n   - **in progress** → `409 Conflict` + `Retry-After`;\n   - **same key, different payload** → `422 Unprocessable Content`;\n4. **propagates the key to the PSP** (`merchant:key`): if the server crashes between \"charge executed\" and \"response stored\",\n   the retry calls the PSP again with the same key and gets the same charge, not a new one;\n5. stores the response and the payment **in the same transaction**;\n6. if the PSP outcome is uncertain (timeout, 5xx) it **does not store a final response**: it releases the lock and responds `503`,\n   so the retry is safe.\n\nThe 409/422 codes follow the IETF draft `draft-ietf-httpapi-idempotency-key-header` (still a draft: check its status).\n\n## Trade-offs\n\n- **One extra write** per payment request (acceptable: the payment writes anyway).\n- **Storage and TTL**: keys must be deleted after a window (here 24 hours, configurable), after which a retry\n  would be treated as new. The window must be longer than the clients' retry policy.\n- **Client-side discipline**: if the app generates a new key on every tap, idempotency is useless.\n- **Lock with timeout**: if a worker dies with the key \"in progress\", the key is unlocked after `LOCK_TIMEOUT_SECONDS`.\n  The timeout must exceed the maximum duration of a PSP call.\n\n## Rejected alternatives\n\n- **Only a UNIQUE on `order_id`**: useful as a second line of defense, but it blocks a legitimate retry with another card after a decline,\n  and it doesn't exist for operations without a natural ID.\n- **Redis `SET NX`**: fast, but the key state is not in the same transaction as the payment, and with failover or\n  eviction the key can be lost. I would only consider it at volumes PostgreSQL can't handle.\n- **Disabling client retries**: shifts the problem onto the user, who presses \"Pay\" again.\n\n## When it is NOT needed\n\n- Methods that are already idempotent by specification (`PUT`, `DELETE`) or endpoints where the client chooses the resource ID\n  (`PUT /payments/{id}`).\n- Operations without side effects (reads).\n\n## Structure\n\n```\nsrc/idempotency.ts        # schema, request hash, PostgreSQL-backed key store\nsrc/server.ts             # Fastify API POST /payments + fake PSP that deduplicates by key\ntest/payments.test.ts     # retries, concurrency, different payload, PSP errors\ndocker-compose.yml        # local PostgreSQL 17\n```\n\n## Getting started\n\nRequirements: Node.js 22 LTS, Docker.\n\n```bash\ndocker compose up -d\nnpm install\n# Credentials for the local docker-compose environment only\nexport DATABASE_URL=postgres://payments:payments_local_only@localhost:5432/payments\nnpm test\n```\n\n## Trying the timeout by hand\n\n```bash\n# Slow PSP: 3 seconds per charge\nPSP_LATENCY_MS=3000 npm start\n\n# In another terminal\nKEY=$(uuidgen)\nBODY='{\"orderId\":\"ord_1001\",\"amountCents\":4990,\"currency\":\"EUR\"}'\n\n# 1) The client times out after 1 second, but the server continues the payment\ncurl -i --max-time 1 -X POST localhost:3000/payments -H 'content-type: application/json' -H 'x-merchant-id: merchant_42' -H \"idempotency-key: $KEY\" -d \"$BODY\"\n\n# 2) Immediate retry: 409 (still in progress). After 3 seconds: 201 with Idempotent-Replayed: true\ncurl -i -X POST localhost:3000/payments -H 'content-type: application/json' -H 'x-merchant-id: merchant_42' -H \"idempotency-key: $KEY\" -d \"$BODY\"\n\n# 3) Only one payment in the database\ndocker compose exec postgres psql -U payments -d payments -c 'SELECT id, order_id, amount_cents FROM payments;'\n```\n\n## Environment variables\n\n| Variable | Default | Meaning |\n|---|---|---|\n| `DATABASE_URL` | required | PostgreSQL connection |\n| `PORT` | `3000` | HTTP port |\n| `LOCK_TIMEOUT_SECONDS` | `30` | after how long an \"in progress\" key can be taken over |\n| `KEY_TTL_HOURS` | `24` | after how long keys are deleted |\n| `PSP_LATENCY_MS` | `2000` | simulated latency of the fake PSP |\n\n## References\n\n- RFC 9110, §9.2.2 Idempotent Methods\n- Stripe API Reference, \"Idempotent requests\"\n- IETF draft \"The Idempotency-Key HTTP Header Field\"\n- PostgreSQL, `INSERT ... ON CONFLICT`\n"
+    },
+    {
+      "filename": "package.json",
+      "language": "json",
+      "code": "{\n  \"name\": \"payments-idempotency\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Idempotency key per un'API di pagamento: Fastify + PostgreSQL\",\n  \"type\": \"module\",\n  \"engines\": {\n    \"node\": \">=22\"\n  },\n  \"scripts\": {\n    \"start\": \"tsx src/server.ts\",\n    \"dev\": \"tsx watch src/server.ts\",\n    \"test\": \"vitest run\"\n  },\n  \"dependencies\": {\n    \"fastify\": \"^5.2.1\",\n    \"pg\": \"^8.13.1\"\n  },\n  \"devDependencies\": {\n    \"@types/node\": \"^22.10.0\",\n    \"@types/pg\": \"^8.11.10\",\n    \"tsx\": \"^4.19.2\",\n    \"typescript\": \"^5.7.2\",\n    \"vitest\": \"^3.0.5\"\n  }\n}\n"
+    },
+    {
+      "filename": "docker-compose.yml",
+      "language": "yaml",
+      "code": "# PostgreSQL for local development and testing only.\n# The password is a local placeholder: in real environments use a secret manager.\nservices:\n  postgres:\n    image: postgres:17\n    environment:\n      POSTGRES_USER: payments\n      POSTGRES_PASSWORD: payments_local_only\n      POSTGRES_DB: payments\n    ports:\n      - \"5432:5432\"\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U payments -d payments\"]\n      interval: 2s\n      timeout: 3s\n      retries: 15\n"
+    },
+    {
+      "filename": "src/idempotency.ts",
+      "language": "typescript",
+      "code": "import { createHash } from \"node:crypto\";\nimport type { Pool, PoolClient } from \"pg\";\n\n/**\n * Minimal schema. In production this would live in a versioned migration;\n * here it uses IF NOT EXISTS so it can be run on every startup.\n */\nexport const SCHEMA_SQL = `\nCREATE TABLE IF NOT EXISTS idempotency_keys (\n  merchant_id    text        NOT NULL,\n  idem_key       text        NOT NULL,\n  request_hash   text        NOT NULL,\n  status         text        NOT NULL CHECK (status IN ('in_progress', 'completed')),\n  locked_at      timestamptz,\n  response_code  integer,\n  response_body  jsonb,\n  created_at     timestamptz NOT NULL DEFAULT now(),\n  completed_at   timestamptz,\n  -- The key is unique PER MERCHANT: two different customers may generate the same value.\n  PRIMARY KEY (merchant_id, idem_key)\n);\n\nCREATE INDEX IF NOT EXISTS idempotency_keys_created_at_idx ON idempotency_keys (created_at);\n\nCREATE TABLE IF NOT EXISTS payments (\n  id             text        PRIMARY KEY,\n  merchant_id    text        NOT NULL,\n  order_id       text        NOT NULL,\n  amount_cents   bigint      NOT NULL CHECK (amount_cents > 0),\n  currency       char(3)     NOT NULL,\n  -- Second safety net: the same PSP charge cannot produce two payments.\n  psp_charge_id  text        NOT NULL UNIQUE,\n  created_at     timestamptz NOT NULL DEFAULT now()\n);\n`;\n\n// We accept UUIDs or opaque URL-safe strings. 255 characters are enough and limit abuse.\nconst IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,255}$/;\n\nexport function isValidIdempotencyKey(value: unknown): value is string {\n  return typeof value === \"string\" && IDEMPOTENCY_KEY_PATTERN.test(value);\n}\n\nexport interface StoredResponse {\n  statusCode: number;\n  body: unknown;\n}\n\n/** Outcome when the key already exists and we cannot execute. */\nexport type ExistingKeyOutcome =\n  | { kind: \"replay\"; response: StoredResponse }\n  | { kind: \"in_progress\" }\n  | { kind: \"mismatch\" };\n\nexport type ClaimResult = { kind: \"acquired\" } | ExistingKeyOutcome;\n\n/**\n * Recursively sorts object keys: {a,b} and {b,a} must\n * produce the same hash, otherwise a client that serializes in a different\n * order would receive an unjustified 422.\n */\nfunction canonicalize(value: unknown): unknown {\n  if (Array.isArray(value)) return value.map(canonicalize);\n  if (value !== null && typeof value === \"object\") {\n    const record = value as Record<string, unknown>;\n    return Object.fromEntries(\n      Object.keys(record)\n        .sort()\n        .map((key) => [key, canonicalize(record[key])]),\n    );\n  }\n  return value;\n}\n\n/** Request fingerprint: used to reject reuse of the same key with a different payload. */\nexport function hashRequest(method: string, route: string, body: unknown): string {\n  return createHash(\"sha256\")\n    .update(`${method.toUpperCase()} ${route}\\n${JSON.stringify(canonicalize(body))}`)\n    .digest(\"hex\");\n}\n\ninterface KeyRow {\n  request_hash: string;\n  status: \"in_progress\" | \"completed\";\n  response_code: number | null;\n  response_body: unknown;\n}\n\nexport class IdempotencyStore {\n  constructor(\n    private readonly pool: Pool,\n    private readonly lockTimeoutSeconds: number,\n  ) {\n    if (!Number.isInteger(lockTimeoutSeconds) || lockTimeoutSeconds <= 0) {\n      throw new RangeError(\"lockTimeoutSeconds deve essere un intero positivo\");\n    }\n  }\n\n  /**\n   * Tries to become the \"owner\" of the execution for this key.\n   *\n   * A single atomic statement handles three cases:\n   * - new key                 -> INSERT, the request executes;\n   * - key in progress but with an expired or released lock (crash, transient error)\n   *                           -> UPDATE of the lock, the request re-executes;\n   * - all other cases         -> no row returned, the state is read.\n   * Concurrency is resolved by the PK constraint: two simultaneous INSERTs cannot both win.\n   */\n  async claim(merchantId: string, key: string, requestHash: string): Promise<ClaimResult> {\n    const claimed = await this.pool.query(\n      `INSERT INTO idempotency_keys (merchant_id, idem_key, request_hash, status, locked_at)\n       VALUES ($1, $2, $3, 'in_progress', clock_timestamp())\n       ON CONFLICT (merchant_id, idem_key) DO UPDATE\n         SET locked_at = clock_timestamp()\n         WHERE idempotency_keys.status = 'in_progress'\n           AND idempotency_keys.request_hash = EXCLUDED.request_hash\n           AND (idempotency_keys.locked_at IS NULL\n                OR idempotency_keys.locked_at < clock_timestamp() - ($4::int * interval '1 second'))\n       RETURNING idem_key`,\n      [merchantId, key, requestHash, this.lockTimeoutSeconds],\n    );\n    if (claimed.rowCount === 1) return { kind: \"acquired\" };\n    return this.lookup(merchantId, key, requestHash);\n  }\n\n  /** Reads the state of an existing key without trying to acquire it. */\n  async lookup(merchantId: string, key: string, requestHash: string): Promise<ExistingKeyOutcome> {\n    const { rows } = await this.pool.query<KeyRow>(\n      `SELECT request_hash, status, response_code, response_body\n         FROM idempotency_keys\n        WHERE merchant_id = $1 AND idem_key = $2`,\n      [merchantId, key],\n    );\n    const row = rows[0];\n    // Row gone (e.g. deleted by the TTL cleanup just now): ask the client to retry.\n    if (!row) return { kind: \"in_progress\" };\n    if (row.request_hash !== requestHash) return { kind: \"mismatch\" };\n    if (row.status === \"completed\" && row.response_code !== null) {\n      return { kind: \"replay\", response: { statusCode: row.response_code, body: row.response_body } };\n    }\n    return { kind: \"in_progress\" };\n  }\n\n  /**\n   * Stores the final response and, in the SAME transaction, the domain effects\n   * (e.g. the row in payments). Either both are saved or neither is.\n   * Returns false if another worker has already completed the key.\n   */\n  async complete(\n    merchantId: string,\n    key: string,\n    response: StoredResponse,\n    persist?: (tx: PoolClient) => Promise<void>,\n  ): Promise<boolean> {\n    const tx = await this.pool.connect();\n    try {\n      await tx.query(\"BEGIN\");\n      // Update the key FIRST: the row lock serializes two workers that\n      // complete the same key (rare case: lock expired and taken over by another).\n      const updated = await tx.query(\n        `UPDATE idempotency_keys\n            SET status = 'completed',\n                locked_at = NULL,\n                response_code = $3,\n                response_body = $4,\n                completed_at = clock_timestamp()\n          WHERE merchant_id = $1 AND idem_key = $2 AND status = 'in_progress'`,\n        [merchantId, key, response.statusCode, JSON.stringify(response.body)],\n      );\n      if (updated.rowCount !== 1) {\n        await tx.query(\"ROLLBACK\");\n        return false;\n      }\n      if (persist) await persist(tx);\n      await tx.query(\"COMMIT\");\n      return true;\n    } catch (err) {\n      await tx.query(\"ROLLBACK\").catch(() => undefined);\n      throw err;\n    } finally {\n      tx.release();\n    }\n  }\n\n  /**\n   * Uncertain outcome (PSP timeout or 5xx): we store no response and only release\n   * the lock. The client's retry can re-execute immediately, with the same key towards the PSP.\n   */\n  async release(merchantId: string, key: string): Promise<void> {\n    await this.pool.query(\n      `UPDATE idempotency_keys SET locked_at = NULL\n        WHERE merchant_id = $1 AND idem_key = $2 AND status = 'in_progress'`,\n      [merchantId, key],\n    );\n  }\n\n  /** TTL cleanup: the window must exceed the maximum duration of client retries. */\n  async purgeOlderThan(hours: number): Promise<number> {\n    const result = await this.pool.query(\n      `DELETE FROM idempotency_keys WHERE created_at < clock_timestamp() - ($1::int * interval '1 hour')`,\n      [hours],\n    );\n    return result.rowCount ?? 0;\n  }\n}\n"
+    },
+    {
+      "filename": "src/server.ts",
+      "language": "typescript",
+      "code": "import { randomUUID } from \"node:crypto\";\nimport { setTimeout as sleep } from \"node:timers/promises\";\nimport { pathToFileURL } from \"node:url\";\nimport Fastify, { type FastifyInstance, type FastifyReply } from \"fastify\";\nimport pg from \"pg\";\nimport {\n  IdempotencyStore,\n  SCHEMA_SQL,\n  hashRequest,\n  isValidIdempotencyKey,\n  type ExistingKeyOutcome,\n  type StoredResponse,\n} from \"./idempotency.js\";\n\n// ---------- Domain ----------\n\nexport interface PaymentRequest {\n  orderId: string;\n  amountCents: number;\n  currency: string;\n}\n\nexport type ChargeResult =\n  | { status: \"succeeded\"; chargeId: string }\n  | { status: \"declined\"; reason: string };\n\nexport interface PaymentProvider {\n  charge(input: { idempotencyKey: string; amountCents: number; currency: string }): Promise<ChargeResult>;\n}\n\n/** \"I don't know whether it succeeded\" outcome: timeout, 5xx, network error. */\nexport class TransientProviderError extends Error {\n  constructor(message: string) {\n    super(message);\n    this.name = \"TransientProviderError\";\n  }\n}\n\n/**\n * Fake PSP with the property that matters: it deduplicates by idempotency key.\n * It can simulate an error BEFORE the charge or AFTER it (charge made, response lost):\n * the latter is the case that actually causes double charges.\n */\nexport class FakeProvider implements PaymentProvider {\n  private readonly charges = new Map<string, ChargeResult>();\n  private readonly pendingFailures: Array<\"before_charge\" | \"after_charge\"> = [];\n\n  constructor(private readonly latencyMs = 0) {}\n\n  failNext(mode: \"before_charge\" | \"after_charge\"): void {\n    this.pendingFailures.push(mode);\n  }\n\n  /** Number of real charges created: this is the value the tests check. */\n  get createdCharges(): number {\n    return [...this.charges.values()].filter((c) => c.status === \"succeeded\").length;\n  }\n\n  async charge(input: { idempotencyKey: string; amountCents: number; currency: string }): Promise<ChargeResult> {\n    if (this.latencyMs > 0) await sleep(this.latencyMs);\n    const failure = this.pendingFailures.shift();\n    if (failure === \"before_charge\") throw new TransientProviderError(\"timeout simulato del PSP\");\n\n    const result =\n      this.charges.get(input.idempotencyKey) ??\n      (input.amountCents > 1_000_000\n        ? ({ status: \"declined\", reason: \"amount_limit_exceeded\" } as const)\n        : ({ status: \"succeeded\", chargeId: `ch_${randomUUID()}` } as const));\n    this.charges.set(input.idempotencyKey, result);\n\n    if (failure === \"after_charge\") throw new TransientProviderError(\"risposta persa dopo l'addebito\");\n    return result;\n  }\n}\n\n// ---------- HTTP ----------\n\nconst paymentBodySchema = {\n  type: \"object\",\n  required: [\"orderId\", \"amountCents\", \"currency\"],\n  additionalProperties: false,\n  properties: {\n    orderId: { type: \"string\", minLength: 1, maxLength: 64 },\n    amountCents: { type: \"integer\", minimum: 1 },\n    currency: { type: \"string\", pattern: \"^[A-Z]{3}$\" },\n  },\n} as const;\n\n/** 409 and 422 follow the IETF draft on the Idempotency-Key header. */\nfunction sendExistingOutcome(reply: FastifyReply, outcome: ExistingKeyOutcome): FastifyReply {\n  switch (outcome.kind) {\n    case \"replay\":\n      return reply\n        .code(outcome.response.statusCode)\n        .header(\"idempotent-replayed\", \"true\")\n        .send(outcome.response.body);\n    case \"in_progress\":\n      return reply\n        .code(409)\n        .header(\"retry-after\", \"1\")\n        .send({ error: \"request_in_progress\", message: \"Una richiesta con questa chiave è ancora in elaborazione\" });\n    case \"mismatch\":\n      return reply\n        .code(422)\n        .send({ error: \"idempotency_key_reused\", message: \"Chiave già usata con un payload diverso\" });\n  }\n}\n\nexport interface AppDeps {\n  pool: pg.Pool;\n  provider: PaymentProvider;\n  lockTimeoutSeconds?: number;\n  logger?: boolean;\n}\n\nexport function buildApp(deps: AppDeps): FastifyInstance {\n  const app = Fastify({ logger: deps.logger ?? false });\n  const store = new IdempotencyStore(deps.pool, deps.lockTimeoutSeconds ?? 30);\n\n  app.post<{ Body: PaymentRequest }>(\"/payments\", { schema: { body: paymentBodySchema } }, async (request, reply) => {\n    // Demo: in production the merchant comes from authentication (API key or JWT), never from a free-form header.\n    const merchantId = request.headers[\"x-merchant-id\"];\n    if (typeof merchantId !== \"string\" || merchantId.length === 0) {\n      return reply.code(401).send({ error: \"unauthenticated\" });\n    }\n\n    const key = request.headers[\"idempotency-key\"];\n    if (!isValidIdempotencyKey(key)) {\n      return reply.code(400).send({\n        error: \"idempotency_key_required\",\n        message: \"Header Idempotency-Key mancante o non valido (8-255 caratteri tra A-Z, a-z, 0-9, _ e -)\",\n      });\n    }\n\n    const requestHash = hashRequest(\"POST\", \"/payments\", request.body);\n    const claim = await store.claim(merchantId, key, requestHash);\n    if (claim.kind !== \"acquired\") return sendExistingOutcome(reply, claim);\n\n    const { orderId, amountCents, currency } = request.body;\n\n    let charge: ChargeResult;\n    try {\n      // Derived key propagated to the PSP: a crash between charge and save\n      // does not produce a second charge on retry.\n      charge = await deps.provider.charge({ idempotencyKey: `${merchantId}:${key}`, amountCents, currency });\n    } catch (err) {\n      // Unknown outcome: no final response, only release the lock.\n      await store.release(merchantId, key);\n      if (err instanceof TransientProviderError) {\n        request.log.warn({ err }, \"PSP non disponibile, chiave rilasciata per il retry\");\n        return reply.code(503).header(\"retry-after\", \"2\").send({ error: \"provider_unavailable\" });\n      }\n      throw err;\n    }\n\n    let response: StoredResponse;\n    let persist: ((tx: pg.PoolClient) => Promise<void>) | undefined;\n\n    if (charge.status === \"declined\") {\n      // A decline is a final outcome and must be stored.\n      // To retry with another card the client generates a NEW key.\n      response = { statusCode: 402, body: { status: \"declined\", reason: charge.reason, orderId } };\n    } else {\n      const paymentId = `pay_${randomUUID()}`;\n      const chargeId = charge.chargeId;\n      response = {\n        statusCode: 201,\n        body: { id: paymentId, status: \"succeeded\", orderId, amountCents, currency, chargeId },\n      };\n      persist = async (tx) => {\n        await tx.query(\n          `INSERT INTO payments (id, merchant_id, order_id, amount_cents, currency, psp_charge_id)\n           VALUES ($1, $2, $3, $4, $5, $6)`,\n          [paymentId, merchantId, orderId, amountCents, currency, chargeId],\n        );\n      };\n    }\n\n    const stored = await store.complete(merchantId, key, response, persist);\n    if (!stored) {\n      // Another worker completed the key before us: return its response.\n      return sendExistingOutcome(reply, await store.lookup(merchantId, key, requestHash));\n    }\n    return reply.code(response.statusCode).send(response.body);\n  });\n\n  return app;\n}\n\n// ---------- Startup ----------\n\nfunction intFromEnv(name: string, fallback: number): number {\n  const raw = process.env[name];\n  if (raw === undefined || raw === \"\") return fallback;\n  const value = Number(raw);\n  if (!Number.isInteger(value) || value < 0) throw new Error(`${name} deve essere un intero >= 0, ricevuto: ${raw}`);\n  return value;\n}\n\nasync function main(): Promise<void> {\n  const databaseUrl = process.env.DATABASE_URL;\n  if (!databaseUrl) throw new Error(\"DATABASE_URL non impostata (vedi README)\");\n\n  const port = intFromEnv(\"PORT\", 3000);\n  const lockTimeoutSeconds = intFromEnv(\"LOCK_TIMEOUT_SECONDS\", 30);\n  const keyTtlHours = intFromEnv(\"KEY_TTL_HOURS\", 24);\n  const pspLatencyMs = intFromEnv(\"PSP_LATENCY_MS\", 2000);\n\n  const pool = new pg.Pool({ connectionString: databaseUrl, max: 20 });\n  await pool.query(SCHEMA_SQL);\n\n  const app = buildApp({ pool, provider: new FakeProvider(pspLatencyMs), lockTimeoutSeconds, logger: true });\n  const store = new IdempotencyStore(pool, lockTimeoutSeconds);\n\n  // Hourly cleanup of expired keys. In production a separate scheduled job is better.\n  const purgeTimer = setInterval(() => {\n    store\n      .purgeOlderThan(keyTtlHours)\n      .then((purged) => app.log.info({ purged }, \"idempotency key scadute eliminate\"))\n      .catch((err: unknown) => app.log.error({ err }, \"pulizia idempotency key fallita\"));\n  }, 60 * 60 * 1000);\n  purgeTimer.unref();\n\n  const shutdown = async (): Promise<void> => {\n    clearInterval(purgeTimer);\n    await app.close();\n    await pool.end();\n  };\n  process.once(\"SIGINT\", () => void shutdown());\n  process.once(\"SIGTERM\", () => void shutdown());\n\n  await app.listen({ port, host: \"0.0.0.0\" });\n}\n\nif (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {\n  main().catch((err: unknown) => {\n    console.error(err);\n    process.exit(1);\n  });\n}\n"
+    },
+    {
+      "filename": "test/payments.test.ts",
+      "language": "typescript",
+      "code": "import { randomUUID } from \"node:crypto\";\nimport type { FastifyInstance } from \"fastify\";\nimport pg from \"pg\";\nimport { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from \"vitest\";\nimport { SCHEMA_SQL } from \"../src/idempotency.js\";\nimport { FakeProvider, buildApp } from \"../src/server.js\";\n\nconst MERCHANT = \"merchant_42\";\nconst ORDER = { orderId: \"ord_1001\", amountCents: 4990, currency: \"EUR\" };\n\nlet pool: pg.Pool;\nconst openApps: FastifyInstance[] = [];\n\nbeforeAll(async () => {\n  const connectionString = process.env.DATABASE_URL;\n  if (!connectionString) throw new Error(\"DATABASE_URL non impostata: avvia docker compose e segui il README\");\n  pool = new pg.Pool({ connectionString, max: 20 });\n  await pool.query(SCHEMA_SQL);\n});\n\nbeforeEach(async () => {\n  await pool.query(\"TRUNCATE idempotency_keys, payments\");\n});\n\nafterEach(async () => {\n  await Promise.all(openApps.splice(0).map((app) => app.close()));\n});\n\nafterAll(async () => {\n  await pool?.end();\n});\n\nfunction setup(latencyMs = 0) {\n  const provider = new FakeProvider(latencyMs);\n  const app = buildApp({ pool, provider, lockTimeoutSeconds: 30 });\n  openApps.push(app);\n  return { app, provider };\n}\n\nfunction pay(app: FastifyInstance, key: string | undefined, body: object = ORDER, merchantId = MERCHANT) {\n  const headers: Record<string, string> = { \"x-merchant-id\": merchantId };\n  if (key !== undefined) headers[\"idempotency-key\"] = key;\n  return app.inject({ method: \"POST\", url: \"/payments\", headers, payload: body });\n}\n\nasync function countPayments(): Promise<number> {\n  const { rows } = await pool.query<{ n: string }>(\"SELECT count(*) AS n FROM payments\");\n  return Number(rows[0]?.n ?? 0);\n}\n\ndescribe(\"POST /payments con Idempotency-Key\", () => {\n  it(\"il retry dopo un timeout restituisce lo stesso pagamento e addebita una sola volta\", async () => {\n    const { app, provider } = setup();\n    const key = randomUUID();\n\n    const first = await pay(app, key);\n    const retry = await pay(app, key);\n\n    expect(first.statusCode).toBe(201);\n    expect(retry.statusCode).toBe(201);\n    expect(retry.json()).toEqual(first.json());\n    expect(retry.headers[\"idempotent-replayed\"]).toBe(\"true\");\n    expect(provider.createdCharges).toBe(1);\n    expect(await countPayments()).toBe(1);\n  });\n\n  it(\"richieste concorrenti con la stessa chiave: ne esegue una sola\", async () => {\n    // PSP latency: all requests arrive while the first one is still in progress.\n    const { app, provider } = setup(200);\n    const key = randomUUID();\n\n    const responses = await Promise.all(Array.from({ length: 5 }, () => pay(app, key)));\n    const codes = responses.map((r) => r.statusCode).sort();\n\n    expect(codes).toEqual([201, 409, 409, 409, 409]);\n    expect(provider.createdCharges).toBe(1);\n\n    // Once execution has finished, the retry receives the stored response.\n    const retry = await pay(app, key);\n    expect(retry.statusCode).toBe(201);\n    expect(retry.headers[\"idempotent-replayed\"]).toBe(\"true\");\n    expect(await countPayments()).toBe(1);\n  });\n\n  it(\"stessa chiave con payload diverso: 422 e nessun nuovo addebito\", async () => {\n    const { app, provider } = setup();\n    const key = randomUUID();\n\n    await pay(app, key);\n    const reused = await pay(app, key, { ...ORDER, amountCents: 9990 });\n\n    expect(reused.statusCode).toBe(422);\n    expect(reused.json()).toMatchObject({ error: \"idempotency_key_reused\" });\n    expect(provider.createdCharges).toBe(1);\n  });\n\n  it(\"risposta del PSP persa dopo l'addebito: il retry non addebita due volte\", async () => {\n    const { app, provider } = setup();\n    provider.failNext(\"after_charge\");\n    const key = randomUUID();\n\n    const first = await pay(app, key);\n    expect(first.statusCode).toBe(503);\n    // The charge happened, but our server doesn't know it yet.\n    expect(provider.createdCharges).toBe(1);\n    expect(await countPayments()).toBe(0);\n\n    const retry = await pay(app, key);\n    expect(retry.statusCode).toBe(201);\n    expect(provider.createdCharges).toBe(1);\n    expect(await countPayments()).toBe(1);\n  });\n\n  it(\"un rifiuto è definitivo: il retry con la stessa chiave riceve lo stesso 402\", async () => {\n    const { app, provider } = setup();\n    const key = randomUUID();\n    const bigOrder = { ...ORDER, amountCents: 2_000_000 };\n\n    const first = await pay(app, key, bigOrder);\n    const retry = await pay(app, key, bigOrder);\n\n    expect(first.statusCode).toBe(402);\n    expect(retry.statusCode).toBe(402);\n    expect(retry.headers[\"idempotent-replayed\"]).toBe(\"true\");\n    expect(provider.createdCharges).toBe(0);\n  });\n\n  it(\"le chiavi sono isolate per merchant\", async () => {\n    const { app, provider } = setup();\n    const key = randomUUID();\n\n    const a = await pay(app, key, ORDER, \"merchant_a\");\n    const b = await pay(app, key, ORDER, \"merchant_b\");\n\n    expect(a.statusCode).toBe(201);\n    expect(b.statusCode).toBe(201);\n    expect(a.json().id).not.toBe(b.json().id);\n    expect(provider.createdCharges).toBe(2);\n  });\n\n  it(\"senza Idempotency-Key la richiesta viene rifiutata prima di toccare il PSP\", async () => {\n    const { app, provider } = setup();\n\n    const res = await pay(app, undefined);\n\n    expect(res.statusCode).toBe(400);\n    expect(provider.createdCharges).toBe(0);\n  });\n});\n"
+    }
+  ]
+}

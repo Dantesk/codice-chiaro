@@ -1,0 +1,415 @@
+{
+  "id": 22,
+  "slug": "un-file-pth-che-ruba-credenziali",
+  "date": "2026-12-16",
+  "track": "news",
+  "platform": "linkedin",
+  "series": "Sicurezza degli agenti AI",
+  "externalUrl": null,
+  "sources": [
+    {
+      "title": "StepSecurity – Microsoft agent-framework PyPI package compromised",
+      "url": "https://www.stepsecurity.io/blog/microsoft-agent-framework-pypi-package-compromised"
+    },
+    {
+      "title": "Wiz – Malicious version of Microsoft's agent-framework published to PyPI",
+      "url": "https://www.wiz.io/blog/malicious-version-of-microsofts-agent-framework-published-to-pypi"
+    },
+    {
+      "title": "Aikido – Two malicious agent-framework releases hit PyPI in 33 minutes",
+      "url": "https://aikido.dev/blog/two-malicious-agent-framework-releases-hit-pypi-in-33-minutes"
+    },
+    {
+      "title": "BleepingComputer – Microsoft's agent-framework PyPI package compromised",
+      "url": "https://bleepingcomputer.com/news/security/microsofts-agent-framework-pypi-package-compromised-to-steal-credentials"
+    },
+    {
+      "title": "InfoWorld – Attackers hijack Microsoft's agent-framework package",
+      "url": "https://www.infoworld.com/article/4250167/attackers-hijack-microsofts-agent-framework-package-to-steal-azure-and-ci-credentials-2.html"
+    },
+    {
+      "title": "Python docs – site: Site-specific configuration hook (.pth files)",
+      "url": "https://docs.python.org/3/library/site.html"
+    }
+  ],
+  "scenes": [
+    {
+      "type": "hook",
+      "kicker": "agent-framework 1.26.1 · 1.26.2"
+    },
+    {
+      "type": "diagram",
+      "kicker": "IL MECCANISMO",
+      "items": [
+        {
+          "label": "pip install",
+          "detail": "installa il .pth in site-packages"
+        },
+        {
+          "label": "Avvio di python",
+          "detail": "site legge tutti i .pth"
+        },
+        {
+          "label": "Riga \"import\"",
+          "detail": "codice eseguito, framework mai importato"
+        },
+        {
+          "label": "Furto",
+          "detail": "Azure, Azure DevOps, GitHub Actions"
+        }
+      ]
+    },
+    {
+      "type": "timeline",
+      "kicker": "17 NOVEMBRE 2026 · UTC",
+      "items": [
+        {
+          "label": "20:35",
+          "detail": "pubblicata la 1.26.1"
+        },
+        {
+          "label": "21:06",
+          "detail": "1.26.1 in quarantena"
+        },
+        {
+          "label": "21:08",
+          "detail": "pubblicata la 1.26.2"
+        },
+        {
+          "label": "21:16",
+          "detail": "1.26.2 in quarantena"
+        }
+      ]
+    },
+    {
+      "type": "versus",
+      "kicker": "PERCHÉ CONTA",
+      "items": [
+        {
+          "label": "Credenziali Azure",
+          "detail": "ruotare tutto ciò che è raggiungibile"
+        },
+        {
+          "label": "Azure DevOps",
+          "detail": "revocare PAT e service connection"
+        },
+        {
+          "label": "Secret GitHub Actions",
+          "detail": "ruotare i secret di repo e org"
+        },
+        {
+          "label": "Token OIDC",
+          "detail": "rivedere le identità federate"
+        }
+      ]
+    },
+    {
+      "type": "terminal",
+      "kicker": "VERIFICA",
+      "lines": [
+        "# non avviare python sull'host",
+        "$ grep -A1 agent-framework uv.lock",
+        "name = \"agent-framework\"",
+        "version = \"1.26.0\"",
+        "$ find venv -name '*.pth'",
+        "venv/.../distutils-precedence.pth",
+        "# confronta con la baseline"
+      ]
+    },
+    {
+      "type": "checklist",
+      "kicker": "DA INOLTRARE AL TEAM",
+      "items": [
+        {
+          "label": "Cerca 1.26.1 / 1.26.2",
+          "detail": "lockfile, immagini, runner"
+        },
+        {
+          "label": "Isola e ricostruisci l'host",
+          "detail": "prima di rilanciare python o pip"
+        },
+        {
+          "label": "Pin a 1.26.0",
+          "detail": "ultima versione pulita nota"
+        },
+        {
+          "label": "Ruota credenziali e OIDC",
+          "detail": "identità federate incluse"
+        },
+        {
+          "label": "Cooldown sulle dipendenze",
+          "detail": "niente versioni del giorno stesso"
+        }
+      ]
+    },
+    {
+      "type": "cta"
+    }
+  ],
+  "it": {
+    "title": "Un file .pth che ruba credenziali",
+    "excerpt": "Le versioni 1.26.1 e 1.26.2 di agent-framework, il pacchetto ufficiale Microsoft per costruire agenti AI, sono uscite su PyPI con un payload che ruba credenziali, nascosto in un file .pth eseguito a ogni avvio di Python. Ecco come funziona il meccanismo e cosa fare subito.",
+    "text": "17 novembre, 20:35 UTC: su PyPI esce agent-framework 1.26.1, il pacchetto ufficiale Microsoft per costruire agenti AI. 33 minuti dopo arriva la 1.26.2. Entrambe rubano credenziali.\n\nNella serie del mercoledì sulla sicurezza degli agenti AI parlo del meccanismo usato, poco noto: il file .pth.\n\nCos'è: un file in site-packages che Python legge a ogni avvio tramite il modulo site. Python esegue ogni riga che inizia con \"import\".\n\nEcco come funziona, secondo le analisi di Wiz, Aikido e StepSecurity:\n• pip install installa il file .pth nell'ambiente\n• qualsiasi avvio di python lo esegue, anche senza importare il framework\n• il payload raccoglie credenziali Azure, Azure DevOps e GitHub Actions e tenta di ottenere token OIDC, cioè identità federate a breve durata\n\nIl codice malevolo non era nel repository sorgente, solo nel pacchetto pubblicato. Si sospetta una credenziale di pubblicazione compromessa, ma il vettore non è confermato.\n\nPerché conta: il bersaglio sono le identità di CI e cloud, non solo i secret statici.\n\nCosa fare:\n• cercare 1.26.1 e 1.26.2 in lockfile, immagini e runner\n• se le trovate, isolare l'host prima di rilanciare python o pip, poi ricostruirlo\n• fissare la versione a 1.26.0, l'ultima pulita nota\n• ruotare tutte le credenziali raggiungibili, identità federate incluse\n• cercare file .pth inattesi in site-packages\n• aspettare qualche giorno prima di adottare le nuove versioni delle dipendenze\n\nLo script di audit completo è su GitHub: controlla .pth e lockfile senza eseguire i .pth.\n\nNei vostri progetti Python le nuove versioni delle dipendenze aspettano qualche giorno o entrano in CI lo stesso giorno?",
+    "slides": [
+      {
+        "heading": "Un file **.pth** che ruba credenziali",
+        "body": "",
+        "kicker": "agent-framework 1.26.1 · 1.26.2"
+      },
+      {
+        "heading": "Scatta **senza import**",
+        "body": "Il modulo site di Python legge i .pth a ogni avvio ed esegue le righe che iniziano con \"import\".",
+        "kicker": "IL MECCANISMO",
+        "items": [
+          {
+            "label": "pip install",
+            "detail": "installa il .pth in site-packages"
+          },
+          {
+            "label": "Avvio di python",
+            "detail": "site legge tutti i .pth"
+          },
+          {
+            "label": "Riga \"import\"",
+            "detail": "codice eseguito, framework mai importato"
+          },
+          {
+            "label": "Furto",
+            "detail": "Azure, Azure DevOps, GitHub Actions"
+          }
+        ]
+      },
+      {
+        "heading": "**33 minuti** tra due release malevole",
+        "body": "Orari dalla cronologia delle release su PyPI riportata da StepSecurity. Ultima versione pulita nota: 1.26.0.",
+        "kicker": "17 NOVEMBRE 2026 · UTC",
+        "items": [
+          {
+            "label": "20:35",
+            "detail": "pubblicata la 1.26.1"
+          },
+          {
+            "label": "21:06",
+            "detail": "1.26.1 in quarantena"
+          },
+          {
+            "label": "21:08",
+            "detail": "pubblicata la 1.26.2"
+          },
+          {
+            "label": "21:16",
+            "detail": "1.26.2 in quarantena"
+          }
+        ]
+      },
+      {
+        "heading": "Il bersaglio sono le **identità**",
+        "body": "Il payload punta alle identità di CI e cloud, non solo ai secret statici: la rotazione deve coprire tutto.",
+        "kicker": "PERCHÉ CONTA",
+        "items": [
+          {
+            "label": "Credenziali Azure",
+            "detail": "ruotare tutto ciò che è raggiungibile"
+          },
+          {
+            "label": "Azure DevOps",
+            "detail": "revocare PAT e service connection"
+          },
+          {
+            "label": "Secret GitHub Actions",
+            "detail": "ruotare i secret di repo e org"
+          },
+          {
+            "label": "Token OIDC",
+            "detail": "rivedere le identità federate"
+          }
+        ]
+      },
+      {
+        "heading": "Controlla **senza avviare** Python",
+        "body": "Su un host sospetto evita python e pip: anche un semplice avvio dell'interprete esegue i .pth.",
+        "kicker": "VERIFICA"
+      },
+      {
+        "heading": "Cosa fare **adesso**",
+        "body": "Salva la lista e usala in ogni incidente di supply chain su PyPI.",
+        "kicker": "DA INOLTRARE AL TEAM",
+        "items": [
+          {
+            "label": "Cerca 1.26.1 / 1.26.2",
+            "detail": "lockfile, immagini, runner"
+          },
+          {
+            "label": "Isola e ricostruisci l'host",
+            "detail": "prima di rilanciare python o pip"
+          },
+          {
+            "label": "Pin a 1.26.0",
+            "detail": "ultima versione pulita nota"
+          },
+          {
+            "label": "Ruota credenziali e OIDC",
+            "detail": "identità federate incluse"
+          },
+          {
+            "label": "Cooldown sulle dipendenze",
+            "detail": "niente versioni del giorno stesso"
+          }
+        ]
+      },
+      {
+        "heading": "Ogni mercoledì: **sicurezza degli agenti AI**",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "Audit di .pth e lockfile per agent-framework 1.26.1/1.26.2",
+        "description": "Lo script cerca le versioni compromesse di agent-framework in lockfile, requirements e cartelle dist-info. Segnala anche i file .pth con righe eseguibili. Lancialo con 'python3 -I -S' da una macchina pulita, su un disco o un'immagine montati: con -S Python non elabora i .pth, quindi l'audit non esegue un eventuale payload. Esempio: python3 -I -S audit_agent_framework.py /mnt/runner /percorso/progetto. Esce con codice 1 se trova qualcosa da verificare."
+      },
+      {
+        "title": "Cooldown e blocco delle versioni compromesse con Dependabot",
+        "description": "Configurazione di Dependabot per l'ecosistema pip. Le pull request sulle nuove versioni arrivano solo dopo qualche giorno dalla pubblicazione, e le release 1.26.1 e 1.26.2 di agent-framework sono escluse in modo esplicito. Copia il file in .github/dependabot.yml e verifica nella scheda Insights > Dependency graph > Dependabot che venga letto correttamente. Il cooldown vale per le PR di Dependabot, non per i 'pip install' manuali: abbinalo a lockfile con hash e installazioni da lockfile in CI."
+      }
+    ]
+  },
+  "en": {
+    "title": "A .pth file that steals credentials",
+    "excerpt": "agent-framework 1.26.1 and 1.26.2, Microsoft's official package for building AI agents, were published to PyPI with a credential-stealing payload hidden in a .pth file that runs every time Python starts. Here is how the mechanism works and what to do now.",
+    "text": "November 17, 20:35 UTC: agent-framework 1.26.1, Microsoft's official package for building AI agents, is published to PyPI. 33 minutes later, 1.26.2 follows. Both steal credentials.\n\nIn this Wednesday series on AI agent security, I look at the little-known mechanism behind the attack: the .pth file.\n\nWhat it is: a file in site-packages that Python reads on every startup through the site module. Python executes every line that starts with \"import\".\n\nHere's how it works, according to analyses by Wiz, Aikido and StepSecurity:\n• pip install drops the .pth file into the environment\n• any python startup executes it, even if the framework is never imported\n• the payload harvests Azure, Azure DevOps and GitHub Actions credentials and tries to obtain OIDC tokens, i.e. short-lived federated identities\n\nThe malicious code wasn't in the source repository, only in the published package. A compromised publishing credential is suspected, but the vector hasn't been confirmed.\n\nWhy it matters: the target is CI and cloud identities, not just static secrets.\n\nWhat to do:\n• look for 1.26.1 and 1.26.2 in lockfiles, images and runners\n• if you find them, isolate the host before running python or pip again, then rebuild it\n• pin the version to 1.26.0, the last known clean release\n• rotate every reachable credential, federated identities included\n• look for unexpected .pth files in site-packages\n• wait a few days before adopting new dependency versions\n\nThe full audit script is on GitHub: it checks .pth files and lockfiles without executing the .pth files.\n\nIn your Python projects, do new dependency versions wait a few days, or do they land in CI the same day?",
+    "slides": [
+      {
+        "heading": "A **.pth** file that steals credentials",
+        "body": "",
+        "kicker": "agent-framework 1.26.1 · 1.26.2"
+      },
+      {
+        "heading": "It fires **without an import**",
+        "body": "Python's site module reads .pth files on every startup and executes lines that start with \"import\".",
+        "kicker": "THE MECHANISM",
+        "items": [
+          {
+            "label": "pip install",
+            "detail": "drops the .pth into site-packages"
+          },
+          {
+            "label": "python starts",
+            "detail": "site reads every .pth"
+          },
+          {
+            "label": "\"import\" line",
+            "detail": "code runs, framework never imported"
+          },
+          {
+            "label": "Theft",
+            "detail": "Azure, Azure DevOps, GitHub Actions"
+          }
+        ]
+      },
+      {
+        "heading": "**33 minutes** between two malicious releases",
+        "body": "Timestamps from the PyPI release history reported by StepSecurity. Last known clean version: 1.26.0.",
+        "kicker": "NOVEMBER 17, 2026 · UTC",
+        "items": [
+          {
+            "label": "20:35",
+            "detail": "1.26.1 published"
+          },
+          {
+            "label": "21:06",
+            "detail": "1.26.1 quarantined"
+          },
+          {
+            "label": "21:08",
+            "detail": "1.26.2 published"
+          },
+          {
+            "label": "21:16",
+            "detail": "1.26.2 quarantined"
+          }
+        ]
+      },
+      {
+        "heading": "The target is **identities**",
+        "body": "The payload goes after CI and cloud identities, not just static secrets: rotation has to cover everything.",
+        "kicker": "WHY IT MATTERS",
+        "items": [
+          {
+            "label": "Azure credentials",
+            "detail": "rotate everything reachable"
+          },
+          {
+            "label": "Azure DevOps",
+            "detail": "revoke PATs and service connections"
+          },
+          {
+            "label": "GitHub Actions secrets",
+            "detail": "rotate repo and org secrets"
+          },
+          {
+            "label": "OIDC tokens",
+            "detail": "review federated identities"
+          }
+        ]
+      },
+      {
+        "heading": "Check **without starting** Python",
+        "body": "On a suspect host, avoid python and pip: even just starting the interpreter executes the .pth files.",
+        "kicker": "VERIFICATION"
+      },
+      {
+        "heading": "What to do **now**",
+        "body": "Save this list and use it for every PyPI supply chain incident.",
+        "kicker": "FORWARD TO YOUR TEAM",
+        "items": [
+          {
+            "label": "Search for 1.26.1 / 1.26.2",
+            "detail": "lockfiles, images, runners"
+          },
+          {
+            "label": "Isolate and rebuild the host",
+            "detail": "before running python or pip again"
+          },
+          {
+            "label": "Pin to 1.26.0",
+            "detail": "last known clean version"
+          },
+          {
+            "label": "Rotate credentials and OIDC",
+            "detail": "federated identities included"
+          },
+          {
+            "label": "Dependency cooldown",
+            "detail": "no same-day versions"
+          }
+        ]
+      },
+      {
+        "heading": "Every Wednesday: **AI agent security**",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": ".pth and lockfile audit for agent-framework 1.26.1/1.26.2",
+        "description": "The script searches lockfiles, requirements files and dist-info folders for the compromised agent-framework versions. It also flags .pth files containing executable lines. Run it with 'python3 -I -S' from a clean machine against a mounted disk or image: with -S, Python doesn't process .pth files, so the audit won't execute any payload. Example: python3 -I -S audit_agent_framework.py /mnt/runner /path/to/project. It exits with code 1 if it finds anything that needs checking."
+      },
+      {
+        "title": "Cooldown and blocking compromised versions with Dependabot",
+        "description": "Dependabot configuration for the pip ecosystem. Pull requests for new versions only arrive a few days after publication, and agent-framework releases 1.26.1 and 1.26.2 are explicitly excluded. Copy the file to .github/dependabot.yml and check under Insights > Dependency graph > Dependabot that it's parsed correctly. The cooldown applies to Dependabot PRs, not to manual 'pip install' runs: pair it with hashed lockfiles and lockfile-based installs in CI."
+      }
+    ]
+  },
+  "files": [
+    {
+      "filename": "audit_agent_framework.py",
+      "language": "python",
+      "code": "#!/usr/bin/env python3\n\"\"\"\naudit_agent_framework.py\n\nDefensive audit for the agent-framework supply chain incident on PyPI\n(malicious versions 1.26.1 and 1.26.2, last known clean version: 1.26.0).\n\nWhat it checks:\n  1. lockfiles and requirements that pin agent-framework to 1.26.1 / 1.26.2\n  2. installed *.dist-info folders with those versions\n  3. .pth files in site-packages / dist-packages with executable lines\n     (the site module executes every line that starts with \"import\")\n\nRecommended usage, from a clean machine on a mounted filesystem:\n    python3 -I -S audit_agent_framework.py /mnt/image /path/to/project\n\n  -S  does not import the site module: .pth files are NOT processed,\n      so the audit does not execute any code that may have been planted.\n  -I  isolated mode: ignores PYTHON* variables and the current directory.\n\nThe script uses only the standard library and modifies nothing.\nExit code: 0 = no findings, 1 = findings to review.\n\"\"\"\n\nimport hashlib\nimport os\nimport re\nimport sys\nimport sysconfig\nfrom pathlib import Path\n\n# Versions published maliciously on 17 November 2026\nVERSIONI_COMPROMESSE = {\"1.26.1\", \"1.26.2\"}\n\n# Common, generally legitimate .pth files: they are still reported,\n# but at INFO level. Always compare them against a known baseline.\nPTH_COMUNI = {\"distutils-precedence.pth\", \"_virtualenv.pth\"}\n\n# Directories not to traverse (noise or excessive size)\nDIR_ESCLUSE = {\".git\", \"node_modules\", \"__pycache__\", \".tox\", \".mypy_cache\", \"proc\", \"sys\"}\n\n# Supported lockfiles\nLOCKFILE = {\"uv.lock\", \"poetry.lock\", \"pdm.lock\", \"Pipfile.lock\", \"pylock.toml\"}\n\n# Patterns for the \"agent-framework\" meta-package only (not agent-framework-core etc.)\n# requirements.txt / constraints: agent-framework==1.26.1\nRE_REQ = re.compile(r\"^\\s*agent[-_.]framework\\s*===?\\s*([0-9][^\\s;#,]*)\", re.I | re.M)\n# uv.lock / poetry.lock / pdm.lock: name = \"agent-framework\" followed by version = \"...\"\nRE_TOML = re.compile(r'name\\s*=\\s*\"agent[-_.]framework\"\\s*\\r?\\nversion\\s*=\\s*\"([^\"]+)\"', re.I)\n# Pipfile.lock (JSON): \"agent-framework\": { ... \"version\": \"==1.26.1\" }\nRE_PIPFILE = re.compile(r'\"agent[-_.]framework\"\\s*:\\s*\\{[^}]*?\"version\"\\s*:\\s*\"==([^\"]+)\"', re.I | re.S)\n# Installed folder: agent_framework-1.26.1.dist-info\nRE_DIST = re.compile(r\"^agent[-_.]framework-([0-9][^-]*)\\.dist-info$\", re.I)\n\nMAX_BYTES = 20 * 1024 * 1024  # do not read huge files\n\nrisultati = []  # tuples (level, path, message)\n\n\ndef segnala(livello, percorso, messaggio):\n    risultati.append((livello, str(percorso), messaggio))\n\n\ndef leggi_testo(percorso):\n    \"\"\"Reads a file as text without ever executing it; returns None if unreadable.\"\"\"\n    try:\n        if percorso.stat().st_size > MAX_BYTES:\n            return None\n        return percorso.read_text(encoding=\"utf-8\", errors=\"replace\")\n    except OSError:\n        return None\n\n\ndef sha256(percorso):\n    h = hashlib.sha256()\n    with open(percorso, \"rb\") as f:\n        for blocco in iter(lambda: f.read(65536), b\"\"):\n            h.update(blocco)\n    return h.hexdigest()\n\n\ndef analizza_lockfile(percorso):\n    testo = leggi_testo(percorso)\n    if testo is None:\n        return\n    for regex in (RE_REQ, RE_TOML, RE_PIPFILE):\n        for m in regex.finditer(testo):\n            versione = m.group(1).strip()\n            if versione in VERSIONI_COMPROMESSE:\n                segnala(\"CRITICO\", percorso, f\"agent-framework fissato alla versione compromessa {versione}\")\n\n\ndef analizza_dist_info(percorso_dir, versione):\n    if versione in VERSIONI_COMPROMESSE:\n        segnala(\"CRITICO\", percorso_dir,\n                f\"agent-framework {versione} installato: isola l'host, ricostruiscilo e ruota le credenziali\")\n\n\ndef analizza_pth(percorso):\n    testo = leggi_testo(percorso)\n    if testo is None:\n        return\n    # The site module executes lines that start with \"import \" or \"import\\t\"\n    righe_eseguibili = [r for r in testo.splitlines() if r.startswith((\"import \", \"import\\t\"))]\n    if not righe_eseguibili:\n        return  # .pth that only adds paths: normal behavior\n    nome = percorso.name\n    comune = nome in PTH_COMUNI or nome.startswith(\"__editable__\")\n    livello = \"INFO\" if comune else \"DA VERIFICARE\"\n    anteprima = righe_eseguibili[0][:100]\n    segnala(livello, percorso,\n            f\"{len(righe_eseguibili)} riga/e eseguibile/i, sha256={sha256(percorso)[:16]}..., prima riga: {anteprima!r}\")\n\n\ndef scansiona(radice):\n    radice = Path(radice)\n    if not radice.exists():\n        print(f\"[!] Percorso inesistente: {radice}\", file=sys.stderr)\n        return\n    for dirpath, dirnames, filenames in os.walk(radice, followlinks=False):\n        dirnames[:] = [d for d in dirnames if d not in DIR_ESCLUSE]\n        cartella = Path(dirpath)\n        in_site = \"site-packages\" in dirpath or \"dist-packages\" in dirpath\n\n        for d in dirnames:\n            m = RE_DIST.match(d)\n            if m:\n                analizza_dist_info(cartella / d, m.group(1))\n\n        for f in filenames:\n            p = cartella / f\n            if f.endswith(\".pth\") and in_site:\n                analizza_pth(p)\n            elif f in LOCKFILE or (f.startswith((\"requirements\", \"constraints\")) and f.endswith(\".txt\")):\n                analizza_lockfile(p)\n\n\ndef percorsi_predefiniti():\n    \"\"\"With no arguments: site-packages of the current interpreter + current directory.\"\"\"\n    paths = {sysconfig.get_paths().get(k) for k in (\"purelib\", \"platlib\")}\n    paths.add(os.getcwd())\n    return [p for p in paths if p]\n\n\ndef main():\n    radici = sys.argv[1:] or percorsi_predefiniti()\n    for r in radici:\n        print(f\"[*] Scansione di {r}\")\n        scansiona(r)\n\n    if not risultati:\n        print(\"[OK] Nessuna versione compromessa e nessun .pth con righe eseguibili trovati.\")\n        return 0\n\n    ordine = {\"CRITICO\": 0, \"DA VERIFICARE\": 1, \"INFO\": 2}\n    for livello, percorso, messaggio in sorted(risultati, key=lambda x: ordine[x[0]]):\n        print(f\"[{livello}] {percorso}\\n    {messaggio}\")\n\n    critici = any(l != \"INFO\" for l, _, _ in risultati)\n    if critici:\n        print(\"\\nProssimi passi: isola l'host, ricostruiscilo da una base pulita, \"\n              \"fissa agent-framework==1.26.0 e ruota tutte le credenziali raggiungibili \"\n              \"(Azure, Azure DevOps, GitHub Actions, identita' federate OIDC).\")\n    return 1 if critici else 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+      "filename": "dependabot.yml",
+      "language": "yaml",
+      "code": "# .github/dependabot.yml\n# Goal: do not adopt a freshly published Python dependency.\n# Many malicious packages are detected and quarantined\n# within a few hours or days: a waiting period reduces exposure.\nversion: 2\nupdates:\n  - package-ecosystem: \"pip\"        # also applies to projects managed with requirements/pyproject\n    directory: \"/\"                   # directory containing the dependency manifests\n    schedule:\n      interval: \"weekly\"\n\n    # Cooldown: Dependabot proposes a new version only N days after\n    # its publication. The agent-framework incident involved a patch release\n    # (1.26.0 -> 1.26.1): that is why patches also have a waiting period.\n    cooldown:\n      default-days: 7\n      semver-major-days: 14\n      semver-minor-days: 7\n      semver-patch-days: 7\n\n    # Explicitly exclude the known compromised versions.\n    ignore:\n      - dependency-name: \"agent-framework\"\n        versions: [\"1.26.1\", \"1.26.2\"]\n\n    # Group updates to reduce noise in review.\n    groups:\n      python-deps:\n        patterns:\n          - \"*\"\n\n    labels:\n      - \"dependencies\"\n      - \"supply-chain-review\"       # label for manual review\n"
+    }
+  ]
+}

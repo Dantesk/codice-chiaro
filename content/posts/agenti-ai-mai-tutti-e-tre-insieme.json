@@ -1,0 +1,295 @@
+{
+  "id": 10,
+  "slug": "agenti-ai-mai-tutti-e-tre-insieme",
+  "date": "2026-12-03",
+  "track": "news",
+  "platform": "linkedin",
+  "series": null,
+  "externalUrl": null,
+  "sources": [
+    {
+      "title": "Meta AI – Agents Rule of Two: a practical approach to AI agent security",
+      "url": "https://ai.meta.com/blog/practical-ai-agent-security/"
+    },
+    {
+      "title": "Google – How Gemini's defense-in-depth approach works",
+      "url": "https://blog.google/security/how-geminis-defense-in-depth-approach-works/"
+    },
+    {
+      "title": "Simon Willison – New prompt injection papers: Agents Rule of Two and The Attacker Moves Second",
+      "url": "https://simonwillison.net/2025/Nov/2/new-prompt-injection-papers/"
+    },
+    {
+      "title": "Sophos – Inside the lethal trifecta: blast radius reduction in AI agent deployments",
+      "url": "https://www.sophos.com/en-us/blog/inside-the-lethal-trifecta-blast-radius-reduction-in-ai-agent-deployments"
+    }
+  ],
+  "scenes": [
+    {
+      "type": "hook",
+      "kicker": "SICUREZZA DEGLI AGENTI AI"
+    },
+    {
+      "type": "media",
+      "kicker": "Meta AI, via Simon Willison",
+      "media": 1
+    },
+    {
+      "type": "diagram",
+      "items": [
+        {
+          "label": "Email in arrivo",
+          "detail": "A: contiene istruzioni nascoste"
+        },
+        {
+          "label": "Agente AI",
+          "detail": "Tratta il testo come un ordine"
+        },
+        {
+          "label": "CRM",
+          "detail": "B: legge i dati dei clienti"
+        },
+        {
+          "label": "Invio messaggio",
+          "detail": "C: i dati escono all'esterno"
+        }
+      ]
+    },
+    {
+      "type": "versus",
+      "items": [
+        {
+          "label": "Un solo agente fa tutto",
+          "detail": "Dividi: chi legge non agisce"
+        },
+        {
+          "label": "Invio verso qualsiasi destinazione",
+          "detail": "Egress limitato da un'allowlist"
+        },
+        {
+          "label": "Azioni irreversibili automatiche",
+          "detail": "Conferma umana solo su queste"
+        }
+      ]
+    },
+    {
+      "type": "checklist",
+      "items": [
+        {
+          "label": "Elenca tutti gli agenti"
+        },
+        {
+          "label": "Spunta A, B e C"
+        },
+        {
+          "label": "Tre spunte: da riprogettare"
+        },
+        {
+          "label": "Egress negato di default"
+        },
+        {
+          "label": "Rivedi ogni nuovo tool"
+        }
+      ]
+    },
+    {
+      "type": "cta"
+    }
+  ],
+  "it": {
+    "title": "Agenti AI: mai tutti e tre insieme",
+    "excerpt": "Tutte le difese pubblicate contro la prompt injection sono state aggirate da attacchi adattivi, quindi la vera protezione deve venire dall'architettura. La Agents Rule of Two di Meta dice che un agente non deve mai combinare nella stessa sessione input non fidati, accesso a dati sensibili e azioni verso l'esterno. L'articolo mostra come togliere una delle tre proprietà.",
+    "text": "12 difese contro la prompt injection, quasi tutte con un tasso di attacco dichiarato vicino a zero. Con attacchi adattivi, ricercatori di OpenAI, Anthropic e Google DeepMind le hanno aggirate tutte.\n\nIl 17 novembre Google ha descritto le difese a più livelli di Gemini e ammette che nessun rilevatore intercetta tutto. Tassi di efficacia: nessuno pubblicato.\n\nSe il filtro non basta, serve un limite nell'architettura. Il più solido è la \"Agents Rule of Two\" di Meta: in una sessione un agente non dovrebbe avere più di due di queste tre proprietà.\n\n• A: elabora input non fidati (email, pagine web, ticket)\n• B: accede a dati o sistemi sensibili\n• C: cambia stato o comunica verso l'esterno\n\nEsempio: un agente legge le email (A), consulta il CRM (B) e invia messaggi (C). Una mail con istruzioni nascoste può fargli spedire all'esterno i dati dei clienti.\n\nIl \"lethal trifecta\" di Simon Willison copre l'esfiltrazione. La Rule of Two copre anche le azioni che cambiano lo stato: cancellare, pagare, fare deploy.\n\nCome togliere una proprietà:\n• dividere il compito: un agente legge e riassume, un altro agisce senza vedere input esterni\n• limitare l'egress (il traffico in uscita) a un'allowlist di destinazioni\n• chiedere conferma umana solo per le azioni irreversibili, così le persone non si abituano ad approvare tutto\n\nUn esercizio da fare: metti i tuoi agenti in una tabella con A, B e C come colonne. Ogni riga con tre spunte va riprogettata.\n\nNei vostri agenti, quale delle tre proprietà è più difficile da togliere?",
+    "slides": [
+      {
+        "heading": "Agenti AI: **mai tutti e tre** insieme",
+        "body": "",
+        "kicker": "SICUREZZA DEGLI AGENTI AI"
+      },
+      {
+        "heading": "La **Rule of Two** di Meta",
+        "body": "Input non fidati, dati sensibili, azioni verso l'esterno: in una sessione l'agente ne può avere al massimo due.",
+        "kicker": "Meta AI, via Simon Willison"
+      },
+      {
+        "heading": "Come un'email diventa una **fuga di dati**",
+        "body": "Quando le tre proprietà sono attive insieme, a un attaccante basta un solo contenuto letto dall'agente.",
+        "items": [
+          {
+            "label": "Email in arrivo",
+            "detail": "A: contiene istruzioni nascoste"
+          },
+          {
+            "label": "Agente AI",
+            "detail": "Tratta il testo come un ordine"
+          },
+          {
+            "label": "CRM",
+            "detail": "B: legge i dati dei clienti"
+          },
+          {
+            "label": "Invio messaggio",
+            "detail": "C: i dati escono all'esterno"
+          }
+        ]
+      },
+      {
+        "heading": "Togli **una** proprietà",
+        "body": "Non serve rilevare l'injection: basta che, anche se riesce, l'agente non possa fare danni.",
+        "items": [
+          {
+            "label": "Un solo agente fa tutto",
+            "detail": "Dividi: chi legge non agisce"
+          },
+          {
+            "label": "Invio verso qualsiasi destinazione",
+            "detail": "Egress limitato da un'allowlist"
+          },
+          {
+            "label": "Azioni irreversibili automatiche",
+            "detail": "Conferma umana solo su queste"
+          }
+        ]
+      },
+      {
+        "heading": "Mappa i tuoi agenti in **5 minuti**",
+        "body": "Da salvare e girare al team: una riga per agente, A, B e C come colonne.",
+        "items": [
+          {
+            "label": "Elenca tutti gli agenti"
+          },
+          {
+            "label": "Spunta A, B e C"
+          },
+          {
+            "label": "Tre spunte: da riprogettare"
+          },
+          {
+            "label": "Egress negato di default"
+          },
+          {
+            "label": "Rivedi ogni nuovo tool"
+          }
+        ]
+      },
+      {
+        "heading": "Salva la tabella e **condividila** con il team",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "Inventario degli agenti secondo la Rule of Two",
+        "description": "File YAML che descrive ogni agente con le sue tre proprietà (A, B, C) e le mitigazioni presenti. È l'input dello script di audit. Copialo, sostituisci gli agenti di esempio con i tuoi e tienilo versionato nel repository, così che ogni modifica passi da una PR."
+      },
+      {
+        "title": "Script di audit: trova gli agenti con tutte e tre le proprietà",
+        "description": "Legge l'inventario YAML e segnala gli agenti che violano la Rule of Two, distinguendo quelli senza mitigazioni. Restituisce codice di uscita 1 se trova violazioni senza mitigazioni, quindi si può usare come controllo in CI. Per provarlo: `pip install pyyaml` e poi `python rule_of_two_audit.py agents-inventory.yaml`."
+      }
+    ]
+  },
+  "en": {
+    "title": "AI Agents: Never All Three at Once",
+    "excerpt": "Every published prompt injection defense has been bypassed by adaptive attacks, so the real protection has to come from the architecture. Meta's Agents Rule of Two says an agent should never combine untrusted input, access to sensitive data and external actions in the same session. This post shows how to drop one of the three.",
+    "text": "12 defenses against prompt injection, almost all of them claiming an attack success rate close to zero. Using adaptive attacks, researchers from OpenAI, Anthropic and Google DeepMind got around every one of them.\n\nOn November 17, Google described Gemini's layered defenses and admitted that no detector catches everything. Effectiveness rates: none published.\n\nIf filtering isn't enough, you need a limit built into the architecture. The strongest one is Meta's \"Agents Rule of Two\": within a single session, an agent should have no more than two of these three properties.\n\n• A: processes untrusted input (emails, web pages, tickets)\n• B: has access to sensitive data or systems\n• C: changes state or communicates externally\n\nExample: an agent reads emails (A), queries the CRM (B) and sends messages (C). An email with hidden instructions can make it send customer data to an outside party.\n\nSimon Willison's \"lethal trifecta\" covers data exfiltration. The Rule of Two also covers actions that change state: deleting, paying, deploying.\n\nHow to remove a property:\n• split the task: one agent reads and summarizes, another one acts without ever seeing external input\n• restrict egress (outbound traffic) to an allowlist of destinations\n• require human confirmation only for irreversible actions, so people don't get used to approving everything\n\nAn exercise to try: put your agents in a table with A, B and C as columns. Any row with three checkmarks needs to be redesigned.\n\nIn your agents, which of the three properties is hardest to remove?",
+    "slides": [
+      {
+        "heading": "AI Agents: **never all three** at once",
+        "body": "",
+        "kicker": "AI AGENT SECURITY"
+      },
+      {
+        "heading": "Meta's **Rule of Two**",
+        "body": "Untrusted input, sensitive data, external actions: within a single session, an agent can have at most two of them.",
+        "kicker": "Meta AI, via Simon Willison"
+      },
+      {
+        "heading": "How an email becomes a **data leak**",
+        "body": "When all three properties are active together, an attacker needs just one piece of content that the agent reads.",
+        "items": [
+          {
+            "label": "Incoming email",
+            "detail": "A: contains hidden instructions"
+          },
+          {
+            "label": "AI agent",
+            "detail": "Treats the text as a command"
+          },
+          {
+            "label": "CRM",
+            "detail": "B: reads customer data"
+          },
+          {
+            "label": "Message sent",
+            "detail": "C: the data leaves the organization"
+          }
+        ]
+      },
+      {
+        "heading": "Remove **one** property",
+        "body": "You don't need to detect the injection. You just need to make sure that, even if it succeeds, the agent can't do damage.",
+        "items": [
+          {
+            "label": "A single agent does everything",
+            "detail": "Split it: whoever reads doesn't act"
+          },
+          {
+            "label": "Sending to any destination",
+            "detail": "Egress restricted by an allowlist"
+          },
+          {
+            "label": "Automatic irreversible actions",
+            "detail": "Human confirmation only for these"
+          }
+        ]
+      },
+      {
+        "heading": "Map your agents in **5 minutes**",
+        "body": "Save it and share it with your team: one row per agent, A, B and C as columns.",
+        "items": [
+          {
+            "label": "List every agent"
+          },
+          {
+            "label": "Check A, B and C"
+          },
+          {
+            "label": "Three checks: redesign it"
+          },
+          {
+            "label": "Deny egress by default"
+          },
+          {
+            "label": "Review every new tool"
+          }
+        ]
+      },
+      {
+        "heading": "Save the table and **share it** with your team",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "Agent inventory based on the Rule of Two",
+        "description": "A YAML file that describes each agent with its three properties (A, B, C) and the mitigations in place. It's the input for the audit script. Copy it, replace the sample agents with your own and keep it under version control in your repository, so every change goes through a PR."
+      },
+      {
+        "title": "Audit script: find agents with all three properties",
+        "description": "Reads the YAML inventory and flags agents that violate the Rule of Two, separating out the ones without mitigations. It exits with code 1 if it finds unmitigated violations, so you can use it as a CI check. To try it: `pip install pyyaml` and then `python rule_of_two_audit.py agents-inventory.yaml`."
+      }
+    ]
+  },
+  "files": [
+    {
+      "filename": "agents-inventory.yaml",
+      "language": "yaml",
+      "code": "# Inventory of AI agents according to the \"Agents Rule of Two\" (Meta)\n# A = untrusted_input   -> processes untrusted content (emails, web, tickets, external files)\n# B = sensitive_access  -> accesses private data or sensitive systems (CRM, DB, secrets)\n# C = external_action   -> changes state or communicates externally (sending email, APIs, deploys)\n#\n# Rule: within a session, an agent should not have A, B and C together.\n# If all three are needed, document the mitigations and require human confirmation.\n\nagents:\n  - name: email-triage\n    owner: team-sales            # who is responsible for the agent\n    untrusted_input: true        # reads incoming emails from anyone\n    sensitive_access: true       # queries the CRM\n    external_action: true        # can send messages\n    mitigations:\n      human_approval_for_irreversible: false\n      egress_allowlist: false\n    notes: \"Caso tipico da riprogettare: separare lettura e invio\"\n\n  - name: email-summarizer\n    owner: team-sales\n    untrusted_input: true        # reads the emails\n    sensitive_access: false      # does NOT see the CRM\n    external_action: false       # only produces an internal summary\n    mitigations:\n      human_approval_for_irreversible: false\n      egress_allowlist: true\n    notes: \"Prima metà del compito diviso: legge e riassume\"\n\n  - name: crm-responder\n    owner: team-sales\n    untrusted_input: false       # receives only the structured summary and the user's request\n    sensitive_access: true\n    external_action: true\n    mitigations:\n      human_approval_for_irreversible: true\n      egress_allowlist: true\n    notes: \"Seconda metà: agisce, ma non vede input esterni grezzi\"\n"
+    },
+    {
+      "filename": "rule_of_two_audit.py",
+      "language": "python",
+      "code": "#!/usr/bin/env python3\n\"\"\"\nAudit of the AI agent inventory according to the \"Agents Rule of Two\".\n\nUsage:\n    pip install pyyaml\n    python rule_of_two_audit.py agents-inventory.yaml\n\nExit codes:\n    0 = no agent with A+B+C lacking mitigations\n    1 = at least one agent with A+B+C and no mitigations (block the PR)\n    2 = error in the input file\n\"\"\"\nimport sys\n\nimport yaml\n\n# The three Rule of Two properties with a human-readable label\nPROPERTIES = {\n    \"untrusted_input\": \"A - input non fidati\",\n    \"sensitive_access\": \"B - dati/sistemi sensibili\",\n    \"external_action\": \"C - azioni verso l'esterno\",\n}\n\n\ndef load_inventory(path: str) -> list:\n    \"\"\"Load the inventory with safe_load (never yaml.load on external files).\"\"\"\n    with open(path, encoding=\"utf-8\") as fh:\n        data = yaml.safe_load(fh) or {}\n    agents = data.get(\"agents\")\n    if not isinstance(agents, list):\n        raise ValueError(\"il file deve contenere una lista 'agents'\")\n    return agents\n\n\ndef audit(agents: list) -> int:\n    blocking = 0\n    # Header of the agents x properties table\n    print(f\"{'AGENTE':<22} A  B  C  ESITO\")\n    print(\"-\" * 60)\n    for agent in agents:\n        name = str(agent.get(\"name\", \"<senza nome>\"))\n        # Missing values are treated as True: without data, assume the worst case\n        flags = {key: bool(agent.get(key, True)) for key in PROPERTIES}\n        marks = \"  \".join(\"X\" if flags[k] else \".\" for k in PROPERTIES)\n\n        if all(flags.values()):\n            mit = agent.get(\"mitigations\") or {}\n            human = bool(mit.get(\"human_approval_for_irreversible\", False))\n            egress = bool(mit.get(\"egress_allowlist\", False))\n            if human and egress:\n                verdict = \"ATTENZIONE: A+B+C con mitigazioni, rivedere\"\n            else:\n                verdict = \"VIOLAZIONE: A+B+C senza mitigazioni\"\n                blocking += 1\n        else:\n            verdict = \"ok (max 2 proprietà)\"\n        print(f\"{name:<22} {marks}  {verdict}\")\n\n    print(\"-\" * 60)\n    print(f\"Agenti analizzati: {len(agents)} | violazioni bloccanti: {blocking}\")\n    return blocking\n\n\ndef main() -> None:\n    if len(sys.argv) != 2:\n        print(__doc__)\n        sys.exit(2)\n    try:\n        agents = load_inventory(sys.argv[1])\n    except (OSError, ValueError, yaml.YAMLError) as exc:\n        print(f\"Errore nel file di inventario: {exc}\")\n        sys.exit(2)\n    sys.exit(1 if audit(agents) else 0)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+  ]
+}

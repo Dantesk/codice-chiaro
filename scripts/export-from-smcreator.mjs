@@ -1,0 +1,141 @@
+// Exports posts from the SMCreator database into content/posts/*.json for the website.
+// Each post is published in Italian and English; code comments are always in English.
+// Translations are cached by content hash, so re-running only translates what changed.
+//
+// Usage: node scripts/export-from-smcreator.mjs 10 14 16 20 22 24
+import { spawn } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+const DB = process.env.SMC_DB || path.join(os.homedir(), ".smcreator", "smcreator.db");
+const OUT = path.resolve("content/posts");
+const CACHE = path.resolve("content/.translations");
+fs.mkdirSync(OUT, { recursive: true });
+fs.mkdirSync(CACHE, { recursive: true });
+
+const ids = process.argv.slice(2).map(Number).filter(Boolean);
+if (!ids.length) {
+  console.error("Usage: node scripts/export-from-smcreator.mjs <post id> [...]");
+  process.exit(1);
+}
+
+const db = new DatabaseSync(DB, { readOnly: true });
+const plain = (s) => (s ?? "").replace(/\*\*/g, "");
+const slugify = (s) =>
+  plain(s)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64)
+    .replace(/-+$/, "");
+
+/** Runs `claude -p` with a JSON schema and returns the structured output. */
+function claude(prompt, schema) {
+  return new Promise((resolve, reject) => {
+    const env = { ...process.env };
+    delete env.ANTHROPIC_API_KEY; // use the Claude Code subscription login
+    const args = ["-p", prompt, "--output-format", "json", "--json-schema", JSON.stringify(schema), "--tools", "", "--model", "opus", "--effort", "medium"];
+    const child = spawn(process.env.CLAUDE_BIN || "claude", args, { env, stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    child.on("close", (code) => {
+      try {
+        const j = JSON.parse(out);
+        if (j.is_error) return reject(new Error(j.result || "claude error"));
+        resolve(j.structured_output ?? JSON.parse(j.result));
+      } catch (e) {
+        reject(new Error(`claude exited ${code}: ${err.slice(-400) || out.slice(-400) || e.message}`));
+      }
+    });
+  });
+}
+
+const TRANSLATION_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    excerpt: { type: "string" },
+    text: { type: "string" },
+    slides: { type: "array", items: { type: "object", properties: { heading: { type: "string" }, body: { type: "string" }, items: { type: "array", items: { type: "object", properties: { label: { type: "string" }, detail: { type: "string" } }, required: ["label"] } }, kicker: { type: "string" } }, required: ["heading", "body"] } },
+    examples: { type: "array", items: { type: "object", properties: { title: { type: "string" }, description: { type: "string" } }, required: ["title", "description"] } },
+    excerptIt: { type: "string" },
+  },
+  required: ["title", "excerpt", "text", "slides", "examples", "excerptIt"],
+};
+
+const COMMENTS_SCHEMA = {
+  type: "object",
+  properties: { files: { type: "array", items: { type: "object", properties: { filename: { type: "string" }, code: { type: "string" } }, required: ["filename", "code"] } } },
+  required: ["files"],
+};
+
+async function cached(key, fn) {
+  const f = path.join(CACHE, `${key}.json`);
+  if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, "utf8"));
+  const v = await fn();
+  fs.writeFileSync(f, JSON.stringify(v, null, 2));
+  return v;
+}
+
+const hash = (v) => crypto.createHash("sha1").update(JSON.stringify(v)).digest("hex").slice(0, 12);
+
+for (const id of ids) {
+  const r = db.prepare("SELECT * FROM posts WHERE id = ?").get(id);
+  if (!r) {
+    console.warn(`#${id}: not found, skipped`);
+    continue;
+  }
+  const slides = JSON.parse(r.slides || "[]");
+  const examples = JSON.parse(r.examples || "[]");
+  const sources = JSON.parse(r.sources || "[]");
+  const title = plain(slides[0]?.heading || r.text.split("\n")[0]);
+  const it = { title, text: r.text, slides: slides.map((s) => ({ heading: s.heading, body: s.body, kicker: s.scene?.kicker, items: s.scene?.items?.map((i) => ({ label: i.label, detail: i.detail })) })), examples: examples.map((e) => ({ title: e.title, description: e.description })) };
+
+  process.stdout.write(`#${id} "${title}": translating… `);
+  const en = await cached(`en-${id}-${hash(it)}`, () =>
+    claude(
+      `Translate this Italian social post into natural, professional English for a technical blog. Keep **bold** markers, line breaks, bullet characters, numbers, product names, CVE ids and code identifiers exactly. Slides: translate heading, body, kicker and item label/detail, keeping the same order and count. Examples: translate title and description. Also write "excerpt": a 1-2 sentence English summary for the blog index, and "excerptIt": the same summary in Italian.\n\n${JSON.stringify(it)}`,
+      TRANSLATION_SCHEMA,
+    ),
+  );
+
+  // Code comments must always be in English: translate comments only, never code.
+  const code = examples.map((e) => ({ filename: e.filename, code: e.code }));
+  const enCode = code.length
+    ? await cached(`code-${id}-${hash(code)}`, () =>
+        claude(
+          `These are source files. Rewrite ONLY the comments (and docstrings, and prose inside Markdown/README files) in English where they are in Italian. Do not change code, identifiers, strings used by the program, indentation or line count of code. Return every file, in the same order.\n\n${JSON.stringify(code)}`,
+          COMMENTS_SCHEMA,
+        ),
+      )
+    : { files: [] };
+  console.log("ok");
+
+  const slug = slugify(title) || `post-${id}`;
+  const post = {
+    id,
+    slug,
+    date: (r.published_at || r.scheduled_at || r.created_at).slice(0, 10),
+    track: r.track || "news",
+    platform: r.platform,
+    series: r.series || null,
+    externalUrl: r.external_url || null,
+    // folder of the example in the repository (published by SMCreator)
+    githubUrl: r.github ? JSON.parse(r.github).url : null,
+    sources,
+    // visual scene data (charts, diagrams, 3D worlds) shared by both languages
+    scenes: slides.map((s) => s.scene || null),
+    it: { title, excerpt: en.excerptIt, text: r.text, slides: it.slides, examples: it.examples },
+    en: { title: plain(en.title), excerpt: en.excerpt, text: en.text, slides: en.slides, examples: en.examples },
+    files: examples.map((e, i) => ({ filename: e.filename, language: e.language, code: enCode.files[i]?.code ?? e.code })),
+  };
+  fs.writeFileSync(path.join(OUT, `${slug}.json`), JSON.stringify(post, null, 2));
+}
+console.log(`Exported to ${OUT}`);
