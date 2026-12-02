@@ -6,6 +6,7 @@
   "platform": "linkedin",
   "series": null,
   "externalUrl": null,
+  "githubUrl": null,
   "sources": [
     {
       "title": "IETF – RFC 9110 HTTP Semantics, §9.2.2 Idempotent Methods",
@@ -1484,14 +1485,14 @@
               "to": "psp",
               "label": "charge({ idempotencyKey: \"merchant_42:k1\", ... })",
               "kind": "call",
-              "caption": "The PSP doesn't receive a fresh ID but the client's key prefixed with the merchant, together with amountCents and currency."
+              "caption": "The PSP doesn't receive a new ID. It receives the client's key prefixed with the merchant, along with amountCents and currency."
             },
             {
               "from": "psp",
               "to": "api",
               "label": "TransientProviderError",
               "kind": "error",
-              "caption": "The PSP records the charge in charges (createdCharges = 1) and then throws \"response lost after charge\". The server doesn't know what happened."
+              "caption": "The PSP records the charge in charges (createdCharges = 1) and then throws \"response lost after the charge\". The server doesn't know how it went."
             },
             {
               "from": "api",
@@ -1512,7 +1513,7 @@
               "to": "api",
               "label": "POST /payments (Idempotency-Key: k1, same body)",
               "kind": "call",
-              "caption": "Retry with the same key. claim enters the DO UPDATE branch: status in_progress, same request_hash and locked_at NULL. The lock is taken back immediately and the outcome is acquired."
+              "caption": "Retry with the same key. The claim goes into the DO UPDATE branch: status in_progress, same request_hash and locked_at NULL. The lock is taken again right away and the outcome is acquired."
             },
             {
               "from": "api",
@@ -1526,7 +1527,7 @@
               "to": "client",
               "label": "201",
               "kind": "return",
-              "caption": "Before responding, complete moves the key to completed and inserts the row into payments in the same transaction. In the end createdCharges = 1 and payments has 1 row."
+              "caption": "Before responding, complete sets the key to completed and inserts the row into payments in the same transaction. At the end createdCharges = 1 and payments has 1 row."
             }
           ]
         }
@@ -2365,15 +2366,6 @@
       "Associazione alle sezioni: le figure restano collegate alle sezioni 5, 6 e 7, che spiegano proprio questi meccanismi.",
       "Non ho aggiunto un grafico: le uniche cifre dell'articolo (40.000 ordini, 120 checkout/s, timeout di 10 s, PSP a 12-15 s) appartengono allo scenario simulato, non alle fonti citate."
     ],
-    "safety": {
-      "safe": true,
-      "issues": [
-        "(non-blocking) test/payments.test.ts: beforeEach empties the idempotency_keys and payments tables in whatever database DATABASE_URL points to. A reader who already has DATABASE_URL set globally to a real database and skips the README's export could lose a real 'payments' table. Suggestion: refuse to run unless the URL points to localhost or the 'payments' database, or use a separate TEST_DATABASE_URL.",
-        "(non-blocking) docker-compose.yml: the port mapping \"5432:5432\" makes PostgreSQL reachable from other machines, with a password that is published in the article. On Linux, Docker's port mapping also skips host firewalls like ufw. Suggestion: \"127.0.0.1:5432:5432\".",
-        "(non-blocking) src/server.ts: app.listen uses host 0.0.0.0, so anyone on the reader's network can reach an endpoint that trusts the x-merchant-id header. The impact is small because the provider is fake, but listening on 127.0.0.1 by default would be safer.",
-        "(non-blocking) README.md: the warning that x-merchant-id is demo-only and must come from authentication in production is only a code comment. Consider repeating it in the README's Trade-offs section so readers who only read the article see it."
-      ]
-    },
     "stageReview": [
       "Sezione 0: il doppio addebito lo causa il server, che non riconosce il retry. Lo stato 'danger' passa quindi dal PSP all'API, e il PSP diventa 'busy' perché è lento. Il badge sull'app ora indica anche il retry.",
       "Sezione 1: la didascalia ora dice anche cosa fa il server: esegue la prima richiesta e alle successive restituisce il risultato già prodotto.",
@@ -2385,6 +2377,15 @@
       "Sezione 8: la didascalia separava male i costi dalla nota di sicurezza; ora tiene distinti i trade-off e il merchant preso dall'autenticazione. Il badge 'ripreme Paga' è stato riscritto in un italiano corretto.",
       "Ho aggiunto lo stato del componente 'user' a tutti gli stati in cui mancava, così nessuno stato eredita valori non voluti.",
       "Ho ricontrollato i limiti di lunghezza: label al massimo 3 parole, detail e flussi al massimo 4. Il layout resta senza incroci: il collegamento API-PSP passa dalla cella libera (3,1)."
-    ]
+    ],
+    "safety": {
+      "safe": true,
+      "issues": [
+        "(non-blocking) test/payments.test.ts: beforeEach empties the idempotency_keys and payments tables in whatever database DATABASE_URL points to. A reader who already has DATABASE_URL set globally to a real database and skips the README's export could lose a real 'payments' table. Suggestion: refuse to run unless the URL points to localhost or the 'payments' database, or use a separate TEST_DATABASE_URL.",
+        "(non-blocking) docker-compose.yml: the port mapping \"5432:5432\" makes PostgreSQL reachable from other machines, with a password that is published in the article. On Linux, Docker's port mapping also skips host firewalls like ufw. Suggestion: \"127.0.0.1:5432:5432\".",
+        "(non-blocking) src/server.ts: app.listen uses host 0.0.0.0, so anyone on the reader's network can reach an endpoint that trusts the x-merchant-id header. The impact is small because the provider is fake, but listening on 127.0.0.1 by default would be safer.",
+        "(non-blocking) README.md: the warning that x-merchant-id is demo-only and must come from authentication in production is only a code comment. Consider repeating it in the README's Trade-offs section so readers who only read the article see it."
+      ]
+    }
   }
 }

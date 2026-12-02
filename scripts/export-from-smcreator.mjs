@@ -136,6 +136,10 @@ for (const id of ids) {
     en: { title: plain(en.title), excerpt: en.excerpt, text: en.text, slides: en.slides, examples: en.examples },
     files: examples.map((e, i) => ({ filename: e.filename, language: e.language, code: enCode.files[i]?.code ?? e.code })),
   };
-  fs.writeFileSync(path.join(OUT, `${slug}.json`), JSON.stringify(post, null, 2));
+  // keep what the later steps generated (article, figures, stage): they decide themselves whether to regenerate it
+  const file = path.join(OUT, `${slug}.json`);
+  const prev = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+  if (prev?.article) post.article = prev.article;
+  fs.writeFileSync(file, JSON.stringify(post, null, 2));
 }
 console.log(`Exported to ${OUT}`);

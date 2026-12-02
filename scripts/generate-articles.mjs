@@ -169,16 +169,17 @@ ${p.files.map((x) => `=== ${x.filename}\n${numbered(x.code)}`).join("\n\n")}`,
   );
   fixRefs(en, p.files);
   const words = it.article.sections.reduce((a, s) => a + s.body.split(/\s+/).length, 0);
-  // figures are generated separately (generate-figures.mjs): keep them
+  // figures and stage are generated separately (generate-figures.mjs, generate-stage.mjs): keep them
   const prev = p.article;
   p.article = {
     category: it.category,
     tags: it.tags,
     level: it.level,
     readingMinutes: Math.max(3, Math.round(words / 200)),
-    it: { ...it.article, figures: prev?.it?.figures },
-    en: { ...en, figures: prev?.en?.figures },
+    it: { ...it.article, figures: prev?.it?.figures, stage: prev?.it?.stage },
+    en: { ...en, figures: prev?.en?.figures, stage: prev?.en?.stage },
     figureReview: prev?.figureReview,
+    stageReview: prev?.stageReview,
     safety: check,
   };
   fs.writeFileSync(path.join(DIR, f), JSON.stringify(p, null, 2));
