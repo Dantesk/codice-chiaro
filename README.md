@@ -51,3 +51,8 @@ Code: MIT. Text content © Codice Chiaro.
 `node scripts/generate-stage.mjs [slug]` — Claude designs one isometric diagram per article with a state for each
 narrative section, a second Claude pass reviews it against the article and the code, then it is validated and translated.
 The page shows it next to the text and switches state while the reader scrolls (code sections show the code instead).
+
+## Local preview
+
+`npm run build && npm run preview` serves `out/` on http://localhost:3200 like GitHub Pages does
+(folders serve `index.html`, unknown URLs get the site's `404.html`).
