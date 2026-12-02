@@ -66,11 +66,7 @@ export function Backdrop() {
       <Column seed={11} side="left" />
       <Column seed={29} side="right" />
       <div className="bd-scan" />
-      <div className="bd-frame">
-        <i />
-        <i />
-        <i />
-      </div>
+      <div className="bd-frame" />
     </div>
   );
 }

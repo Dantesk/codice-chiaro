@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   const { lang } = await params;
   if (!isLang(lang)) return {};
   const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
-  return { title: { default: "Codice Chiaro", template: "%s · Codice Chiaro" }, description: t(lang).heroText, icons: { icon: `${base}/favicon.svg` } };
+  return { title: { default: "Codice Chiaro", template: "%s · Codice Chiaro" }, description: t(lang).heroText, icons: { icon: `${base}/favicon.png`, apple: `${base}/logo-180.png` }, openGraph: { images: [`${base}/logo-512.png`] } };
 }
 
 export default async function LangLayout({ children, params }: LayoutProps<"/[lang]">) {

@@ -47,9 +47,19 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
       </a>
       <Backdrop />
       <header className="site-header">
-        <Link href={`/${lang}/`} className="brand">
-          <span className="brand-mark">{"</>"}</span> Codice Chiaro
-        </Link>
+        <div className="titlebar">
+          {/* the three window buttons of the card, in the title bar */}
+          <span className="traffic" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
+          <Link href={`/${lang}/`} className="brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${BASE}/logo-128.png`} alt="" width={34} height={34} className="brand-logo" />
+            Codice Chiaro
+          </Link>
+        </div>
         <nav className="site-nav">
           <Link href={`/${lang}/articles/`} className={active("/articles")}>
             {tr.nav.articles}
@@ -70,7 +80,8 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
       <main id="content">{children}</main>
       <footer className="site-footer">
         <span>
-          <span className="brand-mark">{"</>"}</span> Codice Chiaro · {tr.footer}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`${BASE}/logo-64.png`} alt="" width={20} height={20} className="foot-logo" /> Codice Chiaro · {tr.footer}
         </span>
         <nav>
           <Link href={`/${lang}/legal/`}>{tr.legal}</Link>
