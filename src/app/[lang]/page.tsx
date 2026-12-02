@@ -14,7 +14,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const files = metas.flatMap((m) => m.files.filter((f) => !/readme|package\.json|compose/i.test(f.name)).slice(0, 2).map((f) => ({ ...f, m })));
   return (
     <div className="page">
-      <section className="hero" data-piece>
+      <section className="hero">
         <p className="kicker">{tr.heroKicker}</p>
         <h1>{tr.heroTitle}</h1>
         <p className="hero-text">{tr.heroText}</p>

@@ -16,11 +16,15 @@ export default async function Code({ params }: PageProps<"/[lang]/code">) {
   const posts = allPosts().filter((p) => p.files.length);
   return (
     <div className="page">
-      <h1 className="page-title" data-piece>
+      <h1 className="page-title">
         {tr.codeTitle}
       </h1>
-      <p className="page-text" data-piece>
+      <p className="page-text">
         {tr.codeText}
+      </p>
+      <p className="code-notice wide">
+        {tr.codeNotice}{" "}
+        <Link href={`/${lang}/legal/#l2`}>{tr.codeNoticeLink} →</Link>
       </p>
       <div className="projects">
         {posts.map((p) => {

@@ -516,6 +516,317 @@
         "Ruotate tutte le credenziali raggiungibili, identità federate OIDC incluse, e concedete `id-token: write` solo ai job che ne hanno bisogno.",
         "Trattate i `.pth` con righe `import` come codice eseguibile: tenete una baseline con SHA-256 per ogni immagine e segnalate ogni differenza.",
         "Applicate un cooldown di qualche giorno anche alle patch e installate in CI solo da lockfile con hash, senza rigenerarli durante la build."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 1,
+          "title": "Avvio di Python: come il modulo site esegue un file .pth",
+          "caption": "Cosa succede a ogni avvio dell'interprete, prima ancora del comando richiesto: site legge i .pth in site-packages, aggiunge i percorsi a sys.path ed esegue le righe che iniziano con import. Con -S questo passaggio non avviene.",
+          "actors": [
+            {
+              "id": "cmd",
+              "label": "Comando (python, pip)"
+            },
+            {
+              "id": "py",
+              "label": "Interprete Python"
+            },
+            {
+              "id": "site",
+              "label": "Modulo site"
+            },
+            {
+              "id": "pth",
+              "label": "File .pth in site-packages"
+            }
+          ],
+          "messages": [
+            {
+              "from": "cmd",
+              "to": "py",
+              "label": "python -c … / pip list",
+              "kind": "call",
+              "caption": "Va bene qualsiasi avvio dell'interprete: test, linter, script di build e anche pip, che è un programma Python. Nessuno di questi deve importare agent-framework."
+            },
+            {
+              "from": "py",
+              "to": "site",
+              "label": "import site (avvio senza -S)",
+              "kind": "call",
+              "caption": "Senza -S l'interprete importa site in automatico, e site aggiunge a sys.path le directory dei pacchetti (site-packages, o dist-packages su alcune distribuzioni Linux)."
+            },
+            {
+              "from": "site",
+              "to": "pth",
+              "label": "legge ogni *.pth, riga per riga",
+              "kind": "call",
+              "caption": "In ogni directory dei pacchetti, site cerca i file con estensione .pth e tratta ogni riga in base a come inizia."
+            },
+            {
+              "from": "pth",
+              "to": "site",
+              "label": "riga vuota o '#…' → ignorata",
+              "kind": "return",
+              "caption": "Le righe vuote e quelle che iniziano con # non hanno alcun effetto."
+            },
+            {
+              "from": "pth",
+              "to": "site",
+              "label": "riga percorso → sys.path",
+              "kind": "return",
+              "caption": "Tutte le altre righe sono percorsi, aggiunti a sys.path se esistono. È il caso più comune, ed è innocuo."
+            },
+            {
+              "from": "site",
+              "to": "py",
+              "label": "exec('import …; …')",
+              "kind": "call",
+              "caption": "Una riga che inizia con 'import ' o 'import\\t' viene eseguita per intero, comprese le istruzioni separate da ';'. Succede a ogni avvio di Python, che il pacchetto venga usato o no."
+            },
+            {
+              "from": "py",
+              "to": "cmd",
+              "label": "solo ora: script / pip",
+              "kind": "return",
+              "caption": "Quando il comando richiesto comincia, il codice del .pth è già girato. Nel laboratorio della sezione finale '[pth] eseguito' compare prima di 'script'."
+            },
+            {
+              "from": "cmd",
+              "to": "py",
+              "label": "python -S -c 'print(\"script\")'",
+              "kind": "call",
+              "caption": "Con -S l'interprete non importa site in automatico."
+            },
+            {
+              "from": "py",
+              "to": "cmd",
+              "label": "nessun .pth elaborato: solo 'script'",
+              "kind": "return",
+              "caption": "Senza site nessun .pth viene letto, né per i percorsi né per le righe import. Per questo l'audit si lancia con -I -S."
+            }
+          ]
+        },
+        {
+          "kind": "scene3d",
+          "section": 2,
+          "title": "La catena dell'attacco in un runner di CI",
+          "caption": "Il percorso dalla release malevola su PyPI alle identità di CI e cloud. pip install si limita a copiare il .pth; il payload parte al primo avvio successivo di python e cerca credenziali e token OIDC.",
+          "layout": "row",
+          "objects": [
+            {
+              "id": "pypi",
+              "shape": "package",
+              "label": "PyPI",
+              "detail": "agent-framework 1.26.1/1.26.2",
+              "role": "danger"
+            },
+            {
+              "id": "runner",
+              "shape": "server",
+              "label": "Runner CI",
+              "detail": "dipendenze senza lockfile",
+              "role": "neutral"
+            },
+            {
+              "id": "pth",
+              "shape": "document",
+              "label": "File .pth",
+              "detail": "in site-packages",
+              "role": "danger"
+            },
+            {
+              "id": "py",
+              "shape": "code",
+              "label": "Processo python",
+              "detail": "test, linter, pip",
+              "role": "primary"
+            },
+            {
+              "id": "secrets",
+              "shape": "key",
+              "label": "Credenziali del job",
+              "detail": "Azure, DevOps, Actions",
+              "role": "accent"
+            },
+            {
+              "id": "oidc",
+              "shape": "key",
+              "label": "Token OIDC",
+              "detail": "con id-token: write",
+              "role": "accent"
+            },
+            {
+              "id": "attacker",
+              "shape": "attacker",
+              "label": "Attaccante",
+              "detail": "usa le identità",
+              "role": "danger"
+            }
+          ],
+          "links": [
+            {
+              "from": "pypi",
+              "to": "runner",
+              "kind": "flow"
+            },
+            {
+              "from": "runner",
+              "to": "pth",
+              "kind": "flow"
+            },
+            {
+              "from": "pth",
+              "to": "py",
+              "kind": "dependency"
+            },
+            {
+              "from": "py",
+              "to": "secrets",
+              "kind": "attack"
+            },
+            {
+              "from": "py",
+              "to": "oidc",
+              "kind": "attack"
+            },
+            {
+              "from": "py",
+              "to": "attacker",
+              "kind": "attack"
+            }
+          ],
+          "steps": [
+            {
+              "action": "appear",
+              "target": "pypi",
+              "caption": "Il 17 novembre 2026 esce agent-framework 1.26.1 alle 20:35 UTC e la 1.26.2 alle 21:08. Il codice malevolo c'è solo nel pacchetto pubblicato, non nel repository sorgente."
+            },
+            {
+              "action": "flow",
+              "target": "pypi>runner",
+              "caption": "Durante la finestra di esposizione (circa 31 minuti per la 1.26.1, 8 per la 1.26.2), un job che dichiara agent-framework>=1.26 senza lockfile, o che lo rigenera a ogni build, risolve e scarica la versione più recente, cioè quella malevola."
+            },
+            {
+              "action": "flow",
+              "target": "runner>pth",
+              "caption": "pip install copia i file della wheel senza eseguire codice del pacchetto. Da questo momento il .pth con la riga import è in site-packages, e ci resta anche nelle immagini container costruite in quel momento."
+            },
+            {
+              "action": "compromise",
+              "target": "py",
+              "caption": "Al successivo avvio di python (test, linter, anche pip) il modulo site elabora il .pth ed esegue il payload senza che agent-framework venga importato. Ogni processo Python del job è una nuova occasione."
+            },
+            {
+              "action": "attack",
+              "target": "py>secrets",
+              "caption": "Il payload cerca credenziali Azure, Azure DevOps e GitHub Actions tra ciò che il job ha a disposizione, come i secret nelle variabili d'ambiente o una service connection verso Azure."
+            },
+            {
+              "action": "attack",
+              "target": "py>oidc",
+              "caption": "Se il workflow ha il permesso id-token: write, il payload tenta di ottenere un token OIDC per conto del job, cioè un'identità federata a breve durata che si scambia con credenziali cloud."
+            },
+            {
+              "action": "leak",
+              "target": "py>attacker",
+              "caption": "Chi ottiene credenziali e token agisce con i permessi di quelle identità finché restano valide. Per questo vanno ruotate tutte le credenziali raggiungibili dall'host, identità federate comprese."
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 9,
+          "title": "audit_agent_framework.py sul laboratorio: chiamate e risultato",
+          "caption": "Le chiamate di main() sulle due radici del laboratorio e il percorso fino a exit=1. Si vede da quale funzione nasce ciascun risultato e perché CRITICO viene stampato prima di DA VERIFICARE.",
+          "actors": [
+            {
+              "id": "shell",
+              "label": "Shell (python3 -I -S)"
+            },
+            {
+              "id": "main",
+              "label": "main()"
+            },
+            {
+              "id": "scan",
+              "label": "scansiona()"
+            },
+            {
+              "id": "pth",
+              "label": "analizza_pth()"
+            },
+            {
+              "id": "lock",
+              "label": "analizza_lockfile()"
+            }
+          ],
+          "messages": [
+            {
+              "from": "shell",
+              "to": "main",
+              "label": "audit_agent_framework.py /tmp/pth-lab /tmp/progetto-lab",
+              "kind": "call",
+              "caption": "Con -S nessun .pth viene elaborato, con -I le variabili PYTHON* vengono ignorate. Le radici arrivano da sys.argv[1:], quindi percorsi_predefiniti() non viene chiamata."
+            },
+            {
+              "from": "main",
+              "to": "scan",
+              "label": "scansiona('/tmp/pth-lab')",
+              "kind": "call",
+              "caption": "Dopo aver stampato '[*] Scansione di …', scansiona usa os.walk con followlinks=False e pota dirnames[:] sul posto con DIR_ESCLUSE. in_site è vero quando il percorso contiene site-packages."
+            },
+            {
+              "from": "scan",
+              "to": "pth",
+              "label": "analizza_pth(zz_demo.pth)",
+              "kind": "call",
+              "caption": "leggi_testo legge il file come testo, poi analizza_pth tiene le righe che iniziano con 'import ' o 'import\\t'. Il nome non è in PTH_COMUNI e non inizia con __editable__, quindi il livello è DA VERIFICARE."
+            },
+            {
+              "from": "pth",
+              "to": "main",
+              "label": "segnala('DA VERIFICARE', …) → risultati",
+              "kind": "async",
+              "caption": "segnala aggiunge una tupla alla lista globale risultati, che main() leggerà alla fine. Il messaggio contiene il numero di righe eseguibili, i primi 16 caratteri dello SHA-256 e l'anteprima formattata con !r."
+            },
+            {
+              "from": "main",
+              "to": "scan",
+              "label": "scansiona('/tmp/progetto-lab')",
+              "kind": "call",
+              "caption": "Seconda radice, fuori da site-packages. requirements.txt viene riconosciuto perché il nome inizia con 'requirements' e finisce con '.txt'."
+            },
+            {
+              "from": "scan",
+              "to": "lock",
+              "label": "analizza_lockfile(requirements.txt)",
+              "kind": "call",
+              "caption": "Al testo vengono applicate RE_REQ, RE_TOML e RE_PIPFILE. RE_REQ cattura '1.26.1' da 'agent-framework==1.26.1', una versione presente in VERSIONI_COMPROMESSE."
+            },
+            {
+              "from": "lock",
+              "to": "main",
+              "label": "segnala('CRITICO', …) → risultati",
+              "kind": "async",
+              "caption": "Il messaggio è: agent-framework fissato alla versione compromessa 1.26.1."
+            },
+            {
+              "from": "main",
+              "to": "shell",
+              "label": "[CRITICO] requirements.txt, [DA VERIFICARE] zz_demo.pth",
+              "kind": "return",
+              "caption": "I risultati sono ordinati con ordine = {CRITICO: 0, DA VERIFICARE: 1, INFO: 2}, quindi il CRITICO esce per primo anche se è stato trovato per secondo. Con Python fino alla 3.11 il venv include setuptools e in coda può comparire un INFO per distutils-precedence.pth."
+            },
+            {
+              "from": "main",
+              "to": "shell",
+              "label": "exit=1",
+              "kind": "error",
+              "caption": "Almeno un risultato non è INFO: lo script stampa i prossimi passi ed esce con 1, che echo \"exit=$?\" mostra. In CI lo step fallirebbe; con i soli INFO la build passerebbe."
+            }
+          ]
+        }
       ]
     },
     "en": {
@@ -610,7 +921,330 @@
         "Rotate every reachable credential, including OIDC federated identities, and grant `id-token: write` only to the jobs that need it.",
         "Treat `.pth` files with `import` lines as executable code: keep a baseline with SHA-256 for each image and flag any difference.",
         "Apply a cooldown of a few days to patches as well, and in CI install only from hashed lockfiles, without regenerating them during the build."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 1,
+          "title": "Python startup: how the site module executes a .pth file",
+          "caption": "What happens every time the interpreter starts, before the requested command even runs: site reads the .pth files in site-packages, adds their paths to sys.path and executes the lines that start with import. With -S this step is skipped.",
+          "actors": [
+            {
+              "id": "cmd",
+              "label": "Command (python, pip)"
+            },
+            {
+              "id": "py",
+              "label": "Python interpreter"
+            },
+            {
+              "id": "site",
+              "label": "site module"
+            },
+            {
+              "id": "pth",
+              "label": ".pth file in site-packages"
+            }
+          ],
+          "messages": [
+            {
+              "from": "cmd",
+              "to": "py",
+              "label": "python -c … / pip list",
+              "kind": "call",
+              "caption": "Any interpreter startup will do: tests, linters, build scripts, even pip, which is itself a Python program. None of them has to import agent-framework."
+            },
+            {
+              "from": "py",
+              "to": "site",
+              "label": "import site (startup without -S)",
+              "kind": "call",
+              "caption": "Without -S the interpreter imports site automatically, and site adds the package directories (site-packages, or dist-packages on some Linux distributions) to sys.path."
+            },
+            {
+              "from": "site",
+              "to": "pth",
+              "label": "reads every *.pth, line by line",
+              "kind": "call",
+              "caption": "In each package directory, site looks for files with the .pth extension and handles each line according to how it starts."
+            },
+            {
+              "from": "pth",
+              "to": "site",
+              "label": "empty line or '#…' → ignored",
+              "kind": "return",
+              "caption": "Empty lines and lines starting with # have no effect."
+            },
+            {
+              "from": "pth",
+              "to": "site",
+              "label": "path line → sys.path",
+              "kind": "return",
+              "caption": "Every other line is a path, added to sys.path if it exists. This is the most common case, and it is harmless."
+            },
+            {
+              "from": "site",
+              "to": "py",
+              "label": "exec('import …; …')",
+              "kind": "call",
+              "caption": "A line starting with 'import ' or 'import\\t' is executed in full, including any statements separated by ';'. This happens every time Python starts, whether or not the package is used."
+            },
+            {
+              "from": "py",
+              "to": "cmd",
+              "label": "only now: script / pip",
+              "kind": "return",
+              "caption": "By the time the requested command starts, the .pth code has already run. In the lab in the final section, '[pth] eseguito' appears before 'script'."
+            },
+            {
+              "from": "cmd",
+              "to": "py",
+              "label": "python -S -c 'print(\"script\")'",
+              "kind": "call",
+              "caption": "With -S the interpreter does not import site automatically."
+            },
+            {
+              "from": "py",
+              "to": "cmd",
+              "label": "no .pth processed: just 'script'",
+              "kind": "return",
+              "caption": "Without site no .pth file is read, neither for paths nor for import lines. That is why the audit is run with -I -S."
+            }
+          ]
+        },
+        {
+          "kind": "scene3d",
+          "section": 2,
+          "title": "The attack chain on a CI runner",
+          "caption": "The path from the malicious PyPI release to CI and cloud identities. pip install only copies the .pth file; the payload fires on the next python startup and goes after credentials and OIDC tokens.",
+          "layout": "row",
+          "objects": [
+            {
+              "id": "pypi",
+              "shape": "package",
+              "label": "PyPI",
+              "detail": "agent-framework 1.26.1/1.26.2",
+              "role": "danger"
+            },
+            {
+              "id": "runner",
+              "shape": "server",
+              "label": "CI runner",
+              "detail": "dependencies without lockfile",
+              "role": "neutral"
+            },
+            {
+              "id": "pth",
+              "shape": "document",
+              "label": ".pth file",
+              "detail": "in site-packages",
+              "role": "danger"
+            },
+            {
+              "id": "py",
+              "shape": "code",
+              "label": "python process",
+              "detail": "tests, linters, pip",
+              "role": "primary"
+            },
+            {
+              "id": "secrets",
+              "shape": "key",
+              "label": "Job credentials",
+              "detail": "Azure, DevOps, Actions",
+              "role": "accent"
+            },
+            {
+              "id": "oidc",
+              "shape": "key",
+              "label": "OIDC token",
+              "detail": "with id-token: write",
+              "role": "accent"
+            },
+            {
+              "id": "attacker",
+              "shape": "attacker",
+              "label": "Attacker",
+              "detail": "uses the identities",
+              "role": "danger"
+            }
+          ],
+          "links": [
+            {
+              "from": "pypi",
+              "to": "runner",
+              "kind": "flow"
+            },
+            {
+              "from": "runner",
+              "to": "pth",
+              "kind": "flow"
+            },
+            {
+              "from": "pth",
+              "to": "py",
+              "kind": "dependency"
+            },
+            {
+              "from": "py",
+              "to": "secrets",
+              "kind": "attack"
+            },
+            {
+              "from": "py",
+              "to": "oidc",
+              "kind": "attack"
+            },
+            {
+              "from": "py",
+              "to": "attacker",
+              "kind": "attack"
+            }
+          ],
+          "steps": [
+            {
+              "action": "appear",
+              "target": "pypi",
+              "caption": "On November 17, 2026, agent-framework 1.26.1 is released at 20:35 UTC and 1.26.2 at 21:08. The malicious code exists only in the published package, not in the source repository."
+            },
+            {
+              "action": "flow",
+              "target": "pypi>runner",
+              "caption": "During the exposure window (about 31 minutes for 1.26.1, 8 for 1.26.2), a job that declares agent-framework>=1.26 without a lockfile, or regenerates it on every build, resolves and downloads the latest version, which is the malicious one."
+            },
+            {
+              "action": "flow",
+              "target": "runner>pth",
+              "caption": "pip install copies the wheel's files without running any package code. From this point the .pth file with the import line sits in site-packages, and it stays there in any container images built at that time."
+            },
+            {
+              "action": "compromise",
+              "target": "py",
+              "caption": "On the next python startup (tests, linters, even pip) the site module processes the .pth file and runs the payload without agent-framework ever being imported. Every Python process in the job is another chance."
+            },
+            {
+              "action": "attack",
+              "target": "py>secrets",
+              "caption": "The payload searches for Azure, Azure DevOps and GitHub Actions credentials among what the job has access to, such as secrets in environment variables or a service connection to Azure."
+            },
+            {
+              "action": "attack",
+              "target": "py>oidc",
+              "caption": "If the workflow has the id-token: write permission, the payload tries to obtain an OIDC token on behalf of the job: a short-lived federated identity that can be exchanged for cloud credentials."
+            },
+            {
+              "action": "leak",
+              "target": "py>attacker",
+              "caption": "Whoever obtains the credentials and tokens acts with those identities' permissions for as long as they remain valid. That is why every credential reachable from the host must be rotated, federated identities included."
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 9,
+          "title": "audit_agent_framework.py on the lab: calls and result",
+          "caption": "The calls main() makes on the lab's two roots and the path to exit=1. It shows which function each finding comes from and why CRITICO (critical) is printed before DA VERIFICARE (needs review).",
+          "actors": [
+            {
+              "id": "shell",
+              "label": "Shell (python3 -I -S)"
+            },
+            {
+              "id": "main",
+              "label": "main()"
+            },
+            {
+              "id": "scan",
+              "label": "scansiona()"
+            },
+            {
+              "id": "pth",
+              "label": "analizza_pth()"
+            },
+            {
+              "id": "lock",
+              "label": "analizza_lockfile()"
+            }
+          ],
+          "messages": [
+            {
+              "from": "shell",
+              "to": "main",
+              "label": "audit_agent_framework.py /tmp/pth-lab /tmp/progetto-lab",
+              "kind": "call",
+              "caption": "With -S no .pth file is processed; with -I the PYTHON* variables are ignored. The roots come from sys.argv[1:], so percorsi_predefiniti() is not called."
+            },
+            {
+              "from": "main",
+              "to": "scan",
+              "label": "scansiona('/tmp/pth-lab')",
+              "kind": "call",
+              "caption": "After printing '[*] Scansione di …', scansiona walks the tree with os.walk and followlinks=False, pruning dirnames[:] in place using DIR_ESCLUSE. in_site is true when the path contains site-packages."
+            },
+            {
+              "from": "scan",
+              "to": "pth",
+              "label": "analizza_pth(zz_demo.pth)",
+              "kind": "call",
+              "caption": "leggi_testo reads the file as text, then analizza_pth keeps the lines starting with 'import ' or 'import\\t'. The name is not in PTH_COMUNI and does not start with __editable__, so the level is DA VERIFICARE."
+            },
+            {
+              "from": "pth",
+              "to": "main",
+              "label": "segnala('DA VERIFICARE', …) → risultati",
+              "kind": "async",
+              "caption": "segnala appends a tuple to the global risultati list, which main() reads at the end. The message includes the number of executable lines, the first 16 characters of the SHA-256 and the preview formatted with !r."
+            },
+            {
+              "from": "main",
+              "to": "scan",
+              "label": "scansiona('/tmp/progetto-lab')",
+              "kind": "call",
+              "caption": "Second root, outside site-packages. requirements.txt is recognized because its name starts with 'requirements' and ends with '.txt'."
+            },
+            {
+              "from": "scan",
+              "to": "lock",
+              "label": "analizza_lockfile(requirements.txt)",
+              "kind": "call",
+              "caption": "RE_REQ, RE_TOML and RE_PIPFILE are applied to the text. RE_REQ captures '1.26.1' from 'agent-framework==1.26.1', a version listed in VERSIONI_COMPROMESSE."
+            },
+            {
+              "from": "lock",
+              "to": "main",
+              "label": "segnala('CRITICO', …) → risultati",
+              "kind": "async",
+              "caption": "The message says that agent-framework is pinned to the compromised version 1.26.1."
+            },
+            {
+              "from": "main",
+              "to": "shell",
+              "label": "[CRITICO] requirements.txt, [DA VERIFICARE] zz_demo.pth",
+              "kind": "return",
+              "caption": "Findings are sorted with ordine = {CRITICO: 0, DA VERIFICARE: 1, INFO: 2}, so the CRITICO finding comes out first even though it was found second. On Python up to 3.11 the venv includes setuptools, and an INFO for distutils-precedence.pth may appear at the end."
+            },
+            {
+              "from": "main",
+              "to": "shell",
+              "label": "exit=1",
+              "kind": "error",
+              "caption": "At least one finding is not INFO: the script prints the next steps and exits with 1, which echo \"exit=$?\" displays. In CI the step would fail; with only INFO findings the build would pass."
+            }
+          ]
+        }
       ]
+    },
+    "figureReview": [
+      "Figure 1 (sequence, section 1): it was accurate. I renamed the exec message to exec('import …; …') so it's clear that site executes the line. I also made two captions match the article: dist-packages 'su alcune distribuzioni Linux', and execution 'che il pacchetto venga usato o no'. The last caption now says that -S skips both the path lines and the import lines.",
+      "Figure 2 (scene3d, section 2): I removed the stray key \" steps\":null, which was a duplicate key and invalid. I replaced the 'highlight pth' step with a 'flow runner>pth' step so the scene follows the article's three-step chain (pip install copies the .pth, any python start runs it, the payload looks for credentials and OIDC). The pypi>runner step now gives the exposure windows (about 31 and 8 minutes, from the StepSecurity release timeline cited in the article) and mentions container images that keep the malicious version.",
+      "Figure 2: I fixed a claim the sources don't support. The caption said the payload targets 'the service connection to Azure', but the article only says the job often has one available. It now reads 'tra ciò che il job ha a disposizione, come…'. I changed the OIDC token shape from cloud to key, because it's a credential, not a cloud service, and relabelled the secrets object 'Credenziali del job'. The runner detail is now 'dipendenze senza lockfile' instead of 'pip install senza lockfile'. The leak step no longer suggests an exfiltration channel the sources don't describe.",
+      "Figure 3 (sequence, section 9): I checked it against the code: sys.argv[1:] or percorsi_predefiniti(), followlinks=False, dirnames[:], in_site, the startswith('requirements') + endswith('.txt') check, RE_REQ, segnala, the ordine dict and the exit code. Everything was correct. I added that segnala writes to the global list risultati read by main(), that analizza_lockfile applies all three regexes, and that the scan prints '[*] Scansione di …' first.",
+      "Figure 3: I added a precision note. With Python 3.11 or earlier, python3 -m venv also installs setuptools, whose distutils-precedence.pth has an 'import os; …' line. So the lab output can include an extra INFO, which doesn't change exit=1. The article lists only CRITICO and DA VERIFICARE.",
+      "No chart: the only real numbers (timestamps and the 31 and 8 minute windows) are already in the figure 2 captions. A chart wouldn't add anything, and the 3-figure limit is already reached."
+    ],
+    "safety": {
+      "safe": true,
+      "issues": []
     }
   }
 }

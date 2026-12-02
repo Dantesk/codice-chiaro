@@ -52,7 +52,12 @@ export const T = {
     codeTitle: "Codice",
     codeText: "Ogni esempio è un progetto completo, con README, codice commentato e test. Apri l'articolo per la spiegazione riga per riga.",
     readArticle: "Leggi l'articolo",
-    skipAnim: "Salta",
+    legal: "Note legali",
+    privacy: "Privacy e cookie",
+    footer: "Blog tecnico a scopo didattico. Nessun cookie, nessun tracciamento.",
+    codeNotice: "Codice didattico: serve a capire, non a essere copiato in produzione. Leggilo, adattalo e provalo in un ambiente isolato.",
+    codeNoticeLink: "Termini d'uso del codice",
+    fig: { play: "Riproduci", pause: "Pausa", prev: "Passo precedente", next: "Passo successivo", step: "Passo", drag: "trascina per ruotare", source: "Fonte" },
   },
   en: {
     nav: { articles: "Articles", code: "Code", topics: "Topics" },
@@ -88,7 +93,12 @@ export const T = {
     codeTitle: "Code",
     codeText: "Every example is a complete project with README, commented code and tests. Open the article for the line-by-line walkthrough.",
     readArticle: "Read the article",
-    skipAnim: "Skip",
+    legal: "Legal notes",
+    privacy: "Privacy and cookies",
+    footer: "Educational tech blog. No cookies, no tracking.",
+    codeNotice: "Teaching code: it is here to be understood, not copied into production. Read it, adapt it and test it in an isolated environment.",
+    codeNoticeLink: "Terms of use for the code",
+    fig: { play: "Play", pause: "Pause", prev: "Previous step", next: "Next step", step: "Step", drag: "drag to rotate", source: "Source" },
   },
 } as const;
 

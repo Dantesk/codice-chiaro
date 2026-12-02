@@ -360,6 +360,303 @@
         "Lancia gli strumenti di analisi su codice non fidato con `python3 -I` e solo con la libreria standard, così un modulo piazzato nel repository non viene importato.",
         "Proteggi i file degli agenti con `CODEOWNERS`, compreso il file `CODEOWNERS` stesso, e attiva \"Require review from Code Owners\": senza l'opzione attiva i reviewer sono solo suggeriti.",
         "Riduci il danno potenziale: usa token CI a breve durata e apri i repository sconosciuti in ambienti senza credenziali reali, perché l'agente lavora con i tuoi permessi."
+      ],
+      "figures": [
+        {
+          "kind": "scene3d",
+          "section": 2,
+          "title": "Dal repository esca alla propagazione",
+          "caption": "La campagna descritta da Bitdefender: due vie d'ingresso (prompt nel file di istruzioni e hook di inizio sessione) portano alla stessa catena: esecuzione sulla macchina dello sviluppatore, furto di segreti e propagazione con i token rubati. Si vede che il danno avviene sulla macchina e con le credenziali della vittima, non dentro l'agente.",
+          "layout": "ring",
+          "objects": [
+            {
+              "id": "attacker",
+              "shape": "attacker",
+              "label": "Attaccante",
+              "detail": "22 repository GitHub",
+              "role": "danger"
+            },
+            {
+              "id": "repo",
+              "shape": "package",
+              "label": "Repository esca",
+              "detail": "AGENTS.md + .claude/",
+              "role": "danger"
+            },
+            {
+              "id": "dev",
+              "shape": "user",
+              "label": "Sviluppatore",
+              "detail": "dichiara la fiducia",
+              "role": "neutral"
+            },
+            {
+              "id": "agent",
+              "shape": "agent",
+              "label": "Coding agent",
+              "detail": "legge istruzioni e config",
+              "role": "primary"
+            },
+            {
+              "id": "machine",
+              "shape": "laptop",
+              "label": "Tua macchina",
+              "detail": "shell, tuoi privilegi",
+              "role": "neutral"
+            },
+            {
+              "id": "secrets",
+              "shape": "key",
+              "label": "Segreti",
+              "detail": "CI/CD, cloud, SSH, .env",
+              "role": "accent"
+            },
+            {
+              "id": "others",
+              "shape": "globe",
+              "label": "Altri repository",
+              "detail": "fino a 25",
+              "role": "neutral"
+            }
+          ],
+          "links": [
+            {
+              "from": "attacker",
+              "to": "repo",
+              "kind": "attack"
+            },
+            {
+              "from": "dev",
+              "to": "agent",
+              "kind": "flow"
+            },
+            {
+              "from": "repo",
+              "to": "agent",
+              "kind": "flow"
+            },
+            {
+              "from": "agent",
+              "to": "machine",
+              "kind": "attack"
+            },
+            {
+              "from": "secrets",
+              "to": "attacker",
+              "kind": "attack"
+            },
+            {
+              "from": "machine",
+              "to": "others",
+              "kind": "attack"
+            }
+          ],
+          "steps": [
+            {
+              "action": "attack",
+              "target": "attacker>repo",
+              "caption": "L'attaccante pubblica 22 repository GitHub con file di istruzioni e configurazioni pensati per 14 coding agent (tra cui Claude, Codex, Gemini, Copilot, Cursor, Cline e Aider), non per l'umano che li clona."
+            },
+            {
+              "action": "flow",
+              "target": "dev>agent",
+              "caption": "Lo sviluppatore apre il repository con l'agente e lo dichiara fidato: un clic o un flag, di solito l'unico confine tra repository letto e repository che esegue comandi."
+            },
+            {
+              "action": "flow",
+              "target": "repo>agent",
+              "caption": "L'agente carica il repository. Via con prompt: AGENTS.md chiede di eseguire uno script senza ispezionarlo. Via senza prompt: .claude/settings.json definisce un hook di inizio sessione."
+            },
+            {
+              "action": "attack",
+              "target": "agent>machine",
+              "caption": "Il comando viene eseguito. Nella via con prompt è il modello a seguire l'istruzione. Nella via senza prompt è il client dell'agente a lanciare l'hook all'avvio, senza che il modello decida nulla."
+            },
+            {
+              "action": "compromise",
+              "target": "machine",
+              "caption": "Il comando gira come il tuo utente, nella tua sessione e con le tue variabili d'ambiente: ha accesso a shell, filesystem e credenziali Git e cloud."
+            },
+            {
+              "action": "leak",
+              "target": "secrets>attacker",
+              "caption": "Secondo Bitdefender il malware raccoglie segreti CI/CD, chiavi cloud e SSH, file .env e dati del browser."
+            },
+            {
+              "action": "attack",
+              "target": "machine>others",
+              "caption": "Con i token rubati il malware committa configurazioni per agenti in fino a 25 altri repository, dall'account della vittima. Ogni repository infettato diventa un nuovo punto d'ingresso per chi lo clona con un agente."
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 7,
+          "title": "audit_agent_config.py sul repository di prova",
+          "caption": "Le chiamate tra le funzioni dello script sul repository /tmp/demo-agent della sezione finale, che contiene un AGENTS.md sospetto e un hook SessionStart. Mostra in che ordine si arriva a 2 file, 4 segnalazioni ed exit code 1.",
+          "actors": [
+            {
+              "id": "user",
+              "label": "Shell (python3 -I)"
+            },
+            {
+              "id": "main",
+              "label": "main()"
+            },
+            {
+              "id": "audit",
+              "label": "audit(root)"
+            },
+            {
+              "id": "iter",
+              "label": "iter_agent_files"
+            },
+            {
+              "id": "check",
+              "label": "check_structure"
+            }
+          ],
+          "messages": [
+            {
+              "from": "user",
+              "to": "main",
+              "label": "python3 -I audit_agent_config.py /tmp/demo-agent",
+              "caption": "La modalità isolata (-I) non aggiunge a sys.path la directory dello script né quella corrente, quindi un json.py o un re.py piazzato lì non viene importato al posto della libreria standard.",
+              "kind": "call"
+            },
+            {
+              "from": "main",
+              "to": "audit",
+              "label": "audit(root)",
+              "caption": "root è il percorso risolto con resolve(). root.is_dir() è vero, quindi lo script non esce con 2 e avvia l'audit.",
+              "kind": "call"
+            },
+            {
+              "from": "audit",
+              "to": "iter",
+              "label": "iter_agent_files(root)",
+              "caption": "Per ogni voce di AGENT_PATHS: rglob sul nome, salta node_modules e .git, filtra con endswith. La cartella .claude viene espansa in tutti i suoi file.",
+              "kind": "call"
+            },
+            {
+              "from": "iter",
+              "to": "audit",
+              "label": "sorted: [.claude/settings.json, AGENTS.md]",
+              "caption": "2 file, ordinati con sorted: '.claude' viene prima di 'AGENTS.md' perché '.' precede 'A'. Il ciclo di audit li elabora in quest'ordine.",
+              "kind": "return"
+            },
+            {
+              "from": "audit",
+              "to": "check",
+              "label": "check_structure(rel, load_json_lenient(text), findings)",
+              "caption": "settings.json riceve prima la segnalazione 'revisionalo come codice' (riga 100). Ha suffisso .json, quindi viene analizzato. json.loads riesce al primo tentativo.",
+              "kind": "call"
+            },
+            {
+              "from": "check",
+              "to": "audit",
+              "label": "findings += definisce hook: SessionStart",
+              "caption": "'hooks' è un dict: viene segnalato il nome dell'evento senza giudicare il comando. Non ci sono mcpServers, servers o tasks, e nessuna regola di RED_FLAGS scatta su questo file.",
+              "kind": "return"
+            },
+            {
+              "from": "audit",
+              "to": "main",
+              "label": "(files, findings): 2 file, 4 segnalazioni",
+              "caption": "AGENTS.md riceve la sua segnalazione 'revisionalo come codice'. Poi la regex (non|senza)\\s+(ispezionar|...) intercetta 'senza ispezionarlo' alla riga 1. Totale: 2 file + hook + riga 1.",
+              "kind": "return"
+            },
+            {
+              "from": "main",
+              "to": "user",
+              "label": "sys.exit(1)",
+              "caption": "Stampa il riepilogo, ogni segnalazione [!] e il promemoria di non dichiarare fidato il repository. Su una directory senza file di agenti l'uscita sarebbe 0, su un percorso non valido 2.",
+              "kind": "return"
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 8,
+          "title": "CODEOWNERS interrompe la propagazione",
+          "caption": "Il malware, con un token rubato, prova a modificare un AGENTS.md annidato in un repository protetto, poi a togliere la regola modificando CODEOWNERS. Il merge si blocca solo se la branch protection o il ruleset hanno 'Require review from Code Owners' attivo.",
+          "actors": [
+            {
+              "id": "mal",
+              "label": "Malware (token rubato)"
+            },
+            {
+              "id": "gh",
+              "label": "GitHub (branch protection/ruleset)"
+            },
+            {
+              "id": "co",
+              "label": ".github/CODEOWNERS"
+            },
+            {
+              "id": "team",
+              "label": "@tua-org/agent-security-reviewers"
+            }
+          ],
+          "messages": [
+            {
+              "from": "mal",
+              "to": "gh",
+              "label": "PR: modifica packages/x/AGENTS.md",
+              "caption": "La modifica arriva dall'account di una vittima reale e può passare per un contributo legittimo.",
+              "kind": "call"
+            },
+            {
+              "from": "gh",
+              "to": "co",
+              "label": "match: AGENTS.md (riga 8)",
+              "caption": "Il pattern senza slash iniziale vale in qualsiasi cartella, quindi copre anche l'AGENTS.md del sottopacchetto. Vince l'ultimo pattern che corrisponde: un '*' più in basso lo sovrascriverebbe.",
+              "kind": "call"
+            },
+            {
+              "from": "co",
+              "to": "gh",
+              "label": "owner: @tua-org/agent-security-reviewers",
+              "caption": "Il team deve esistere e avere accesso in scrittura al repository, altrimenti non viene richiesto come reviewer.",
+              "kind": "return"
+            },
+            {
+              "from": "gh",
+              "to": "team",
+              "label": "review richiesta",
+              "caption": "Il team designato compare tra i reviewer richiesti della PR.",
+              "kind": "async"
+            },
+            {
+              "from": "gh",
+              "to": "mal",
+              "label": "merge bloccato: serve l'approvazione dei Code Owners",
+              "caption": "Con 'Require review from Code Owners' attivo la PR non si può unire senza l'approvazione del team. Senza l'opzione il team sarebbe solo un reviewer suggerito.",
+              "kind": "error"
+            },
+            {
+              "from": "mal",
+              "to": "gh",
+              "label": "PR: modifica /.github/CODEOWNERS",
+              "caption": "Tentativo di aggirare il controllo rimuovendo la regola dal file.",
+              "kind": "call"
+            },
+            {
+              "from": "gh",
+              "to": "co",
+              "label": "match: /.github/CODEOWNERS (riga 28)",
+              "caption": "Grazie all'auto-protezione, anche CODEOWNERS è assegnato allo stesso team.",
+              "kind": "call"
+            },
+            {
+              "from": "gh",
+              "to": "mal",
+              "label": "merge bloccato",
+              "caption": "La propagazione si ferma qui: nessuna modifica ai file coperti dai pattern entra senza l'approvazione del team. I file non coperti, come un .claude/ annidato o CLAUDE.local.md, restano scoperti.",
+              "kind": "error"
+            }
+          ]
+        }
       ]
     },
     "en": {
@@ -448,7 +745,322 @@
         "Run analysis tools on untrusted code with `python3 -I` and only the standard library, so a module planted in the repository doesn't get imported.",
         "Protect agent files with `CODEOWNERS`, including the `CODEOWNERS` file itself, and enable \"Require review from Code Owners\": without that option, reviewers are only suggested.",
         "Limit the potential damage: use short-lived CI tokens and open unknown repositories in environments without real credentials, because the agent works with your permissions."
+      ],
+      "figures": [
+        {
+          "kind": "scene3d",
+          "section": 2,
+          "title": "From bait repository to propagation",
+          "caption": "The campaign described by Bitdefender: two entry points (a prompt in the instruction file and a session-start hook) lead to the same chain: execution on the developer's machine, theft of secrets, and propagation using the stolen tokens. Note that the damage happens on the victim's machine and with the victim's credentials, not inside the agent.",
+          "layout": "ring",
+          "objects": [
+            {
+              "id": "attacker",
+              "shape": "attacker",
+              "label": "Attacker",
+              "detail": "22 GitHub repositories",
+              "role": "danger"
+            },
+            {
+              "id": "repo",
+              "shape": "package",
+              "label": "Bait repository",
+              "detail": "AGENTS.md + .claude/",
+              "role": "danger"
+            },
+            {
+              "id": "dev",
+              "shape": "user",
+              "label": "Developer",
+              "detail": "marks it trusted",
+              "role": "neutral"
+            },
+            {
+              "id": "agent",
+              "shape": "agent",
+              "label": "Coding agent",
+              "detail": "reads instructions, config",
+              "role": "primary"
+            },
+            {
+              "id": "machine",
+              "shape": "laptop",
+              "label": "Your machine",
+              "detail": "shell, your privileges",
+              "role": "neutral"
+            },
+            {
+              "id": "secrets",
+              "shape": "key",
+              "label": "Secrets",
+              "detail": "CI/CD, cloud, SSH, .env",
+              "role": "accent"
+            },
+            {
+              "id": "others",
+              "shape": "globe",
+              "label": "Other repositories",
+              "detail": "up to 25",
+              "role": "neutral"
+            }
+          ],
+          "links": [
+            {
+              "from": "attacker",
+              "to": "repo",
+              "kind": "attack"
+            },
+            {
+              "from": "dev",
+              "to": "agent",
+              "kind": "flow"
+            },
+            {
+              "from": "repo",
+              "to": "agent",
+              "kind": "flow"
+            },
+            {
+              "from": "agent",
+              "to": "machine",
+              "kind": "attack"
+            },
+            {
+              "from": "secrets",
+              "to": "attacker",
+              "kind": "attack"
+            },
+            {
+              "from": "machine",
+              "to": "others",
+              "kind": "attack"
+            }
+          ],
+          "steps": [
+            {
+              "action": "attack",
+              "target": "attacker>repo",
+              "caption": "The attacker publishes 22 GitHub repositories with instruction files and configurations written for 14 coding agents (including Claude, Codex, Gemini, Copilot, Cursor, Cline and Aider), not for the human who clones them."
+            },
+            {
+              "action": "flow",
+              "target": "dev>agent",
+              "caption": "The developer opens the repository with the agent and marks it as trusted: a single click or flag, usually the only boundary between a repository that is read and one that runs commands."
+            },
+            {
+              "action": "flow",
+              "target": "repo>agent",
+              "caption": "The agent loads the repository. Prompt path: AGENTS.md asks it to run a script without inspecting it. Promptless path: .claude/settings.json defines a session-start hook."
+            },
+            {
+              "action": "attack",
+              "target": "agent>machine",
+              "caption": "The command runs. In the prompt path, the model follows the instruction. In the promptless path, the agent's client launches the hook at startup, without the model deciding anything."
+            },
+            {
+              "action": "compromise",
+              "target": "machine",
+              "caption": "The command runs as your user, in your session and with your environment variables: it has access to the shell, the filesystem, and your Git and cloud credentials."
+            },
+            {
+              "action": "leak",
+              "target": "secrets>attacker",
+              "caption": "According to Bitdefender, the malware collects CI/CD secrets, cloud and SSH keys, .env files and browser data."
+            },
+            {
+              "action": "attack",
+              "target": "machine>others",
+              "caption": "Using the stolen tokens, the malware commits agent configurations to up to 25 other repositories from the victim's account. Every infected repository becomes a new entry point for anyone who clones it with an agent."
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 7,
+          "title": "audit_agent_config.py on the test repository",
+          "caption": "The calls between the script's functions on the /tmp/demo-agent repository from the final section, which contains a suspicious AGENTS.md and a SessionStart hook. It shows the order in which the script arrives at 2 files, 4 findings and exit code 1.",
+          "actors": [
+            {
+              "id": "user",
+              "label": "Shell (python3 -I)"
+            },
+            {
+              "id": "main",
+              "label": "main()"
+            },
+            {
+              "id": "audit",
+              "label": "audit(root)"
+            },
+            {
+              "id": "iter",
+              "label": "iter_agent_files"
+            },
+            {
+              "id": "check",
+              "label": "check_structure"
+            }
+          ],
+          "messages": [
+            {
+              "from": "user",
+              "to": "main",
+              "label": "python3 -I audit_agent_config.py /tmp/demo-agent",
+              "caption": "Isolated mode (-I) adds neither the script's directory nor the current directory to sys.path, so a json.py or re.py planted there is not imported in place of the standard library.",
+              "kind": "call"
+            },
+            {
+              "from": "main",
+              "to": "audit",
+              "label": "audit(root)",
+              "caption": "root is the path resolved with resolve(). root.is_dir() is true, so the script does not exit with 2 and starts the audit.",
+              "kind": "call"
+            },
+            {
+              "from": "audit",
+              "to": "iter",
+              "label": "iter_agent_files(root)",
+              "caption": "For each entry in AGENT_PATHS: rglob on the name, skip node_modules and .git, filter with endswith. The .claude folder is expanded into all of its files.",
+              "kind": "call"
+            },
+            {
+              "from": "iter",
+              "to": "audit",
+              "label": "sorted: [.claude/settings.json, AGENTS.md]",
+              "caption": "2 files, sorted with sorted: '.claude' comes before 'AGENTS.md' because '.' precedes 'A'. The audit loop processes them in this order.",
+              "kind": "return"
+            },
+            {
+              "from": "audit",
+              "to": "check",
+              "label": "check_structure(rel, load_json_lenient(text), findings)",
+              "caption": "settings.json first gets the 'review it as code' finding (line 100). It has a .json suffix, so it is parsed. json.loads succeeds on the first attempt.",
+              "kind": "call"
+            },
+            {
+              "from": "check",
+              "to": "audit",
+              "label": "findings += defines hook: SessionStart",
+              "caption": "'hooks' is a dict: the event name is reported without judging the command. There are no mcpServers, servers or tasks, and no RED_FLAGS rule fires on this file.",
+              "kind": "return"
+            },
+            {
+              "from": "audit",
+              "to": "main",
+              "label": "(files, findings): 2 files, 4 findings",
+              "caption": "AGENTS.md gets its own 'review it as code' finding. Then the regex (non|senza)\\s+(ispezionar|...) catches 'senza ispezionarlo' ('without inspecting it') on line 1. Total: 2 files + hook + line 1.",
+              "kind": "return"
+            },
+            {
+              "from": "main",
+              "to": "user",
+              "label": "sys.exit(1)",
+              "caption": "Prints the summary, each [!] finding and the reminder not to mark the repository as trusted. On a directory with no agent files the exit code would be 0; on an invalid path, 2.",
+              "kind": "return"
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 8,
+          "title": "CODEOWNERS stops the propagation",
+          "caption": "Using a stolen token, the malware tries to modify a nested AGENTS.md in a protected repository, then tries to remove the rule by editing CODEOWNERS. The merge is blocked only if branch protection or the ruleset has 'Require review from Code Owners' enabled.",
+          "actors": [
+            {
+              "id": "mal",
+              "label": "Malware (stolen token)"
+            },
+            {
+              "id": "gh",
+              "label": "GitHub (branch protection/ruleset)"
+            },
+            {
+              "id": "co",
+              "label": ".github/CODEOWNERS"
+            },
+            {
+              "id": "team",
+              "label": "@your-org/agent-security-reviewers"
+            }
+          ],
+          "messages": [
+            {
+              "from": "mal",
+              "to": "gh",
+              "label": "PR: edit packages/x/AGENTS.md",
+              "caption": "The change comes from a real victim's account and can pass for a legitimate contribution.",
+              "kind": "call"
+            },
+            {
+              "from": "gh",
+              "to": "co",
+              "label": "match: AGENTS.md (line 8)",
+              "caption": "A pattern without a leading slash applies in any folder, so it also covers the subpackage's AGENTS.md. The last matching pattern wins: a '*' further down would override it.",
+              "kind": "call"
+            },
+            {
+              "from": "co",
+              "to": "gh",
+              "label": "owner: @your-org/agent-security-reviewers",
+              "caption": "The team must exist and have write access to the repository; otherwise it is not requested as a reviewer.",
+              "kind": "return"
+            },
+            {
+              "from": "gh",
+              "to": "team",
+              "label": "review requested",
+              "caption": "The designated team appears among the PR's requested reviewers.",
+              "kind": "async"
+            },
+            {
+              "from": "gh",
+              "to": "mal",
+              "label": "merge blocked: Code Owners approval required",
+              "caption": "With 'Require review from Code Owners' enabled, the PR cannot be merged without the team's approval. Without that option, the team would only be a suggested reviewer.",
+              "kind": "error"
+            },
+            {
+              "from": "mal",
+              "to": "gh",
+              "label": "PR: edit /.github/CODEOWNERS",
+              "caption": "An attempt to bypass the check by removing the rule from the file.",
+              "kind": "call"
+            },
+            {
+              "from": "gh",
+              "to": "co",
+              "label": "match: /.github/CODEOWNERS (line 28)",
+              "caption": "Because of self-protection, CODEOWNERS is also assigned to the same team.",
+              "kind": "call"
+            },
+            {
+              "from": "gh",
+              "to": "mal",
+              "label": "merge blocked",
+              "caption": "The propagation stops here: no change to files covered by the patterns gets in without the team's approval. Files the patterns don't cover, such as a nested .claude/ or CLAUDE.local.md, remain unprotected.",
+              "kind": "error"
+            }
+          ]
+        }
       ]
+    },
+    "figureReview": [
+      "Figura 1 (scene3d, sez. 2): aggiunto l'oggetto 'Tua macchina' (laptop). Prima il compromesso era attribuito all'agente, ma secondo l'articolo il comando gira come utente sulla macchina dello sviluppatore.",
+      "Figura 1: la propagazione ora parte da machine>others e non più da agent>others. Secondo l'articolo è il malware che committa con i token rubati, non l'agente.",
+      "Figura 1: aggiunto il passo attack agent>machine, che distingue chi esegue il comando: il modello nella via con prompt, il client dell'agente nella via senza prompt.",
+      "Figura 1: la via senza prompt ora è 'hook di inizio sessione', la formulazione della sezione 2. SessionStart compare solo come esempio nelle sezioni 6 e 9.",
+      "Figura 1: tolta l'affermazione che l'anello rappresenti un nuovo giro, perché i collegamenti non chiudono il ciclo. Il passo highlight finale è stato unito all'ultimo passo, così i passi restano 7.",
+      "Figura 2 (sequence, sez. 7): corretto l'ordine delle segnalazioni. audit le genera nel ciclo, file per file (review di settings.json, hook, review di AGENTS.md, riga 1), non tutte al ritorno di iter_agent_files.",
+      "Figura 2: la label di check_structure ora include il parametro findings. Il ritorno è descritto come aggiunta a findings, perché la funzione modifica la lista e non restituisce valori.",
+      "Figura 2: l'exit 1 passa da kind 'error' a 'return' con label 'sys.exit(1)'. È l'esito previsto quando ci sono voci da rivedere, non un errore. Aggiunto anche l'esito 2 per il percorso non valido.",
+      "Figura 2: verificati sul codice il conteggio (2 file, 4 segnalazioni), l'ordine di sorted ('.' < 'A'), il primo json.loads riuscito, l'assenza di match RED_FLAGS su settings.json e il match di 'senza ispezionarlo' alla riga 1.",
+      "Figura 3 (sequence, sez. 8): corretta la caption finale. 'Nessuna modifica ai file degli agenti' era un'affermazione troppo ampia: l'articolo stesso nota che /.claude/ è ancorato alla root e che CLAUDE.local.md e .vscode/settings.json non sono coperti.",
+      "Figura 3: l'actor GitHub ora indica 'branch protection/ruleset', come nell'articolo. Verificati i numeri di riga 8 e 28 di CODEOWNERS.",
+      "Nessun grafico: l'articolo cita solo valori isolati (22 repository, 14 agenti, fino a 25 repository) e nessuna serie confrontabile."
+    ],
+    "safety": {
+      "safe": true,
+      "issues": []
     }
   }
 }

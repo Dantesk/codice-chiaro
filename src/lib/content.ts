@@ -32,12 +32,48 @@ export interface ArticleSection {
   code?: { file: string; from: number; to: number; note: string };
 }
 
+/* ---------- figures: diagrams, 3D scenes and charts written by Claude and reviewed by Claude ---------- */
+
+export type SceneAction = "appear" | "flow" | "attack" | "compromise" | "block" | "shield" | "highlight" | "leak";
+
+interface FigureBase {
+  /** Index of the section the figure belongs to (shown after its text). */
+  section: number;
+  title: string;
+  caption: string;
+}
+
+export interface SceneFigure extends FigureBase {
+  kind: "scene3d";
+  layout: "row" | "ring" | "hub" | "column" | "grid";
+  objects: { id: string; shape: string; label: string; detail?: string; role?: "neutral" | "primary" | "accent" | "danger" | "safe" }[];
+  links: { from: string; to: string; kind?: "flow" | "attack" | "dependency" }[];
+  steps: { action: SceneAction; target: string; caption: string }[];
+}
+
+export interface SequenceFigure extends FigureBase {
+  kind: "sequence";
+  actors: { id: string; label: string }[];
+  messages: { from: string; to: string; label: string; kind?: "call" | "return" | "async" | "error"; caption: string }[];
+}
+
+export interface ChartFigure extends FigureBase {
+  kind: "chart";
+  chart: "bar" | "line";
+  unit: string;
+  series: { label: string; value: number }[];
+  source: string;
+}
+
+export type Figure = SceneFigure | SequenceFigure | ChartFigure;
+
 export interface Article {
   title: string;
   subtitle: string;
   tldr: string[];
   sections: ArticleSection[];
   takeaways: string[];
+  figures?: Figure[];
 }
 
 export interface Post {

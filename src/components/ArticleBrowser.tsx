@@ -47,7 +47,7 @@ export function ArticleBrowser({ metas, lang }: { metas: PostMeta[]; lang: Lang 
   });
   return (
     <>
-      <div className="filters" data-piece>
+      <div className="filters">
         <input className="search" placeholder={tr.search} value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="chips">
           <button className={!cat ? "on" : ""} onClick={() => setParam("c", null)}>

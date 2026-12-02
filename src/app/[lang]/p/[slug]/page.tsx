@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArticleCard } from "@/components/ArticleCard";
 import { GuidedCode, type CodeFile, type CodeRef } from "@/components/GuidedCode";
+import { Figure } from "@/components/figures/Figure";
 import { allPosts, getPost, isLang, LANGS, toMeta } from "@/lib/content";
 import { highlight, langOf } from "@/lib/highlight";
 import { CATEGORY_LABEL, fmtDate, LEVEL_LABEL, REPO_URL, t } from "@/lib/i18n";
@@ -29,6 +30,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
   const meta = post.article;
 
   const files: CodeFile[] = await Promise.all(post.files.map(async (f) => ({ filename: f.filename, raw: f.code, lines: f.code.split("\n").length, html: await highlight(f.code, langOf(f.filename, f.language)) })));
+  const figures = (a.figures ?? []).map((fig, n) => ({ fig, n }));
   const refs: CodeRef[] = a.sections.flatMap((s, i) => (s.code ? [{ section: i, ...s.code }] : []));
   // snippets for small screens, where the sticky panel does not fit next to the text
   const snippets = await Promise.all(
@@ -50,7 +52,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
 
   return (
     <article className="article" data-has-code={files.length > 0}>
-      <header className="article-head" data-piece>
+      <header className="article-head">
         <p className="article-meta">
           <span className="cat" data-cat={meta.category}>
             {CATEGORY_LABEL[meta.category][lang]}
@@ -72,7 +74,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
         </div>
       </header>
 
-      <aside className="tldr" data-piece>
+      <aside className="tldr">
         <h2>{tr.tldr}</h2>
         <ul>
           {a.tldr.map((x, i) => (
@@ -83,10 +85,19 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
 
       <div className="article-body">
         <div className="article-text">
+          {files.length > 0 && (
+            <p className="code-notice mobile-only">
+              {tr.codeNotice}{" "}
+              <Link href={`/${lang}/legal/#l2`}>{tr.codeNoticeLink} →</Link>
+            </p>
+          )}
           {a.sections.map((s, i) => (
             <section key={i} id={`s-${i}`} className="article-section" data-code={s.code ? "1" : undefined}>
               <h2>{s.heading}</h2>
               <div className="prose" dangerouslySetInnerHTML={{ __html: mdToHtml(s.body) }} />
+              {figures.filter((f) => f.fig.section === i).map((f) => (
+                <Figure key={f.n} fig={f.fig} index={f.n} labels={tr.fig} lang={lang} />
+              ))}
               {snippets[i] && s.code && (
                 <figure className="snippet">
                   <figcaption>
@@ -98,7 +109,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
             </section>
           ))}
 
-          <section className="takeaways" data-piece>
+          <section className="takeaways">
             <h2>{tr.takeaways}</h2>
             <ol>
               {a.takeaways.map((x, i) => (
@@ -108,7 +119,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
           </section>
 
           {post.sources.length > 0 && (
-            <section className="sources" data-piece>
+            <section className="sources">
               <h2>{tr.sources}</h2>
               <ul>
                 {post.sources.map((s) => (
@@ -132,6 +143,10 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
 
         {files.length > 0 && (
           <div className="article-code">
+            <p className="code-notice">
+              {tr.codeNotice}{" "}
+              <Link href={`/${lang}/legal/#l2`}>{tr.codeNoticeLink} →</Link>
+            </p>
             <GuidedCode files={files} refs={refs} labels={{ copy: tr.copy, copied: tr.copied, lines: tr.lines }} />
           </div>
         )}

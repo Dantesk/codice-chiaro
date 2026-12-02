@@ -428,6 +428,296 @@
         "Propaga al PSP una chiave derivata (merchant:chiave): è l'unica difesa quando il server crasha o perde la risposta dopo che l'addebito è già avvenuto.",
         "Salva come definitivi solo gli esiti certi, compresi i rifiuti. Con un timeout o un 5xx del PSP rilascia il lock e rispondi 503, così il retry resta sicuro.",
         "Dimensiona la TTL delle chiavi oltre la finestra di retry dei client e il timeout del lock oltre la durata massima di una chiamata al PSP, e tieni un vincolo UNIQUE sull'ID dell'addebito come seconda rete."
+      ],
+      "figures": [
+        {
+          "kind": "scene3d",
+          "section": 5,
+          "title": "Cinque richieste, una sola esecuzione: il claim atomico",
+          "caption": "Mostra come il vincolo PRIMARY KEY (merchant_id, idem_key) e un solo INSERT ... ON CONFLICT decidono chi esegue il pagamento quando arrivano richieste concorrenti con la stessa chiave. È lo scenario del test con 200 ms di latenza sul PSP, che produce [201, 409, 409, 409, 409] e un solo addebito (k1 sta per la chiave UUID del test).",
+          "layout": "row",
+          "objects": [
+            {
+              "id": "client",
+              "shape": "phone",
+              "label": "App checkout",
+              "detail": "5 POST, chiave k1",
+              "role": "neutral"
+            },
+            {
+              "id": "api",
+              "shape": "server",
+              "label": "POST /payments",
+              "detail": "handler Fastify",
+              "role": "primary"
+            },
+            {
+              "id": "keys",
+              "shape": "database",
+              "label": "idempotency_keys",
+              "detail": "PK merchant_id, idem_key",
+              "role": "accent"
+            },
+            {
+              "id": "psp",
+              "shape": "cloud",
+              "label": "PSP",
+              "detail": "FakeProvider, 200 ms",
+              "role": "neutral"
+            }
+          ],
+          "links": [
+            {
+              "from": "client",
+              "to": "api",
+              "kind": "flow"
+            },
+            {
+              "from": "api",
+              "to": "keys",
+              "kind": "dependency"
+            },
+            {
+              "from": "api",
+              "to": "psp",
+              "kind": "flow"
+            }
+          ],
+          "steps": [
+            {
+              "action": "flow",
+              "target": "client>api",
+              "caption": "Arrivano cinque POST /payments concorrenti con lo stesso Idempotency-Key, lo stesso x-merchant-id (merchant_42) e lo stesso body. hashRequest(\"POST\", \"/payments\", body) produce quindi per tutte lo stesso request_hash."
+            },
+            {
+              "action": "flow",
+              "target": "api>keys",
+              "caption": "Ogni richiesta esegue claim, cioè un solo INSERT ... ON CONFLICT. Il vincolo PK serializza gli INSERT e ne vince uno solo, che crea la riga con status 'in_progress' e locked_at = clock_timestamp(). RETURNING restituisce una riga (rowCount 1) e l'esito è acquired."
+            },
+            {
+              "action": "flow",
+              "target": "api>psp",
+              "caption": "Solo la richiesta vincente chiama provider.charge con la chiave derivata merchant_42:k1."
+            },
+            {
+              "action": "block",
+              "target": "api>keys",
+              "caption": "Le altre quattro finiscono nel ramo DO UPDATE, ma la WHERE è falsa: il lock è fresco, quindi locked_at non è NULL e non è più vecchio di lockTimeoutSeconds. Non viene aggiornato nulla, RETURNING è vuoto, rowCount vale 0 e si passa a lookup."
+            },
+            {
+              "action": "highlight",
+              "target": "keys",
+              "caption": "lookup legge la riga. La riga esiste e l'hash coincide: il controllo dell'hash viene prima di quello sul replay. Lo status è ancora in_progress, senza risposta salvata, quindi l'esito è in_progress."
+            },
+            {
+              "action": "flow",
+              "target": "api>client",
+              "caption": "sendExistingOutcome risponde alle quattro perdenti con 409, Retry-After: 1 ed error \"request_in_progress\". La vincente, dopo complete, riceve 201. Un retry successivo riceve 201 dalla risposta salvata, con Idempotent-Replayed: true."
+            },
+            {
+              "action": "shield",
+              "target": "psp",
+              "caption": "createdCharges = 1 e in payments c'è una sola riga. L'applicazione ci arriva senza lock espliciti e senza SELECT ... FOR UPDATE: basta il vincolo di unicità."
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 6,
+          "title": "Risposta del PSP persa dopo l'addebito: 503, release e retry sicuro",
+          "caption": "Il caso che causa davvero i doppi addebiti, riprodotto dal test con failNext(\"after_charge\"). La chiave derivata merchant_42:k1 permette al retry di ritrovare lo stesso addebito invece di crearne uno nuovo.",
+          "actors": [
+            {
+              "id": "client",
+              "label": "Client (app)"
+            },
+            {
+              "id": "api",
+              "label": "Fastify POST /payments"
+            },
+            {
+              "id": "db",
+              "label": "PostgreSQL"
+            },
+            {
+              "id": "psp",
+              "label": "PSP (FakeProvider)"
+            }
+          ],
+          "messages": [
+            {
+              "from": "client",
+              "to": "api",
+              "label": "POST /payments (Idempotency-Key: k1)",
+              "kind": "call",
+              "caption": "Primo tentativo. Il server controlla x-merchant-id e il formato della chiave, poi calcola hashRequest(\"POST\", \"/payments\", body)."
+            },
+            {
+              "from": "api",
+              "to": "db",
+              "label": "claim: INSERT ... ON CONFLICT → acquired",
+              "kind": "call",
+              "caption": "La chiave è nuova: viene creata la riga in_progress con locked_at = clock_timestamp(), e RETURNING restituisce una riga."
+            },
+            {
+              "from": "api",
+              "to": "psp",
+              "label": "charge({ idempotencyKey: \"merchant_42:k1\", ... })",
+              "kind": "call",
+              "caption": "Al PSP non arriva un ID nuovo, ma la chiave del client con il prefisso del merchant, insieme ad amountCents e currency."
+            },
+            {
+              "from": "psp",
+              "to": "api",
+              "label": "TransientProviderError",
+              "kind": "error",
+              "caption": "Il PSP registra l'addebito in charges (createdCharges = 1) e poi lancia \"risposta persa dopo l'addebito\". Il server non sa com'è andata."
+            },
+            {
+              "from": "api",
+              "to": "db",
+              "label": "release: locked_at = NULL",
+              "kind": "call",
+              "caption": "Nel catch l'esito è sconosciuto, quindi non viene salvata una risposta finale. Lo status resta in_progress e payments ha ancora 0 righe."
+            },
+            {
+              "from": "api",
+              "to": "client",
+              "label": "503 Retry-After: 2",
+              "kind": "error",
+              "caption": "Body { error: \"provider_unavailable\" }. Nessun esito definitivo è stato memorizzato."
+            },
+            {
+              "from": "client",
+              "to": "api",
+              "label": "POST /payments (Idempotency-Key: k1, stesso body)",
+              "kind": "call",
+              "caption": "Retry con la stessa chiave. claim entra nel ramo DO UPDATE: status in_progress, stesso request_hash e locked_at NULL. Il lock viene ripreso subito e l'esito è acquired."
+            },
+            {
+              "from": "api",
+              "to": "psp",
+              "label": "charge({ idempotencyKey: \"merchant_42:k1\" }) → stesso chargeId",
+              "kind": "call",
+              "caption": "Nessun errore simulato in coda. this.charges.get(input.idempotencyKey) trova l'addebito esistente e lo restituisce, quindi non nasce un nuovo addebito."
+            },
+            {
+              "from": "api",
+              "to": "client",
+              "label": "201",
+              "kind": "return",
+              "caption": "Prima di rispondere, complete porta la chiave a completed e inserisce la riga in payments nella stessa transazione. Alla fine createdCharges = 1 e payments ha 1 riga."
+            }
+          ]
+        },
+        {
+          "kind": "scene3d",
+          "section": 7,
+          "title": "Due worker sulla stessa chiave: l'UPDATE condizionato decide chi completa",
+          "caption": "Il caso raro di un lock scaduto mentre il primo worker aspetta ancora il PSP. In complete l'UPDATE condizionato su status = 'in_progress' viene prima di persist: così serializza i due completamenti e il perdente non scrive mai in payments. Il vincolo UNIQUE su psp_charge_id resta come seconda rete.",
+          "layout": "grid",
+          "objects": [
+            {
+              "id": "w1",
+              "shape": "server",
+              "label": "Worker 1",
+              "detail": "PSP lento",
+              "role": "primary"
+            },
+            {
+              "id": "w2",
+              "shape": "server",
+              "label": "Worker 2",
+              "detail": "riprende il lock scaduto",
+              "role": "accent"
+            },
+            {
+              "id": "psp",
+              "shape": "cloud",
+              "label": "PSP",
+              "detail": "chiave merchant_42:k1",
+              "role": "neutral"
+            },
+            {
+              "id": "keys",
+              "shape": "database",
+              "label": "idempotency_keys",
+              "detail": "status in_progress",
+              "role": "neutral"
+            },
+            {
+              "id": "payments",
+              "shape": "database",
+              "label": "payments",
+              "detail": "UNIQUE psp_charge_id",
+              "role": "safe"
+            }
+          ],
+          "links": [
+            {
+              "from": "w1",
+              "to": "psp",
+              "kind": "flow"
+            },
+            {
+              "from": "w2",
+              "to": "psp",
+              "kind": "flow"
+            },
+            {
+              "from": "w1",
+              "to": "keys",
+              "kind": "flow"
+            },
+            {
+              "from": "w2",
+              "to": "keys",
+              "kind": "flow"
+            },
+            {
+              "from": "w1",
+              "to": "payments",
+              "kind": "flow"
+            }
+          ],
+          "steps": [
+            {
+              "action": "flow",
+              "target": "w1>psp",
+              "caption": "Il worker 1 ha acquisito la chiave con claim e chiama charge con merchant_42:k1. Il PSP però impiega più di LOCK_TIMEOUT_SECONDS (30 s di default) a rispondere."
+            },
+            {
+              "action": "flow",
+              "target": "w2>keys",
+              "caption": "Un retry arriva a un altro worker. claim trova locked_at più vecchio di clock_timestamp() - 30 s, quindi il ramo DO UPDATE riprende il lock e il worker 2 riesegue."
+            },
+            {
+              "action": "flow",
+              "target": "w2>psp",
+              "caption": "Anche il worker 2 chiama il PSP con la stessa chiave derivata e ottiene lo stesso chargeId. È lavoro sprecato, ma non c'è un secondo addebito."
+            },
+            {
+              "action": "flow",
+              "target": "w1>keys",
+              "caption": "Il worker 1 apre BEGIN ed esegue per primo UPDATE ... SET status = 'completed' WHERE ... AND status = 'in_progress' (rowCount 1). Poi persist inserisce la riga in payments e la transazione fa COMMIT."
+            },
+            {
+              "action": "block",
+              "target": "w2>keys",
+              "caption": "L'UPDATE del worker 2 resta in attesa sul lock di riga finché il worker 1 non fa commit. Poi, in READ COMMITTED, PostgreSQL rivaluta la condizione, trova status = 'completed' e non aggiorna nulla. rowCount !== 1 porta a ROLLBACK e return false, senza mai eseguire persist."
+            },
+            {
+              "action": "flow",
+              "target": "keys>w2",
+              "caption": "Il handler interpreta false come \"un altro worker ha completato prima di noi\": rilegge con lookup e restituisce la risposta salvata dal worker 1."
+            },
+            {
+              "action": "shield",
+              "target": "payments",
+              "caption": "In payments resta una sola riga. Se qualcosa fosse sfuggito, il vincolo UNIQUE su psp_charge_id bloccherebbe comunque un secondo INSERT con lo stesso chargeId."
+            }
+          ]
+        }
       ]
     },
     "en": {
@@ -522,6 +812,312 @@
         "Pass a derived key (merchant:key) on to the PSP: it's the only defense when the server crashes or loses the response after the charge has already happened.",
         "Save only certain outcomes as final, declines included. On a PSP timeout or 5xx, release the lock and respond 503, so the retry stays safe.",
         "Set the key TTL longer than the clients' retry window and the lock timeout longer than the maximum duration of a PSP call, and keep a UNIQUE constraint on the charge ID as a second safety net."
+      ],
+      "figures": [
+        {
+          "kind": "scene3d",
+          "section": 5,
+          "title": "Five requests, one execution: the atomic claim",
+          "caption": "Shows how the PRIMARY KEY (merchant_id, idem_key) constraint and a single INSERT ... ON CONFLICT decide which request runs the payment when concurrent requests arrive with the same key. This is the test scenario with 200 ms of PSP latency, which produces [201, 409, 409, 409, 409] and a single charge (k1 stands for the test's UUID key).",
+          "layout": "row",
+          "objects": [
+            {
+              "id": "client",
+              "shape": "phone",
+              "label": "Checkout app",
+              "detail": "5 POSTs, key k1",
+              "role": "neutral"
+            },
+            {
+              "id": "api",
+              "shape": "server",
+              "label": "POST /payments",
+              "detail": "Fastify handler",
+              "role": "primary"
+            },
+            {
+              "id": "keys",
+              "shape": "database",
+              "label": "idempotency_keys",
+              "detail": "PK merchant_id, idem_key",
+              "role": "accent"
+            },
+            {
+              "id": "psp",
+              "shape": "cloud",
+              "label": "PSP",
+              "detail": "FakeProvider, 200 ms",
+              "role": "neutral"
+            }
+          ],
+          "links": [
+            {
+              "from": "client",
+              "to": "api",
+              "kind": "flow"
+            },
+            {
+              "from": "api",
+              "to": "keys",
+              "kind": "dependency"
+            },
+            {
+              "from": "api",
+              "to": "psp",
+              "kind": "flow"
+            }
+          ],
+          "steps": [
+            {
+              "action": "flow",
+              "target": "client>api",
+              "caption": "Five concurrent POST /payments requests arrive with the same Idempotency-Key, the same x-merchant-id (merchant_42) and the same body. So hashRequest(\"POST\", \"/payments\", body) produces the same request_hash for all of them."
+            },
+            {
+              "action": "flow",
+              "target": "api>keys",
+              "caption": "Each request runs claim, a single INSERT ... ON CONFLICT. The PK constraint serializes the INSERTs and only one wins: it creates the row with status 'in_progress' and locked_at = clock_timestamp(). RETURNING returns one row (rowCount 1) and the outcome is acquired."
+            },
+            {
+              "action": "flow",
+              "target": "api>psp",
+              "caption": "Only the winning request calls provider.charge, with the derived key merchant_42:k1."
+            },
+            {
+              "action": "block",
+              "target": "api>keys",
+              "caption": "The other four land in the DO UPDATE branch, but the WHERE clause is false: the lock is fresh, so locked_at is not NULL and not older than lockTimeoutSeconds. Nothing is updated, RETURNING is empty, rowCount is 0, and the code moves on to lookup."
+            },
+            {
+              "action": "highlight",
+              "target": "keys",
+              "caption": "lookup reads the row. The row exists and the hash matches: the hash check comes before the replay check. The status is still in_progress with no saved response, so the outcome is in_progress."
+            },
+            {
+              "action": "flow",
+              "target": "api>client",
+              "caption": "sendExistingOutcome answers the four losers with 409, Retry-After: 1 and error \"request_in_progress\". The winner gets 201 after complete. A later retry gets 201 from the saved response, with Idempotent-Replayed: true."
+            },
+            {
+              "action": "shield",
+              "target": "psp",
+              "caption": "createdCharges = 1 and payments holds a single row. The application gets there without explicit locks or SELECT ... FOR UPDATE: the uniqueness constraint is enough."
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 6,
+          "title": "PSP response lost after the charge: 503, release and a safe retry",
+          "caption": "The case that actually causes double charges, reproduced by the test with failNext(\"after_charge\"). The derived key merchant_42:k1 lets the retry find the same charge instead of creating a new one.",
+          "actors": [
+            {
+              "id": "client",
+              "label": "Client (app)"
+            },
+            {
+              "id": "api",
+              "label": "Fastify POST /payments"
+            },
+            {
+              "id": "db",
+              "label": "PostgreSQL"
+            },
+            {
+              "id": "psp",
+              "label": "PSP (FakeProvider)"
+            }
+          ],
+          "messages": [
+            {
+              "from": "client",
+              "to": "api",
+              "label": "POST /payments (Idempotency-Key: k1)",
+              "kind": "call",
+              "caption": "First attempt. The server checks x-merchant-id and the key format, then computes hashRequest(\"POST\", \"/payments\", body)."
+            },
+            {
+              "from": "api",
+              "to": "db",
+              "label": "claim: INSERT ... ON CONFLICT → acquired",
+              "kind": "call",
+              "caption": "The key is new: an in_progress row is created with locked_at = clock_timestamp(), and RETURNING returns one row."
+            },
+            {
+              "from": "api",
+              "to": "psp",
+              "label": "charge({ idempotencyKey: \"merchant_42:k1\", ... })",
+              "kind": "call",
+              "caption": "The PSP doesn't receive a fresh ID but the client's key prefixed with the merchant, together with amountCents and currency."
+            },
+            {
+              "from": "psp",
+              "to": "api",
+              "label": "TransientProviderError",
+              "kind": "error",
+              "caption": "The PSP records the charge in charges (createdCharges = 1) and then throws \"response lost after charge\". The server doesn't know what happened."
+            },
+            {
+              "from": "api",
+              "to": "db",
+              "label": "release: locked_at = NULL",
+              "kind": "call",
+              "caption": "In the catch block the outcome is unknown, so no final response is saved. The status stays in_progress and payments still has 0 rows."
+            },
+            {
+              "from": "api",
+              "to": "client",
+              "label": "503 Retry-After: 2",
+              "kind": "error",
+              "caption": "Body { error: \"provider_unavailable\" }. No final outcome has been stored."
+            },
+            {
+              "from": "client",
+              "to": "api",
+              "label": "POST /payments (Idempotency-Key: k1, same body)",
+              "kind": "call",
+              "caption": "Retry with the same key. claim enters the DO UPDATE branch: status in_progress, same request_hash and locked_at NULL. The lock is taken back immediately and the outcome is acquired."
+            },
+            {
+              "from": "api",
+              "to": "psp",
+              "label": "charge({ idempotencyKey: \"merchant_42:k1\" }) → same chargeId",
+              "kind": "call",
+              "caption": "No simulated error is queued. this.charges.get(input.idempotencyKey) finds the existing charge and returns it, so no new charge is created."
+            },
+            {
+              "from": "api",
+              "to": "client",
+              "label": "201",
+              "kind": "return",
+              "caption": "Before responding, complete moves the key to completed and inserts the row into payments in the same transaction. In the end createdCharges = 1 and payments has 1 row."
+            }
+          ]
+        },
+        {
+          "kind": "scene3d",
+          "section": 7,
+          "title": "Two workers on the same key: the conditional UPDATE decides who completes",
+          "caption": "The rare case of a lock expiring while the first worker is still waiting on the PSP. In complete, the conditional UPDATE on status = 'in_progress' runs before persist: this serializes the two completions, and the loser never writes to payments. The UNIQUE constraint on psp_charge_id remains as a second safety net.",
+          "layout": "grid",
+          "objects": [
+            {
+              "id": "w1",
+              "shape": "server",
+              "label": "Worker 1",
+              "detail": "slow PSP",
+              "role": "primary"
+            },
+            {
+              "id": "w2",
+              "shape": "server",
+              "label": "Worker 2",
+              "detail": "takes over expired lock",
+              "role": "accent"
+            },
+            {
+              "id": "psp",
+              "shape": "cloud",
+              "label": "PSP",
+              "detail": "key merchant_42:k1",
+              "role": "neutral"
+            },
+            {
+              "id": "keys",
+              "shape": "database",
+              "label": "idempotency_keys",
+              "detail": "status in_progress",
+              "role": "neutral"
+            },
+            {
+              "id": "payments",
+              "shape": "database",
+              "label": "payments",
+              "detail": "UNIQUE psp_charge_id",
+              "role": "safe"
+            }
+          ],
+          "links": [
+            {
+              "from": "w1",
+              "to": "psp",
+              "kind": "flow"
+            },
+            {
+              "from": "w2",
+              "to": "psp",
+              "kind": "flow"
+            },
+            {
+              "from": "w1",
+              "to": "keys",
+              "kind": "flow"
+            },
+            {
+              "from": "w2",
+              "to": "keys",
+              "kind": "flow"
+            },
+            {
+              "from": "w1",
+              "to": "payments",
+              "kind": "flow"
+            }
+          ],
+          "steps": [
+            {
+              "action": "flow",
+              "target": "w1>psp",
+              "caption": "Worker 1 has acquired the key with claim and calls charge with merchant_42:k1. But the PSP takes longer than LOCK_TIMEOUT_SECONDS (30 s by default) to respond."
+            },
+            {
+              "action": "flow",
+              "target": "w2>keys",
+              "caption": "A retry reaches another worker. claim finds locked_at older than clock_timestamp() - 30 s, so the DO UPDATE branch takes over the lock and worker 2 runs the request again."
+            },
+            {
+              "action": "flow",
+              "target": "w2>psp",
+              "caption": "Worker 2 also calls the PSP with the same derived key and gets the same chargeId. The work is wasted, but there is no second charge."
+            },
+            {
+              "action": "flow",
+              "target": "w1>keys",
+              "caption": "Worker 1 opens BEGIN and is first to run UPDATE ... SET status = 'completed' WHERE ... AND status = 'in_progress' (rowCount 1). Then persist inserts the row into payments and the transaction COMMITs."
+            },
+            {
+              "action": "block",
+              "target": "w2>keys",
+              "caption": "Worker 2's UPDATE waits on the row lock until worker 1 commits. Then, under READ COMMITTED, PostgreSQL re-evaluates the condition, finds status = 'completed' and updates nothing. rowCount !== 1 leads to ROLLBACK and return false, and persist never runs."
+            },
+            {
+              "action": "flow",
+              "target": "keys>w2",
+              "caption": "The handler reads false as \"another worker completed before us\": it re-reads with lookup and returns the response saved by worker 1."
+            },
+            {
+              "action": "shield",
+              "target": "payments",
+              "caption": "payments keeps a single row. If anything had slipped through, the UNIQUE constraint on psp_charge_id would still block a second INSERT with the same chargeId."
+            }
+          ]
+        }
+      ]
+    },
+    "figureReview": [
+      "Figura 1 (sezione 5, claim atomico): ordine dei passi e nomi coincidono con claim/lookup in src/idempotency.ts e con il test di concorrenza ([201, 409, 409, 409, 409], createdCharges = 1). Ho riscritto la didascalia di lookup, che diceva in modo confuso 'l'hash coincide, quindi viene controllato prima del replay': ora dice chiaramente che l'hash viene controllato prima del replay e che l'esito è in_progress. Ho aggiunto il body del 409 (\"request_in_progress\"), la nota che k1 sta per la chiave UUID del test e il conteggio di payments = 1 nel passo finale.",
+      "Figura 2 (sezione 6, after_charge): la sequenza è esatta (claim, charge con chiave derivata, TransientProviderError dopo l'addebito, release, 503 con Retry-After: 2, retry che riprende il lock con locked_at NULL, stesso chargeId, complete, 201). Ho aggiunto il controllo di x-merchant-id e del formato della chiave prima di hashRequest, i parametri amountCents e currency passati a charge e il body \"provider_unavailable\". L'etichetta finale ora è solo '201': il codice è troncato e non mostra la reason phrase 'Created'.",
+      "Figura 3 (sezione 7, due worker): ho riscritto il passo 'block' per renderlo preciso. L'UPDATE del worker 2 aspetta solo se arriva mentre la transazione del worker 1 è aperta, cioè resta in attesa sul lock di riga fino al commit. Ho anche reso esplicito che, siccome l'UPDATE viene prima di persist, il worker 2 non scrive mai in payments: è il motivo per cui manca il collegamento w2>payments. Ho riportato nella didascalia generale il motivo dell'ordine UPDATE-poi-persist.",
+      "Associazione alle sezioni: le figure restano collegate alle sezioni 5, 6 e 7, che spiegano proprio questi meccanismi.",
+      "Non ho aggiunto un grafico: le uniche cifre dell'articolo (40.000 ordini, 120 checkout/s, timeout di 10 s, PSP a 12-15 s) appartengono allo scenario simulato, non alle fonti citate."
+    ],
+    "safety": {
+      "safe": true,
+      "issues": [
+        "(non-blocking) test/payments.test.ts: beforeEach empties the idempotency_keys and payments tables in whatever database DATABASE_URL points to. A reader who already has DATABASE_URL set globally to a real database and skips the README's export could lose a real 'payments' table. Suggestion: refuse to run unless the URL points to localhost or the 'payments' database, or use a separate TEST_DATABASE_URL.",
+        "(non-blocking) docker-compose.yml: the port mapping \"5432:5432\" makes PostgreSQL reachable from other machines, with a password that is published in the article. On Linux, Docker's port mapping also skips host firewalls like ufw. Suggestion: \"127.0.0.1:5432:5432\".",
+        "(non-blocking) src/server.ts: app.listen uses host 0.0.0.0, so anyone on the reader's network can reach an endpoint that trusts the x-merchant-id header. The impact is small because the provider is fake, but listening on 127.0.0.1 by default would be safer.",
+        "(non-blocking) README.md: the warning that x-merchant-id is demo-only and must come from authentication in production is only a code comment. Consider repeating it in the README's Trade-offs section so readers who only read the article see it."
       ]
     }
   }

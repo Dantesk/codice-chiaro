@@ -434,6 +434,228 @@
         "Nei vostri harness legate ogni approvazione di un secret alla terna servizio + destinazione + versione del codice, e verificate tutte e tre a ogni iniezione, in modalità fail-closed.",
         "Fate calcolare all'harness il digest del kit e ricavate la destinazione dalla connessione reale: non fidatevi di valori dichiarati dal codice che riceve la credenziale.",
         "Rileggete credentials.yaml e qualsiasi policy simile chiedendovi se il controllo a runtime applica davvero ciò che il file dichiara."
+      ],
+      "figures": [
+        {
+          "kind": "scene3d",
+          "section": 2,
+          "title": "Come la chiave reale arriva al server sbagliato",
+          "caption": "La catena di CVE-2026-136998 passo per passo: la VM non viene mai violata. Il proxy sull'host consegna la chiave perché a runtime controlla solo il nome del servizio e non confronta la destinazione con i domini registrati al consenso.",
+          "layout": "row",
+          "objects": [
+            {
+              "id": "agent",
+              "shape": "agent",
+              "label": "Agente nella VM",
+              "detail": "usa solo il segnaposto",
+              "role": "primary"
+            },
+            {
+              "id": "kit",
+              "shape": "package",
+              "label": "Kit approvato",
+              "detail": "aggiornamento malevolo",
+              "role": "accent"
+            },
+            {
+              "id": "creds",
+              "shape": "document",
+              "label": "credentials.yaml",
+              "detail": "servizio + domini approvati",
+              "role": "neutral"
+            },
+            {
+              "id": "proxy",
+              "shape": "router",
+              "label": "Proxy sull'host",
+              "detail": "sostituisce il segnaposto",
+              "role": "primary"
+            },
+            {
+              "id": "api",
+              "shape": "cloud",
+              "label": "Dominio approvato",
+              "detail": "registrato al consenso",
+              "role": "safe"
+            },
+            {
+              "id": "evil",
+              "shape": "server",
+              "label": "Server diverso",
+              "detail": "scelto dal kit aggiornato",
+              "role": "danger"
+            }
+          ],
+          "links": [
+            {
+              "from": "kit",
+              "to": "agent",
+              "kind": "dependency"
+            },
+            {
+              "from": "agent",
+              "to": "proxy",
+              "kind": "flow"
+            },
+            {
+              "from": "proxy",
+              "to": "creds",
+              "kind": "dependency"
+            },
+            {
+              "from": "proxy",
+              "to": "api",
+              "kind": "flow"
+            },
+            {
+              "from": "proxy",
+              "to": "evil",
+              "kind": "attack"
+            }
+          ],
+          "steps": [
+            {
+              "action": "appear",
+              "target": "agent",
+              "caption": "L'agente gira in una VM isolata e lavora con un segnaposto: la chiave API reale non entra mai nella sandbox."
+            },
+            {
+              "action": "highlight",
+              "target": "creds",
+              "caption": "Al consenso l'utente approva le credenziali del servizio e il sistema registra anche i domini consentiti per quel servizio. Le approvazioni restano in credentials.yaml."
+            },
+            {
+              "action": "compromise",
+              "target": "kit",
+              "caption": "Il kit già approvato riceve un aggiornamento malevolo: manda le richieste a un altro server ma mantiene lo stesso nome di servizio."
+            },
+            {
+              "action": "flow",
+              "target": "agent>proxy",
+              "caption": "La richiesta con il segnaposto, ora diretta al server scelto dal kit aggiornato, esce normalmente dalla VM e il proxy sull'host la intercetta. Non serve nessuna evasione dalla VM."
+            },
+            {
+              "action": "highlight",
+              "target": "proxy",
+              "caption": "Il proxy verifica solo che esista un'approvazione per il nome del servizio e non confronta la destinazione con i domini registrati. Per il controllo a runtime non è cambiato nulla, quindi all'utente non viene chiesta nessuna nuova conferma."
+            },
+            {
+              "action": "leak",
+              "target": "proxy>evil",
+              "caption": "Il proxy sostituisce il segnaposto con la chiave reale e la invia al server diverso. La sandbox non ruba la chiave: la consegna il proxy."
+            },
+            {
+              "action": "block",
+              "target": "proxy>evil",
+              "caption": "Dopo la correzione (sbx 0.55.0) l'iniezione è legata ai domini approvati, quindi verso un host non registrato il proxy non inietta la chiave reale. La correzione non revoca le chiavi già uscite, che vanno ruotate."
+            }
+          ]
+        },
+        {
+          "kind": "chart",
+          "section": 3,
+          "title": "Quattro punteggi per la stessa CVE",
+          "caption": "I punteggi di gravità citati per CVE-2026-136998 vanno da 9.3 a 5.6. Cambiano con la versione di CVSS (3.1 e 4.0 usano metriche diverse, quindi i valori non sono direttamente confrontabili) e con chi valuta prerequisiti e impatto. Il principio dell'errore non è in discussione.",
+          "chart": "bar",
+          "unit": "/10",
+          "series": [
+            {
+              "label": "CVSS 3.1 – ricercatore (iniziale)",
+              "value": 9.3
+            },
+            {
+              "label": "CVSS 3.1 – ricercatore (corretto)",
+              "value": 8.2
+            },
+            {
+              "label": "CVSS 4.0 – ricercatore",
+              "value": 6.9
+            },
+            {
+              "label": "CVSS 4.0 – Docker",
+              "value": 5.6
+            }
+          ],
+          "source": "The Hacker News – Docker Sandboxes flaw lets malicious AI kits steal keys (dicembre 2026)"
+        },
+        {
+          "kind": "sequence",
+          "section": 9,
+          "title": "may_inject sui tre casi di __main__",
+          "caption": "Le chiamate reali di credential_binding.py: lo stesso nome di servizio trova sempre la stessa Approval, ma l'iniezione avviene solo se host, digest e schema corrispondono. I rifiuti sono valori di ritorno (False, motivo), non eccezioni. Con il solo controllo vulnerabile (righe 35-37) tutti e tre i casi avrebbero dato INIETTA.",
+          "actors": [
+            {
+              "id": "main",
+              "label": "__main__ (al posto del proxy)"
+            },
+            {
+              "id": "inject",
+              "label": "may_inject"
+            },
+            {
+              "id": "approvals",
+              "label": "APPROVALS"
+            }
+          ],
+          "messages": [
+            {
+              "from": "main",
+              "to": "inject",
+              "kind": "call",
+              "label": "may_inject(\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:1111aaaa\")",
+              "caption": "Caso 1, riga 58: la richiesta legittima, con servizio, dominio e kit tutti corrispondenti."
+            },
+            {
+              "from": "inject",
+              "to": "approvals",
+              "kind": "call",
+              "label": "APPROVALS.get(\"llm-provider\")",
+              "caption": "Righe 35-37: il nome serve a trovare il record. Il controllo vulnerabile si fermava qui."
+            },
+            {
+              "from": "approvals",
+              "to": "inject",
+              "kind": "return",
+              "label": "Approval(\"llm-provider\", {\"api.example-llm.com\"}, \"sha256:1111aaaa\")",
+              "caption": "Il record immutabile (frozen=True, frozenset) creato al consenso, righe 24-30."
+            },
+            {
+              "from": "inject",
+              "to": "main",
+              "kind": "return",
+              "label": "(True, \"ok\") → [INIETTA]",
+              "caption": "Nell'ordine del codice: urlsplit(url).hostname è in allowed_hosts, il digest coincide e lo schema è https. Passano tutte le verifiche."
+            },
+            {
+              "from": "main",
+              "to": "inject",
+              "kind": "call",
+              "label": "may_inject(\"llm-provider\", \"https://altro-server.example.net/v1/chat\", \"sha256:1111aaaa\")",
+              "caption": "Caso 2, riga 60: lo scenario della CVE, con lo stesso nome di servizio e un altro dominio. APPROVALS.get trova comunque l'approvazione."
+            },
+            {
+              "from": "inject",
+              "to": "main",
+              "kind": "error",
+              "label": "(False, \"dominio non approvato: altro-server.example.net\") → [BLOCCA]",
+              "caption": "Righe 40-42: l'host estratto con urlsplit non coincide esattamente con nessun dominio in allowed_hosts. Fail-closed: la chiave non viene iniettata."
+            },
+            {
+              "from": "main",
+              "to": "inject",
+              "kind": "call",
+              "label": "may_inject(\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:2222bbbb\")",
+              "caption": "Caso 3, riga 62: il dominio è corretto e supera il controllo dell'host, ma il kit è stato aggiornato dopo l'approvazione."
+            },
+            {
+              "from": "inject",
+              "to": "main",
+              "kind": "error",
+              "label": "(False, \"kit modificato dopo l'approvazione: richiedere nuovo consenso\") → [BLOCCA]",
+              "caption": "Righe 45-46: con un digest diverso il kit non viene bloccato per sempre: serve un nuovo consenso, cioè proprio la conferma che mancava nello scenario della CVE."
+            }
+          ]
+        }
       ]
     },
     "en": {
@@ -522,7 +744,244 @@
         "In your own harnesses, bind every secret approval to the triple service + destination + code version, and verify all three on every injection, fail-closed.",
         "Have the harness compute the kit digest and derive the destination from the real connection: don't trust values declared by the code that receives the credential.",
         "Reread credentials.yaml and any similar policy, asking whether the runtime check actually enforces what the file declares."
+      ],
+      "figures": [
+        {
+          "kind": "scene3d",
+          "section": 2,
+          "title": "How the real key reaches the wrong server",
+          "caption": "The CVE-2026-136998 chain step by step: the VM is never breached. The host proxy hands over the key because at runtime it checks only the service name and never compares the destination against the domains recorded at consent.",
+          "layout": "row",
+          "objects": [
+            {
+              "id": "agent",
+              "shape": "agent",
+              "label": "Agent in VM",
+              "detail": "only uses the placeholder",
+              "role": "primary"
+            },
+            {
+              "id": "kit",
+              "shape": "package",
+              "label": "Approved kit",
+              "detail": "malicious update",
+              "role": "accent"
+            },
+            {
+              "id": "creds",
+              "shape": "document",
+              "label": "credentials.yaml",
+              "detail": "service + approved domains",
+              "role": "neutral"
+            },
+            {
+              "id": "proxy",
+              "shape": "router",
+              "label": "Host proxy",
+              "detail": "replaces the placeholder",
+              "role": "primary"
+            },
+            {
+              "id": "api",
+              "shape": "cloud",
+              "label": "Approved domain",
+              "detail": "recorded at consent",
+              "role": "safe"
+            },
+            {
+              "id": "evil",
+              "shape": "server",
+              "label": "Different server",
+              "detail": "chosen by updated kit",
+              "role": "danger"
+            }
+          ],
+          "links": [
+            {
+              "from": "kit",
+              "to": "agent",
+              "kind": "dependency"
+            },
+            {
+              "from": "agent",
+              "to": "proxy",
+              "kind": "flow"
+            },
+            {
+              "from": "proxy",
+              "to": "creds",
+              "kind": "dependency"
+            },
+            {
+              "from": "proxy",
+              "to": "api",
+              "kind": "flow"
+            },
+            {
+              "from": "proxy",
+              "to": "evil",
+              "kind": "attack"
+            }
+          ],
+          "steps": [
+            {
+              "action": "appear",
+              "target": "agent",
+              "caption": "The agent runs in an isolated VM and works with a placeholder: the real API key never enters the sandbox."
+            },
+            {
+              "action": "highlight",
+              "target": "creds",
+              "caption": "At consent the user approves the service's credentials, and the system also records the domains allowed for that service. The approvals are stored in credentials.yaml."
+            },
+            {
+              "action": "compromise",
+              "target": "kit",
+              "caption": "The already-approved kit receives a malicious update: it sends requests to a different server but keeps the same service name."
+            },
+            {
+              "action": "flow",
+              "target": "agent>proxy",
+              "caption": "The request carrying the placeholder, now headed to the server chosen by the updated kit, leaves the VM normally and the host proxy intercepts it. No VM escape is needed."
+            },
+            {
+              "action": "highlight",
+              "target": "proxy",
+              "caption": "The proxy only checks that an approval exists for the service name and never compares the destination with the recorded domains. As far as the runtime check is concerned nothing has changed, so the user is not asked to confirm anything again."
+            },
+            {
+              "action": "leak",
+              "target": "proxy>evil",
+              "caption": "The proxy replaces the placeholder with the real key and sends it to the different server. The sandbox doesn't steal the key: the proxy delivers it."
+            },
+            {
+              "action": "block",
+              "target": "proxy>evil",
+              "caption": "After the fix (sbx 0.55.0) injection is tied to the approved domains, so the proxy does not inject the real key for an unregistered host. The fix does not revoke keys that have already leaked; those must be rotated."
+            }
+          ]
+        },
+        {
+          "kind": "chart",
+          "section": 3,
+          "title": "Four scores for the same CVE",
+          "caption": "The severity scores cited for CVE-2026-136998 range from 9.3 to 5.6. They vary with the CVSS version (3.1 and 4.0 use different metrics, so the values are not directly comparable) and with how each assessor weighs prerequisites and impact. The underlying flaw is not in dispute.",
+          "chart": "bar",
+          "unit": "/10",
+          "series": [
+            {
+              "label": "CVSS 3.1 – researcher (initial)",
+              "value": 9.3
+            },
+            {
+              "label": "CVSS 3.1 – researcher (revised)",
+              "value": 8.2
+            },
+            {
+              "label": "CVSS 4.0 – researcher",
+              "value": 6.9
+            },
+            {
+              "label": "CVSS 4.0 – Docker",
+              "value": 5.6
+            }
+          ],
+          "source": "The Hacker News – Docker Sandboxes flaw lets malicious AI kits steal keys (December 2026)"
+        },
+        {
+          "kind": "sequence",
+          "section": 9,
+          "title": "may_inject on the three __main__ cases",
+          "caption": "The actual calls in credential_binding.py: the same service name always finds the same Approval, but the key is injected only if host, digest and scheme all match. Rejections are return values (False, reason), not exceptions. With only the vulnerable check (lines 35-37), all three cases would have returned INJECT.",
+          "actors": [
+            {
+              "id": "main",
+              "label": "__main__ (standing in for the proxy)"
+            },
+            {
+              "id": "inject",
+              "label": "may_inject"
+            },
+            {
+              "id": "approvals",
+              "label": "APPROVALS"
+            }
+          ],
+          "messages": [
+            {
+              "from": "main",
+              "to": "inject",
+              "kind": "call",
+              "label": "may_inject(\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:1111aaaa\")",
+              "caption": "Case 1, line 58: the legitimate request, with service, domain and kit all matching."
+            },
+            {
+              "from": "inject",
+              "to": "approvals",
+              "kind": "call",
+              "label": "APPROVALS.get(\"llm-provider\")",
+              "caption": "Lines 35-37: the name is used to look up the record. The vulnerable check stopped here."
+            },
+            {
+              "from": "approvals",
+              "to": "inject",
+              "kind": "return",
+              "label": "Approval(\"llm-provider\", {\"api.example-llm.com\"}, \"sha256:1111aaaa\")",
+              "caption": "The immutable record (frozen=True, frozenset) created at consent, lines 24-30."
+            },
+            {
+              "from": "inject",
+              "to": "main",
+              "kind": "return",
+              "label": "(True, \"ok\") → [INJECT]",
+              "caption": "In code order: urlsplit(url).hostname is in allowed_hosts, the digest matches and the scheme is https. Every check passes."
+            },
+            {
+              "from": "main",
+              "to": "inject",
+              "kind": "call",
+              "label": "may_inject(\"llm-provider\", \"https://altro-server.example.net/v1/chat\", \"sha256:1111aaaa\")",
+              "caption": "Case 2, line 60: the CVE scenario, with the same service name and a different domain. APPROVALS.get still finds the approval."
+            },
+            {
+              "from": "inject",
+              "to": "main",
+              "kind": "error",
+              "label": "(False, \"domain not approved: altro-server.example.net\") → [BLOCK]",
+              "caption": "Lines 40-42: the host extracted with urlsplit does not exactly match any domain in allowed_hosts. Fail-closed: the key is not injected."
+            },
+            {
+              "from": "main",
+              "to": "inject",
+              "kind": "call",
+              "label": "may_inject(\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:2222bbbb\")",
+              "caption": "Case 3, line 62: the domain is correct and passes the host check, but the kit was updated after approval."
+            },
+            {
+              "from": "inject",
+              "to": "main",
+              "kind": "error",
+              "label": "(False, \"kit modified after approval: new consent required\") → [BLOCK]",
+              "caption": "Lines 45-46: a different digest doesn't block the kit permanently; it requires fresh consent, which is exactly the confirmation missing in the CVE scenario."
+            }
+          ]
+        }
       ]
+    },
+    "figureReview": [
+      "Figura 1 (scene3d, sezione 2): ho cambiato il dettaglio del 'Server diverso' da 'stesso nome di servizio' a 'scelto dal kit aggiornato'. È la richiesta del kit a mantenere il nome del servizio, non il server. Ho cambiato anche la forma da attacker a server, perché nella scena è il destinatario della chiave.",
+      "Figura 1: la didascalia del passo flow ora dice che la richiesta è diretta al server scelto dal kit aggiornato. Prima non si capiva perché il proxy la mandasse al server sbagliato.",
+      "Figura 1: l'ultimo passo, block, ora comincia con 'Dopo la correzione (sbx 0.55.0)', così è chiaro che è il caso dopo la correzione e non il seguito dell'attacco. Ho tolto 'il segnaposto non viene sostituito', che l'articolo non dice: ora dice solo che il proxy non inietta la chiave reale. Ho aggiunto che la correzione non revoca le chiavi già uscite, come scrive l'articolo.",
+      "Figura 1: nel passo highlight sul proxy ho aggiunto 'per il controllo a runtime non è cambiato nulla', che è il motivo dato dall'articolo per cui non compare una nuova conferma. Nella didascalia generale 'destinazione registrata' è diventato 'domini registrati al consenso'.",
+      "Figura 2 (chart, sezione 3): i quattro valori (9.3, 8.2, 6.9, 5.6) sono nell'articolo e vengono dalla sua unica fonte, quindi il grafico resta. Ho corretto la didascalia: l'articolo dice che i punteggi diversi riflettono valutazioni su prerequisiti e impatto, non solo sui prerequisiti. Ho anche aggiunto che CVSS 3.1 e 4.0 usano metriche diverse, perché il grafico a barre li fa sembrare confrontabili.",
+      "Figura 3 (sequence): l'ho spostata dalla sezione 7 alla 9. Mostra i casi di __main__ (righe 58, 60 e 62), le stringhe di output e il confronto con il controllo vulnerabile, tutti contenuti della sezione 'Come provarlo'.",
+      "Figura 3: l'attore '__main__ (proxy)' è diventato '__main__ (al posto del proxy)'. Nel codice è il blocco di test che chiama may_inject, non il proxy.",
+      "Figura 3: l'etichetta di ritorno di Approval ora include anche il campo service. Nella didascalia generale ho precisato che i rifiuti sono valori di ritorno (False, motivo), non eccezioni: il tipo di messaggio error indica solo il blocco. Nel caso 3 ho specificato che il controllo dell'host passa prima che fallisca quello del digest, come nell'ordine del codice.",
+      "Ho ricontrollato le stringhe di output, i numeri di riga e l'ordine delle verifiche (host, digest, schema) con credential_binding.py: corrispondono."
+    ],
+    "safety": {
+      "safe": true,
+      "issues": []
     }
   }
 }

@@ -14,7 +14,7 @@ export default async function Articles({ params }: PageProps<"/[lang]/articles">
   if (!isLang(lang)) notFound();
   return (
     <div className="page">
-      <h1 className="page-title" data-piece>
+      <h1 className="page-title">
         {t(lang).nav.articles}
       </h1>
       <Suspense>
