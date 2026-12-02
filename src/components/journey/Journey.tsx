@@ -6,7 +6,7 @@ import { BlendFunction } from "postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { DURATION, nav, useNav, type Piece } from "@/lib/nav";
-import { cameraZ, clamp01, ease, focusZ, progress, Stations, Z } from "./Scene";
+import { cameraPose, clamp01, ease, progress, Stations, Z, type Pose } from "./Scene";
 
 /*
  * The journey inside the computer, rendered only during a transition (see Scene.tsx for the hardware).
@@ -112,21 +112,31 @@ function Particles() {
   );
 }
 
+/** The camera follows the shot list; the lens settings come with each shot (dolly zoom, roll). */
+const pose: Pose = { pos: new THREE.Vector3(0, 0, Z.start), look: new THREE.Vector3(), fov: 55, roll: 0 };
+
 function Rig() {
   useFrame(({ clock, size, camera }) => {
-    // portrait screens (phones): a wider lens so the stations stay in frame
     const cam = camera as THREE.PerspectiveCamera;
-    const fov = size.width < size.height ? 82 : 55;
-    if (cam.fov !== fov) {
+    const { s, u } = progress();
+    if (s.phase === "journey") cameraPose(u, s.mode, pose);
+    else {
+      pose.pos.set(0, 0, Z.start);
+      pose.look.set(0, 0, 0);
+      pose.fov = 55;
+      pose.roll = 0;
+    }
+    // portrait screens (phones): a wider lens so the stations stay in frame
+    const fov = size.width < size.height ? Math.min(95, pose.fov * 1.45) : pose.fov;
+    if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
     }
-    const { s, u } = progress();
-    const z = s.phase === "journey" ? cameraZ(u, s.mode) : Z.start;
-    // a slight sway, as if riding the signal
-    const sway = s.phase === "journey" ? 0.07 : 0;
-    camera.position.set(Math.sin(clock.elapsedTime * 3) * sway, Math.cos(clock.elapsedTime * 2.3) * sway, z);
-    camera.lookAt(0, 0, z - 10);
+    // a gentle hand-held drift
+    const drift = s.phase === "journey" ? 0.035 : 0;
+    cam.position.set(pose.pos.x + Math.sin(clock.elapsedTime * 1.3) * drift, pose.pos.y + Math.cos(clock.elapsedTime * 1.1) * drift, pose.pos.z);
+    cam.lookAt(pose.look);
+    cam.rotateZ(pose.roll);
   });
   return null;
 }
@@ -140,9 +150,9 @@ function Effects() {
   useFrame(({ camera }) => {
     const target = dof.current;
     if (!target) return;
-    const fz = focusZ(camera.position.z);
-    // ease the focus point, like a lens pulling focus
-    focus.current.z += (fz - focus.current.z) * 0.18;
+    // the lens focuses on what the shot is looking at, pulling focus smoothly
+    void camera;
+    focus.current.lerp(pose.look, 0.12);
     target.target = focus.current;
     target.bokehScale = 3.2;
   });
@@ -157,7 +167,7 @@ function Effects() {
     );
   return (
     <EffectComposer multisampling={0}>
-      <DepthOfField ref={dof as never} focusRange={2.4} bokehScale={3.2} resolutionScale={0.5} />
+      <DepthOfField ref={dof as never} focusRange={3} bokehScale={3.2} resolutionScale={0.5} />
       <Bloom intensity={0.85} luminanceThreshold={0.72} luminanceSmoothing={0.25} mipmapBlur />
       <ChromaticAberration offset={offset} radialModulation modulationOffset={0.35} />
       <Noise opacity={0.045} blendFunction={BlendFunction.SOFT_LIGHT} />

@@ -42,43 +42,78 @@ export const Z = {
   aes: -70.4,
 };
 
-/* Camera keyframes [journey progress, z]: fast through the cable, slower where something happens. */
-const KEYS: [number, number][] = [
-  [0, Z.start],
-  [0.13, Z.receptacle - 0.2],
-  [0.29, Z.cableOut + 0.4],
-  [0.36, Z.dimm + 3.4],
-  [0.41, -47.9],
-  [0.5, -48.1],
-  [0.53, Z.ihs + 3.2],
-  [0.56, Z.ihs + 2.4],
-  [0.6, Z.die + 3.4],
-  [0.66, Z.l1 - 0.6],
-  [0.73, Z.pipeline + 4.6],
-  [0.8, Z.aes + 5.2],
-  [0.88, Z.aes + 4.9],
-  [1, Z.start],
+/*
+ * The shot list. Each key is [journey progress, camera position, look-at point, fov, roll]:
+ * a cinematic path with oblique angles, crane moves, orbits and tracking shots instead of a straight tunnel.
+ */
+type Shot = [number, [number, number, number], [number, number, number], number, number];
+const SHOTS: Shot[] = [
+  [0.0, [0, 0, 8], [0, 0, 0], 55, 0], // in front of the page
+  [0.07, [0, 0, 1.3], [0, 0, 0], 26, 0], // dolly zoom: closer while the lens narrows, the pixels swell
+  [0.12, [0, 0.1, -0.9], [0, -0.4, -4], 62, 0], // through the LCD layers
+  [0.17, [2.2, 1.6, -3.4], [0, -0.7, -6.6], 52, 0.05], // crane over the monitor board, 3/4 on the HDMI port
+  [0.21, [0, 0.05, -5.3], [0, 0, -9], 58, 0], // lined up, entering the receptacle
+  [0.26, [0.2, 0.1, -12.5], [0.6, 0.3, -19], 62, 0.45], // inside the cable, banking
+  [0.31, [-0.3, -0.1, -24], [-0.5, 0, -31], 62, -0.4],
+  [0.35, [0, 0, -33.2], [0, 0, -37], 58, 0], // out of the GPU connector
+  [0.41, [3.6, 3.4, -37.5], [0, -0.4, -44.5], 50, 0.06], // crane up: the motherboard and the DDR5 module
+  [0.46, [0.7, 0.9, -42.8], [0, 0.35, -46], 48, 0], // gliding down on the DRAM chip
+  [0.5, [0, 0.3, -46.7], [0, 0.1, -50.2], 55, 0], // into the chip
+  [0.54, [-2.8, 1.3, -47.4], [0, 0, -50.2], 50, -0.04], // the cell array, seen at an angle
+  [0.59, [-1.6, 0.7, -47.9], [0.5, -0.3, -50.2], 48, 0],
+  [0.64, [4.4, 3.2, -49.8], [0, 0, -53], 52, 0.05], // orbit around the CPU while the lid lifts
+  [0.68, [1.6, 4.2, -52.2], [0, 0, -55.6], 50, 0], // the die from above
+  [0.72, [0, 0.6, -54.2], [0, 0, -56.8], 58, 0], // diving into the die
+  [0.76, [0, 0, -58.8], [0, -0.1, -62.5], 60, 0], // cache corridor L3 → L2 → L1
+  [0.8, [-3.4, 0.5, -62.2], [-0.6, -0.6, -64.6], 50, 0], // tracking shot along the pipeline
+  [0.84, [2.6, 0.4, -62.5], [1.2, -0.6, -64.6], 50, 0],
+  [0.88, [4.2, 2.4, -64.9], [0, 0, -70.4], 50, 0.04], // AES unit at 3/4
+  [0.93, [-3.6, 1.5, -64.8], [0, 0, -70.4], 50, -0.04], // orbit during the rounds
 ];
+const RETURN: Shot = [1, [0, 0, 8], [0, 0, 0], 55, 0];
 
-export function cameraZ(u: number, mode: "full" | "short") {
-  if (mode === "short") return u < 0.5 ? THREE.MathUtils.lerp(Z.start, -18, ease(u / 0.5)) : THREE.MathUtils.lerp(-18, Z.start, ease((u - 0.5) / 0.5));
-  for (let i = 1; i < KEYS.length; i++) {
-    const [u1, z1] = KEYS[i];
-    const [u0, z0] = KEYS[i - 1];
-    if (u <= u1) {
-      const t = (u - u0) / (u1 - u0);
-      // the way back to the screen accelerates like a rush
-      return THREE.MathUtils.lerp(z0, z1, i === KEYS.length - 1 ? Math.pow(t, 2.2) : ease(t));
-    }
-  }
-  return Z.start;
+const posCurve = new THREE.CatmullRomCurve3(SHOTS.map((k) => new THREE.Vector3(...k[1])), false, "centripetal");
+const lookCurve = new THREE.CatmullRomCurve3(SHOTS.map((k) => new THREE.Vector3(...k[2])), false, "centripetal");
+
+export interface Pose {
+  pos: THREE.Vector3;
+  look: THREE.Vector3;
+  fov: number;
+  roll: number;
 }
 
-/** What the lens focuses on: the next thing the camera is reaching. */
-export function focusZ(camZ: number) {
-  const targets = [Z.glass, Z.tft, Z.receptacle, Z.cableOut, Z.dimm, Z.array, Z.ihs, Z.die, Z.l2, Z.l1, Z.pipeline, Z.aes];
-  const ahead = targets.filter((z) => z < camZ - 0.4).sort((a, b) => b - a)[0];
-  return ahead ?? camZ - 6;
+/** Camera pose for the journey progress u. The short version just dives into the screen and comes back. */
+export function cameraPose(u: number, mode: "full" | "short", out: Pose): Pose {
+  if (mode === "short") {
+    const z = u < 0.5 ? THREE.MathUtils.lerp(Z.start, -14, ease(u / 0.5)) : THREE.MathUtils.lerp(-14, Z.start, ease((u - 0.5) / 0.5));
+    out.pos.set(0, 0, z);
+    out.look.set(0, 0, z - 10);
+    out.fov = 55;
+    out.roll = 0;
+    return out;
+  }
+  const last = SHOTS[SHOTS.length - 1];
+  if (u >= last[0]) {
+    // the way back: pulled out of the machine, accelerating, back to the screen
+    const t = Math.pow((u - last[0]) / (RETURN[0] - last[0]), 2);
+    out.pos.set(...last[1]).lerp(new THREE.Vector3(...RETURN[1]), t);
+    out.look.set(...last[2]).lerp(new THREE.Vector3(...RETURN[2]), Math.min(1, t * 1.4));
+    out.fov = THREE.MathUtils.lerp(last[3], RETURN[3], t);
+    out.roll = THREE.MathUtils.lerp(last[4], 0, t);
+    return out;
+  }
+  let i = 0;
+  while (i < SHOTS.length - 2 && u > SHOTS[i + 1][0]) i++;
+  const [u0, , , f0, r0] = SHOTS[i];
+  const [u1, , , f1, r1] = SHOTS[i + 1];
+  const s = clamp01((u - u0) / (u1 - u0));
+  const t = (i + s) / (SHOTS.length - 1);
+  posCurve.getPoint(t, out.pos);
+  lookCurve.getPoint(t, out.look);
+  const e = s * s * (3 - 2 * s);
+  out.fov = THREE.MathUtils.lerp(f0, f1, e);
+  out.roll = THREE.MathUtils.lerp(r0, r1, e);
+  return out;
 }
 
 /** Journey progress for the current phase. */
@@ -585,7 +620,7 @@ function DramArray() {
   // the memory array closes once the burst has left: the camera does not fly through the capacitors
   const vis = useZRange(Z.array + 0.3, Z.dimm - 0.2, () => {
     const u = progress().u;
-    return u > 0.505 && u < 0.9;
+    return u > 0.605 && u < 0.95;
   });
   const cells = useRef<THREE.InstancedMesh>(null);
   const burst = useRef<THREE.InstancedMesh>(null);
@@ -748,7 +783,7 @@ function dieTexture() {
 const STAGES = ["FETCH", "DECODE", "EXECUTE", "MEMORY", "WRITE-BACK"];
 
 function Cpu() {
-  const pkg = useZRange(Z.die - 0.5, Z.array - 1);
+  const pkg = useZRange(Z.die - 0.5, Z.array + 2.5);
   const lid = useRef<THREE.Mesh>(null);
   const die = useZRange(Z.die - 0.15, Z.ihs + 4);
   const core = useZRange(Z.pipeline + 0.6, Z.die - 0.1);
@@ -798,7 +833,7 @@ function Cpu() {
   useFrame(({ camera }) => {
     // delid: when the camera gets close, the heat spreader lifts off and reveals the die
     if (lid.current) {
-      const k = clamp01((Z.ihs + 3.1 - camera.position.z) / 0.9);
+      const k = clamp01((progress().u - 0.62) / 0.06);
       lid.current.position.set(0, ease(k) * 7, Z.ihs + ease(k) * 1.5);
       lid.current.rotation.x = -ease(k) * 0.9;
     }
@@ -888,7 +923,7 @@ function Cpu() {
 /* ---------- 5. AES-NI: inverse rounds on the 4×4 state (decrypting the TLS record) ---------- */
 
 function Aes() {
-  const vis = useZRange(Z.aes + 0.6, Z.pipeline + 6);
+  const vis = useZRange(Z.aes + 0.6, Z.pipeline + 8);
   const bytes = useMemo(() => Array.from({ length: 16 }, (_, i) => ((i * 73 + 41) % 256).toString(16).padStart(2, "0").toUpperCase()), []);
   const texs = useMemo(() => bytes.map((b) => textTex([b], { color: "#e8f7ff", size: 64, w: 128, h: 128 })), [bytes]);
   const groups = useRef<(THREE.Group | null)[]>([]);

@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Lang } from "@/lib/content";
 import { REPO_URL, t } from "@/lib/i18n";
-import { assemble, DURATION, nav, reducedMotion, samplePieces, shatter, useNav } from "@/lib/nav";
+import { assemble, DURATION, morphText, nav, reducedMotion, samplePieces, setPendingMorph, shatter, takePendingMorph, useNav, visibleTextNodes } from "@/lib/nav";
 import { Hud } from "./journey/Hud";
 
 // WebGL only in the browser
@@ -21,6 +21,12 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
   const tr = t(lang);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const awaiting = useRef<string | null>(null);
+
+  // language switch: the new page is in the DOM, its words morph out of the old ones
+  useEffect(() => {
+    const old = takePendingMorph();
+    if (old) requestAnimationFrame(() => morphText(old));
+  }, [pathname]);
 
   // the new page is in the DOM: it assembles out of the particles
   useEffect(() => {
@@ -89,6 +95,12 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
       const path = a.pathname.startsWith(BASE) ? a.pathname.slice(BASE.length) || "/" : a.pathname;
       if (!/^\/(it|en)\//.test(path) || path === pathname || reducedMotion()) return;
       e.preventDefault();
+      // changing language is not a journey: same page, the words turn into the other language
+      if (a.hasAttribute("hreflang")) {
+        setPendingMorph(visibleTextNodes().map((n) => n.nodeValue ?? ""));
+        router.push(path + a.search, { scroll: false });
+        return;
+      }
       go(path + a.search);
     };
     const onKey = (e: KeyboardEvent) => {

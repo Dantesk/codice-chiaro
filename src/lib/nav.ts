@@ -51,21 +51,21 @@ export function useNav<T>(select: (s: NavState) => T): T {
 }
 
 export const DURATION = {
-  break: { full: 520, short: 380 },
-  journey: { full: 3100, short: 520 },
-  assemble: { full: 750, short: 550 },
+  break: { full: 900, short: 600 },
+  journey: { full: 7200, short: 1100 },
+  assemble: { full: 1100, short: 800 },
 };
 
 export const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* The stations of the full journey, as fractions of the journey phase. */
 export const STATIONS = [
-  { id: "screen", from: 0, to: 0.13 },
-  { id: "hdmi", from: 0.13, to: 0.29 },
-  { id: "ram", from: 0.29, to: 0.52 },
-  { id: "cpu", from: 0.52, to: 0.73 },
-  { id: "aes", from: 0.73, to: 0.88 },
-  { id: "return", from: 0.88, to: 1 },
+  { id: "screen", from: 0, to: 0.21 },
+  { id: "hdmi", from: 0.21, to: 0.35 },
+  { id: "ram", from: 0.35, to: 0.6 },
+  { id: "cpu", from: 0.6, to: 0.85 },
+  { id: "aes", from: 0.85, to: 0.94 },
+  { id: "return", from: 0.94, to: 1 },
 ] as const;
 export type StationId = (typeof STATIONS)[number]["id"];
 
@@ -118,15 +118,18 @@ export function shatter(root: HTMLElement | null) {
     if (r.bottom < 0 || r.top > innerHeight) return;
     const dx = r.left + r.width / 2 - cx;
     const dy = r.top + r.height / 2 - cy;
-    // pieces are sucked towards the center of the screen (into the monitor), with a bit of spin
-    el.style.setProperty("--dx", `${(-dx * (0.6 + Math.random() * 0.3)).toFixed(0)}px`);
-    el.style.setProperty("--dy", `${(-dy * (0.6 + Math.random() * 0.3)).toFixed(0)}px`);
+    // one vanishing point for the whole page: the center of the screen. Pushing a piece back in Z
+    // around that origin makes it slide towards the center by itself, with correct perspective.
+    el.style.setProperty("--ox", `${(cx - r.left).toFixed(0)}px`);
+    el.style.setProperty("--oy", `${(cy - r.top).toFixed(0)}px`);
+    el.style.setProperty("--dx", "0px");
+    el.style.setProperty("--dy", "0px");
     el.style.setProperty("--rot", `${((Math.random() - 0.5) * 24).toFixed(1)}deg`);
     // depth: every piece tilts and sinks into the screen
-    el.style.setProperty("--rx", `${((dy / cy) * 35 + (Math.random() - 0.5) * 20).toFixed(1)}deg`);
-    el.style.setProperty("--ry", `${((-dx / cx) * 35 + (Math.random() - 0.5) * 20).toFixed(1)}deg`);
-    el.style.setProperty("--tz", `${-(500 + Math.random() * 700).toFixed(0)}px`);
-    el.style.setProperty("--delay", `${Math.round(Math.random() * 180 + (Math.hypot(dx, dy) / Math.hypot(cx, cy)) * 120)}ms`);
+    el.style.setProperty("--rx", `${((dy / cy) * 14 + (Math.random() - 0.5) * 8).toFixed(1)}deg`);
+    el.style.setProperty("--ry", `${((-dx / cx) * 14 + (Math.random() - 0.5) * 8).toFixed(1)}deg`);
+    el.style.setProperty("--tz", `${-(900 + Math.random() * 500).toFixed(0)}px`);
+    el.style.setProperty("--delay", `${Math.round((Math.hypot(dx, dy) / Math.hypot(cx, cy)) * 260 + Math.random() * 120)}ms`);
   });
   root.dataset.fx = "shatter";
 }
@@ -142,14 +145,76 @@ export function assemble(root: HTMLElement | null) {
     const dx = r.left + r.width / 2 - cx;
     const dy = r.top + r.height / 2 - cy;
     const d = Math.min(1.2, Math.hypot(dx, dy) / Math.hypot(cx, cy));
-    el.style.setProperty("--dx", `${(-dx * 0.35).toFixed(0)}px`);
-    el.style.setProperty("--dy", `${(-dy * 0.35).toFixed(0)}px`);
+    el.style.setProperty("--ox", `${(cx - r.left).toFixed(0)}px`);
+    el.style.setProperty("--oy", `${(cy - r.top).toFixed(0)}px`);
+    el.style.setProperty("--dx", "0px");
+    el.style.setProperty("--dy", "0px");
     el.style.setProperty("--rot", `${((Math.random() - 0.5) * 10).toFixed(1)}deg`);
     // the new page comes up from the depth of the screen
-    el.style.setProperty("--rx", `${((dy / cy) * 18).toFixed(1)}deg`);
-    el.style.setProperty("--ry", `${((-dx / cx) * 18).toFixed(1)}deg`);
-    el.style.setProperty("--tz", `${-(380 + d * 420).toFixed(0)}px`);
+    el.style.setProperty("--rx", `${((dy / cy) * 8).toFixed(1)}deg`);
+    el.style.setProperty("--ry", `${((-dx / cx) * 8).toFixed(1)}deg`);
+    el.style.setProperty("--tz", `${-(600 + d * 300).toFixed(0)}px`);
     el.style.setProperty("--delay", `${Math.round(d * 260 + Math.random() * 120)}ms`);
   });
   root.dataset.fx = "assemble";
+}
+
+/* ---------- language switch: the words decode into the other language, in place ---------- */
+
+const GLYPHS = "01<>/{}[]#$%&*+=?ABCDEF0123456789";
+
+/** Visible text nodes, in document order (same template in both languages, so they line up). */
+export function visibleTextNodes(): Text[] {
+  const out: Text[] = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode(n) {
+      const p = n.parentElement;
+      if (!p || !n.nodeValue?.trim() || p.closest("script, style, .journey, .hud, pre, .guided, .snippet")) return NodeFilter.FILTER_REJECT;
+      const r = p.getBoundingClientRect();
+      return r.bottom > 0 && r.top < innerHeight && r.width > 0 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    },
+  });
+  while (walker.nextNode()) out.push(walker.currentNode as Text);
+  return out;
+}
+
+/** Old texts kept across the language switch (the [lang] layout is recreated, so this lives outside React). */
+let pendingMorph: string[] | null = null;
+export const setPendingMorph = (t: string[] | null) => {
+  pendingMorph = t;
+};
+export const takePendingMorph = () => {
+  const t = pendingMorph;
+  pendingMorph = null;
+  return t;
+};
+
+/**
+ * Morphs every visible text from the old language to the new one: letters scramble and resolve left to right.
+ * At the end each node holds exactly the text React rendered.
+ */
+export function morphText(oldTexts: string[], duration = 900) {
+  if (reducedMotion()) return;
+  const nodes = visibleTextNodes();
+  const finals = nodes.map((n) => n.nodeValue ?? "");
+  const start = performance.now();
+  const tick = () => {
+    const p = Math.min(1, (performance.now() - start) / duration);
+    nodes.forEach((n, i) => {
+      const to = finals[i];
+      const from = oldTexts[i] ?? "";
+      const len = Math.max(to.length, Math.round(from.length + (to.length - from.length) * p));
+      let s = "";
+      for (let j = 0; j < len; j++) {
+        // each character resolves at its own moment, left to right with some jitter
+        const at = (j / Math.max(1, len)) * 0.7 + ((j * 7919) % 13) / 13 * 0.3;
+        if (p >= at) s += to[j] ?? "";
+        else if (p < at * 0.45 && from[j]) s += from[j];
+        else s += to[j] === " " ? " " : GLYPHS[(j * 31 + Math.floor(performance.now() / 40)) % GLYPHS.length];
+      }
+      n.nodeValue = p >= 1 ? to : s;
+    });
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }

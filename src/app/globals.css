@@ -840,14 +840,18 @@ html[data-phase="journey"] {
 }
 
 /* the page breaks into pieces sucked into the screen */
+main[data-fx] [data-p] {
+  transform-origin: var(--ox, 50%) var(--oy, 50%);
+}
 main[data-fx="shatter"] [data-p] {
   transition:
-    transform 0.5s cubic-bezier(0.55, 0, 0.8, 0.2) var(--delay, 0ms),
-    opacity 0.42s ease var(--delay, 0ms),
-    filter 0.42s ease var(--delay, 0ms);
-  transform: perspective(900px) translate3d(var(--dx, 0), var(--dy, 0), var(--tz, -600px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotate(var(--rot, 0deg)) scale(0.5);
+    transform 0.75s cubic-bezier(0.6, 0, 0.85, 0.35) var(--delay, 0ms),
+    opacity 0.6s ease-in var(--delay, 0ms),
+    filter 0.6s ease-in var(--delay, 0ms);
+  /* one shared vanishing point at the center of the screen: every piece sinks towards it */
+  transform: perspective(1400px) translate3d(var(--dx, 0), var(--dy, 0), var(--tz, -900px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   opacity: 0;
-  filter: blur(6px);
+  filter: blur(3px);
 }
 /* while travelling nothing of the page is visible */
 html[data-phase="journey"] main {
@@ -855,13 +859,13 @@ html[data-phase="journey"] main {
 }
 /* the new page materializes from the center outwards */
 main[data-fx="assemble"] [data-p] {
-  animation: assemble 0.75s cubic-bezier(0.16, 0.84, 0.24, 1) var(--delay, 0ms) both;
+  animation: assemble 0.95s cubic-bezier(0.16, 0.84, 0.24, 1) var(--delay, 0ms) both;
 }
 @keyframes assemble {
   from {
-    transform: perspective(900px) translate3d(var(--dx, 0), var(--dy, 0), var(--tz, -500px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotate(var(--rot, 0deg));
+    transform: perspective(1400px) translate3d(var(--dx, 0), var(--dy, 0), var(--tz, -600px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
     opacity: 0;
-    filter: blur(10px);
+    filter: blur(6px);
   }
   to {
     transform: none;
