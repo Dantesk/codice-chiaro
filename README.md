@@ -70,7 +70,7 @@ Optional build variables:
 | Variable | What |
 |---|---|
 | `NEXT_PUBLIC_OWNER_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL` | Owner and contact shown on the legal page |
-| `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BASE_PATH`, `NEXT_PUBLIC_REPO_URL` | Set by the workflow; override them for another host |
+| `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BASE_PATH`, `NEXT_PUBLIC_REPO_URL`, `NEXT_PUBLIC_EXAMPLES_URL` | Set by the workflow; override them for another host. The navbar GitHub link goes to the examples repository |
 
 On a project site `robots.txt` is not at the domain root, so submit `sitemap.xml` in Google Search Console.
 

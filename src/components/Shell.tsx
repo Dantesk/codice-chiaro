@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import type { Lang } from "@/lib/content";
-import { REPO_URL, t } from "@/lib/i18n";
+import { EXAMPLES_URL, t } from "@/lib/i18n";
 import { Backdrop } from "./Backdrop";
 import { morphText, reducedMotion, setPendingMorph, takePendingMorph, visibleTextNodes } from "@/lib/morph";
 
@@ -75,8 +75,8 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
           <Link href={`/${lang}/code/`} className={active("/code")}>
             {tr.nav.code}
           </Link>
-          {REPO_URL && (
-            <a href={REPO_URL} target="_blank" rel="noreferrer">
+          {EXAMPLES_URL && (
+            <a href={EXAMPLES_URL} target="_blank" rel="noreferrer">
               GitHub ↗
             </a>
           )}
@@ -94,8 +94,8 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
         <nav>
           <Link href={`/${lang}/legal/`}>{tr.legal}</Link>
           <Link href={`/${lang}/legal/#l3`}>{tr.privacy}</Link>
-          {REPO_URL && (
-            <a href={REPO_URL} target="_blank" rel="noreferrer">
+          {EXAMPLES_URL && (
+            <a href={EXAMPLES_URL} target="_blank" rel="noreferrer">
               GitHub
             </a>
           )}

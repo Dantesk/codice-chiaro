@@ -118,4 +118,6 @@ export const t = (lang: Lang) => T[lang];
 
 /** Set by the deploy workflow (https://github.com/<owner>/<repo>). */
 export const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL || "";
+/** Public repository with the example code (navbar link); set by the deploy workflow. */
+export const EXAMPLES_URL = process.env.NEXT_PUBLIC_EXAMPLES_URL || "";
 export const fmtDate = (d: string, lang: Lang) => new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", year: "numeric" });

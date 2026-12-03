@@ -39,6 +39,7 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_REPO_URL: https://github.com/${{ github.repository }}
+          NEXT_PUBLIC_EXAMPLES_URL: https://github.com/${{ github.repository_owner }}/codice-chiaro-examples
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
