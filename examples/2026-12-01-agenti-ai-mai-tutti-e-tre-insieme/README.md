@@ -1,6 +1,6 @@
 # Agenti AI: mai tutti e tre insieme
 
-Track: **AI & security** · 2026-12-01
+Track: **AI & security** · 2026-12-01 · [Read the post](https://www.linkedin.com/feed/update/urn:li:share:7534225739555065856/)
 
 ## Inventario degli agenti secondo la Rule of Two
 
