@@ -11,7 +11,7 @@ import { Figure } from "@/components/figures/Figure";
 import { ReadingBar } from "@/components/ReadingBar";
 import { allPosts, getPost, isLang, LANGS, toMeta } from "@/lib/content";
 import { highlight, langOf } from "@/lib/highlight";
-import { CATEGORY_LABEL, fmtDate, LEVEL_LABEL, REPO_URL, t } from "@/lib/i18n";
+import { CATEGORY_LABEL, fmtDate, LEVEL_LABEL, t } from "@/lib/i18n";
 import { mdInline, mdToHtml } from "@/lib/markdown";
 
 export const dynamicParams = false;
@@ -154,9 +154,9 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
                   </li>
                 ))}
               </ul>
-              {(post.githubUrl || REPO_URL) && files.length > 0 && (
+              {post.githubUrl && files.length > 0 && (
                 <p>
-                  <a className="btn" href={post.githubUrl ?? `${REPO_URL}/tree/main/examples`} target="_blank" rel="noreferrer">
+                  <a className="btn" href={post.githubUrl} target="_blank" rel="noreferrer">
                     {tr.github} ↗
                   </a>
                 </p>

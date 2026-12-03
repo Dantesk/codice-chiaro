@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// GitHub Pages serves the site from /<repo>/: the workflow sets NEXT_PUBLIC_BASE_PATH=/codice-chiaro.
+// GitHub Pages serves a project site from /<repo>/ (the workflow sets NEXT_PUBLIC_BASE_PATH), a <user>.github.io site from the root.
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 const nextConfig: NextConfig = {

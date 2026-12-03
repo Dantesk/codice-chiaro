@@ -3,7 +3,7 @@
 // Translations are cached by content hash, so re-running only translates what changed.
 //
 // Usage: node scripts/export-from-smcreator.mjs 10 14 16 20 22 24
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -12,6 +12,8 @@ import { DatabaseSync } from "node:sqlite";
 
 const DB = process.env.SMC_DB || path.join(os.homedir(), ".smcreator", "smcreator.db");
 const OUT = path.resolve("content/posts");
+// public repository with the English examples, written by SMCreator (one folder per post)
+const EXAMPLES_DIR = process.env.EXAMPLES_DIR || path.join(os.homedir(), "Workspace", "codice-chiaro-examples");
 const CACHE = path.resolve("content/.translations");
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(CACHE, { recursive: true });
@@ -84,6 +86,35 @@ async function cached(key, fn) {
   return v;
 }
 
+/** https URL of the examples repository on GitHub, from its "origin" remote (null until it has one). */
+function examplesRepoUrl() {
+  try {
+    const r = execFileSync("git", ["remote", "get-url", "origin"], { cwd: EXAMPLES_DIR, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const m = r.match(/github\.com[:/]+([^/]+)\/([^/]+?)(?:\.git)?\/?$/);
+    return m ? `https://github.com/${m[1]}/${m[2]}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The English files published in the examples repository for this post, in the same order as the examples
+ * (SMCreator may add a README.md in front when the examples have none). null if the folder is not there.
+ */
+function publishedFiles(gh, examples) {
+  if (!gh?.folder || !Array.isArray(gh.files)) return null;
+  const dir = path.join(EXAMPLES_DIR, gh.folder);
+  if (!fs.existsSync(dir)) return null;
+  const names = gh.files.length > examples.length ? gh.files.slice(gh.files.length - examples.length) : gh.files;
+  if (names.length !== examples.length) return null;
+  const files = names.map((name, i) => {
+    const f = path.join(dir, name);
+    if (!f.startsWith(dir + path.sep) || !fs.existsSync(f)) return null;
+    return { filename: name, language: examples[i].language, code: fs.readFileSync(f, "utf8") };
+  });
+  return files.every(Boolean) ? files : null;
+}
+
 const hash = (v) => crypto.createHash("sha1").update(JSON.stringify(v)).digest("hex").slice(0, 12);
 
 for (const id of ids) {
@@ -119,6 +150,10 @@ for (const id of ids) {
   console.log("ok");
 
   const slug = slugify(title) || `post-${id}`;
+  const gh = r.github ? JSON.parse(r.github) : null;
+  const repo = examplesRepoUrl();
+  // same English code as on GitHub when the example is in the repository; otherwise comments-only translation
+  const files = publishedFiles(gh, examples) ?? examples.map((e, i) => ({ filename: e.filename, language: e.language, code: enCode.files[i]?.code ?? e.code }));
   const post = {
     id,
     slug,
@@ -127,14 +162,14 @@ for (const id of ids) {
     platform: r.platform,
     series: r.series || null,
     externalUrl: r.external_url || null,
-    // folder of the example in the repository (published by SMCreator)
-    githubUrl: r.github ? JSON.parse(r.github).url : null,
+    // folder of the example in the public examples repository (written by SMCreator)
+    githubUrl: gh?.folder && repo ? `${repo}/tree/main/${gh.folder}` : null,
     sources,
     // visual scene data (charts, diagrams, 3D worlds) shared by both languages
     scenes: slides.map((s) => s.scene || null),
     it: { title, excerpt: en.excerptIt, text: r.text, slides: it.slides, examples: it.examples },
     en: { title: plain(en.title), excerpt: en.excerpt, text: en.text, slides: en.slides, examples: en.examples },
-    files: examples.map((e, i) => ({ filename: e.filename, language: e.language, code: enCode.files[i]?.code ?? e.code })),
+    files,
   };
   // keep what the later steps generated (article, figures, stage): they decide themselves whether to regenerate it
   const file = path.join(OUT, `${slug}.json`);

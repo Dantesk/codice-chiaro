@@ -24,11 +24,21 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # A repository named <user>.github.io is served at the domain root; any other one under /<repository>.
+      - name: Site address
+        run: |
+          owner="${{ github.repository_owner }}"
+          repo="${{ github.event.repository.name }}"
+          if [ "$(echo "$repo" | tr 'A-Z' 'a-z')" = "$(echo "$owner.github.io" | tr 'A-Z' 'a-z')" ]; then
+            echo "NEXT_PUBLIC_BASE_PATH=" >> "$GITHUB_ENV"
+            echo "NEXT_PUBLIC_SITE_URL=https://$(echo "$owner" | tr 'A-Z' 'a-z').github.io" >> "$GITHUB_ENV"
+          else
+            echo "NEXT_PUBLIC_BASE_PATH=/$repo" >> "$GITHUB_ENV"
+            echo "NEXT_PUBLIC_SITE_URL=https://$(echo "$owner" | tr 'A-Z' 'a-z').github.io/$repo" >> "$GITHUB_ENV"
+          fi
       - run: npm run build
         env:
-          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
           NEXT_PUBLIC_REPO_URL: https://github.com/${{ github.repository }}
-          NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
