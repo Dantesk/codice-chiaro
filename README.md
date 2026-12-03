@@ -2,57 +2,78 @@
 
 Portfolio and tech blog — **AI, security and software architecture, explained inside the code** — in Italian and English.
 
-Every article is a long-form, guided explanation: while you read, the code panel next to the text opens the right file
-and lights up the exact lines being discussed. The full example projects live in [`examples/`](./examples).
+- Site: <https://dantesk.github.io/codice-chiaro/>
+- Example code: <https://github.com/Dantesk/codice-chiaro-examples>
 
-## Figures
+Every article is a long-form, guided explanation: while you read, the panel next to the text follows along. It shows an
+isometric diagram of the system that changes state section by section, and switches to the code, opening the right file
+and lighting up the exact lines being discussed, when the text talks about it.
 
-Articles are illustrated with figures designed by Claude and **reviewed by a second Claude pass** against the article,
-the code and the sources (wrong steps are fixed, unsupported numbers are removed), then validated before saving:
+## How content is made
 
-- **Interactive 3D scenes** of the mechanism (React Three Fiber): real actors and components (server, database, agent,
-  attacker, lock, key…), links, and a step-by-step script — flow, attack, compromise, block, shield, leak. Drag to rotate,
-  play/pause, step back and forth; the state of past steps persists.
-- **Sequence diagrams** of protocols and calls, with the current message highlighted.
-- **Charts** only with numbers taken from the sources.
+Posts are written in SMCreator, the local social-content dashboard. From there, **"Pubblica sul sito"** runs the whole
+pipeline for one post. Every Claude step is reviewed by a second Claude pass:
 
-Navigation is plain and instant. Switching language decodes the words on screen into the other language, in place.
+1. **Examples** — SMCreator translates the example code into English (comments, messages, README, Italian identifiers),
+   a second pass checks that the behaviour is identical, the syntax is checked locally without running anything, a
+   security review blocks anything that is not defensive, and the files are committed to the
+   [examples repository](https://github.com/Dantesk/codice-chiaro-examples).
+2. **Export** — `scripts/export-from-smcreator.mjs` writes `content/posts/<slug>.json` with the post in Italian and
+   English. The code is taken from the examples repository, so the site and GitHub show the same files.
+3. **Article** — `scripts/generate-articles.mjs` writes the long-form article, with references to real files and lines.
+4. **Figures** — `scripts/generate-figures.mjs`: sequence diagrams for protocol exchanges and charts only with numbers
+   from the sources (design → review → translate).
+5. **Stage** — `scripts/generate-stage.mjs`: the isometric diagram with one state per section (design → review → translate).
+6. **Build** — a static build to check that everything renders.
+
+Claude outputs are cached by content hash in `content/.translations/` (not committed), so re-running only redoes what
+changed. Publishing online is a `git push` of this repository and of the examples repository.
 
 ## Structure
 
 | Path | What |
 |---|---|
-| `src/components/figures/` | Figure engine: 3D scenes, sequence diagrams, charts, step playback |
-| `src/lib/morph.ts` | Language switch: words morph into the other language |
-| `src/components/GuidedCode.tsx` | Sticky code panel that follows the reading |
-| `src/app/[lang]/` | Static pages for `it` and `en`: home, articles (filters + search), code, article |
-| `content/posts/` | Posts exported from SMCreator, with the long-form article in both languages |
-| `scripts/` | `export-from-smcreator.mjs` (posts + English), `generate-articles.mjs` (long-form guided articles), `generate-figures.mjs` (figures: design → review → translate) |
+| `src/app/[lang]/` | Static pages for `it` and `en`: home, articles (filters + search), code, legal, article |
+| `src/app/[lang]/p/[slug]/og.png/` | Open Graph image of each article (1200×630) |
+| `src/app/global-not-found.tsx` | Bilingual 404 page |
+| `src/app/sitemap.ts`, `robots.ts` | Sitemap with hreflang alternates, robots |
+| `src/components/stage/` | Isometric diagram (SVG primitives, label placement, animated camera) and its scroll-driven panel |
+| `src/components/GuidedCode.tsx` | Code panel that follows the reading |
+| `src/components/figures/` | Sequence diagrams and charts |
+| `src/lib/morph.ts` | Language switch: words on screen morph into the other language |
+| `content/posts/` | Posts with article, figures and stage, in both languages |
+| `scripts/` | Content pipeline (above) and `preview.mjs` |
 
 ## Develop
 
 ```bash
 npm install
-npm run dev                                     # http://localhost:3100/it/
-node scripts/export-from-smcreator.mjs 16 20    # export posts from SMCreator
-node scripts/generate-articles.mjs              # write the long-form articles that are missing
-node scripts/generate-figures.mjs               # design, review and translate the figures
+npm run dev                                  # http://localhost:3100/it/
+node scripts/export-from-smcreator.mjs 16    # export a post from SMCreator (by id)
+node scripts/generate-articles.mjs [slug]    # long-form articles that are missing or out of date
+node scripts/generate-figures.mjs [slug]     # figures
+node scripts/generate-stage.mjs [slug]       # isometric diagram
+npm run build && npm run preview             # static build served like GitHub Pages on http://localhost:3200
 ```
 
-Static export (`output: "export"`) deployed to GitHub Pages by `.github/workflows/deploy.yml` on every push to `main`.
-Code comments are always in English.
+The scripts call `claude -p` with the Claude Code login (no API key). `preview` serves each folder's `index.html` and
+the site's `404.html` for unknown URLs, as GitHub Pages does. Code comments are always in English.
+
+## Deploy
+
+Static export (`output: "export"`) deployed to GitHub Pages by `.github/workflows/deploy.yml` on every push to `main`
+(Settings → Pages → Source: **GitHub Actions**). The workflow sets the base path and the public URL: a repository named
+`<user>.github.io` is served from the domain root, any other one from `/<repository>`.
+
+Optional build variables:
+
+| Variable | What |
+|---|---|
+| `NEXT_PUBLIC_OWNER_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL` | Owner and contact shown on the legal page |
+| `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BASE_PATH`, `NEXT_PUBLIC_REPO_URL` | Set by the workflow; override them for another host |
+
+On a project site `robots.txt` is not at the domain root, so submit `sitemap.xml` in Google Search Console.
 
 ## License
 
 Code: MIT. Text content © Codice Chiaro.
-
-## Stage (isometric diagram that follows the reading)
-
-`node scripts/generate-stage.mjs [slug]` — Claude designs one isometric diagram per article with a state for each
-narrative section, a second Claude pass reviews it against the article and the code, then it is validated and translated.
-The page shows it next to the text and switches state while the reader scrolls (code sections show the code instead).
-
-## Local preview
-
-`npm run build && npm run preview` serves `out/` on http://localhost:3200 like GitHub Pages does
-(folders serve `index.html`, unknown URLs get the site's `404.html`).
