@@ -137,12 +137,15 @@ for (const id of ids) {
     ),
   );
 
-  // Code comments must always be in English: translate comments only, never code.
+  // Fallback when the example is not in the examples repository yet: everything in English, same behaviour.
+  // (Normally the files come from the repository, already translated and reviewed by SMCreator.)
+  const gh = r.github ? JSON.parse(r.github) : null;
+  const fromRepo = publishedFiles(gh, examples);
   const code = examples.map((e) => ({ filename: e.filename, code: e.code }));
-  const enCode = code.length
-    ? await cached(`code-${id}-${hash(code)}`, () =>
+  const enCode = code.length && !fromRepo
+    ? await cached(`code-en-${id}-${hash(code)}`, () =>
         claude(
-          `These are source files. Rewrite ONLY the comments (and docstrings, and prose inside Markdown/README files) in English where they are in Italian. Do not change code, identifiers, strings used by the program, indentation or line count of code. Return every file, in the same order.\n\n${JSON.stringify(code)}`,
+          `These are source files of an educational example. Translate EVERYTHING that is Italian into natural English: comments, docstrings, log/error/output messages, CLI help, README and Markdown prose, YAML/JSON descriptions and notes. Keep the behaviour identical: same logic, control flow, exit codes, flags, JSON/YAML keys read by programs, and keep regexes or strings that the program must match against Italian input (they are data, not prose). Keep indentation and, where possible, the line count. Return every file, in the same order.\n\n${JSON.stringify(code)}`,
           COMMENTS_SCHEMA,
         ),
       )
@@ -150,10 +153,9 @@ for (const id of ids) {
   console.log("ok");
 
   const slug = slugify(title) || `post-${id}`;
-  const gh = r.github ? JSON.parse(r.github) : null;
   const repo = examplesRepoUrl();
-  // same English code as on GitHub when the example is in the repository; otherwise comments-only translation
-  const files = publishedFiles(gh, examples) ?? examples.map((e, i) => ({ filename: e.filename, language: e.language, code: enCode.files[i]?.code ?? e.code }));
+  // same English code as on GitHub when the example is in the repository; otherwise the fallback translation
+  const files = fromRepo ?? examples.map((e, i) => ({ filename: e.filename, language: e.language, code: enCode.files[i]?.code ?? e.code }));
   const post = {
     id,
     slug,
