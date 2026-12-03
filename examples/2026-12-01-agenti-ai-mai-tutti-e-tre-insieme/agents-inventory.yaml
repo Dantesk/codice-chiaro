@@ -1,0 +1,38 @@
+# Inventario degli agenti AI secondo la "Agents Rule of Two" (Meta)
+# A = untrusted_input   -> elabora contenuti non fidati (email, web, ticket, file esterni)
+# B = sensitive_access  -> accede a dati privati o sistemi sensibili (CRM, DB, segreti)
+# C = external_action   -> cambia stato o comunica verso l'esterno (invio email, API, deploy)
+#
+# Regola: in una sessione un agente non dovrebbe avere A, B e C insieme.
+# Se servono tutte e tre, documentare le mitigazioni e prevedere la conferma umana.
+
+agents:
+  - name: email-triage
+    owner: team-sales            # chi è responsabile dell'agente
+    untrusted_input: true        # legge email in arrivo da chiunque
+    sensitive_access: true       # consulta il CRM
+    external_action: true        # può inviare messaggi
+    mitigations:
+      human_approval_for_irreversible: false
+      egress_allowlist: false
+    notes: "Caso tipico da riprogettare: separare lettura e invio"
+
+  - name: email-summarizer
+    owner: team-sales
+    untrusted_input: true        # legge le email
+    sensitive_access: false      # NON vede il CRM
+    external_action: false       # produce solo un riassunto interno
+    mitigations:
+      human_approval_for_irreversible: false
+      egress_allowlist: true
+    notes: "Prima metà del compito diviso: legge e riassume"
+
+  - name: crm-responder
+    owner: team-sales
+    untrusted_input: false       # riceve solo il riassunto strutturato e la richiesta dell'utente
+    sensitive_access: true
+    external_action: true
+    mitigations:
+      human_approval_for_irreversible: true
+      egress_allowlist: true
+    notes: "Seconda metà: agisce, ma non vede input esterni grezzi"
