@@ -6,7 +6,7 @@
   "platform": "linkedin",
   "series": "Sicurezza degli agenti AI",
   "externalUrl": null,
-  "githubUrl": null,
+  "githubUrl": "https://github.com/Dantesk/codice-chiaro-examples/tree/main/2026-12-01-docker-sandboxes-credential-binding",
   "sources": [
     {
       "title": "The Hacker News – Docker Sandboxes flaw lets malicious AI kits steal keys",

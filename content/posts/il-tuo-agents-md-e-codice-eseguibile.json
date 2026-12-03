@@ -6,7 +6,7 @@
   "platform": "linkedin",
   "series": "Sicurezza degli agenti AI",
   "externalUrl": "https://www.linkedin.com/feed/update/urn:li:share:7533855146062196736/",
-  "githubUrl": null,
+  "githubUrl": "https://github.com/Dantesk/codice-chiaro-examples/tree/main/2026-12-01-audit-agent-config-files",
   "sources": [
     {
       "title": "Bitdefender Labs – How AI agents become new targets in GitHub malware campaign",
