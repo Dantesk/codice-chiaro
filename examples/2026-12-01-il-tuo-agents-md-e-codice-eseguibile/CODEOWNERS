@@ -1,0 +1,28 @@
+# .github/CODEOWNERS
+# I file che gli agenti leggono ed eseguono in automatico vanno trattati come codice:
+# ogni modifica richiede la review del team indicato.
+# Sostituisci @tua-org/agent-security-reviewers con un team reale della tua organizzazione.
+# Ricorda di attivare "Require review from Code Owners" nella branch protection / ruleset.
+
+# File di istruzioni (pattern senza slash iniziale = valgono in qualsiasi cartella)
+AGENTS.md                         @tua-org/agent-security-reviewers
+CLAUDE.md                         @tua-org/agent-security-reviewers
+GEMINI.md                         @tua-org/agent-security-reviewers
+.cursorrules                      @tua-org/agent-security-reviewers
+.clinerules                       @tua-org/agent-security-reviewers
+/.github/copilot-instructions.md  @tua-org/agent-security-reviewers
+
+# Cartelle di configurazione degli agenti (hook, comandi, regole)
+/.claude/                         @tua-org/agent-security-reviewers
+/.cursor/                         @tua-org/agent-security-reviewers
+/.gemini/                         @tua-org/agent-security-reviewers
+/.codex/                          @tua-org/agent-security-reviewers
+.aider.conf.yml                   @tua-org/agent-security-reviewers
+
+# Server MCP e task dell'editor: avviano processi sulla macchina dello sviluppatore
+.mcp.json                         @tua-org/agent-security-reviewers
+/.vscode/mcp.json                 @tua-org/agent-security-reviewers
+/.vscode/tasks.json               @tua-org/agent-security-reviewers
+
+# Proteggi anche questo file, altrimenti la regola si aggira modificandolo
+/.github/CODEOWNERS               @tua-org/agent-security-reviewers
