@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
@@ -9,6 +9,9 @@ import "../globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
+
+/* viewport-fit=cover: the window frame follows the safe areas (see .window-frame); the browser bars use the page color */
+export const viewport: Viewport = { themeColor: "#07080f", viewportFit: "cover" };
 
 export const dynamicParams = false;
 export function generateStaticParams() {

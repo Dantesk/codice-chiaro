@@ -1827,14 +1827,23 @@ html[data-scrolled] .site-header {
 /* ---------- the fixed card window around the whole site ---------- */
 /* a rounded border fixed to the viewport; everything outside it is covered with the page background,
    so the content scrolls inside the window and never shows beyond its edges */
+/* Frame offsets: 10px, or the device safe area (notch, home indicator, rounded corners) when it is larger.
+   With viewport-fit=cover iOS Safari draws the page under the status bar and the floating toolbar:
+   the huge shadow paints everything outside the frame, so nothing shows above or below it. */
+:root {
+  --ft: max(10px, env(safe-area-inset-top));
+  --fr: max(10px, env(safe-area-inset-right));
+  --fb: max(10px, env(safe-area-inset-bottom));
+  --fl: max(10px, env(safe-area-inset-left));
+}
 .window-frame {
   position: fixed;
-  inset: 10px;
+  inset: var(--ft) var(--fr) var(--fb) var(--fl);
   z-index: 50;
   pointer-events: none;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 22px;
-  box-shadow: 0 0 0 40px var(--bg);
+  box-shadow: 0 0 0 200vmax var(--bg);
 }
 .window-frame i {
   position: absolute;
@@ -1858,33 +1867,33 @@ html[data-scrolled] .site-header {
 }
 /* the header hangs just below the top border of the window */
 .site-header {
-  top: 10px;
-  margin-top: 10px;
+  top: var(--ft);
+  margin-top: var(--ft);
 }
 html[data-scrolled] .site-header {
   background: rgba(7, 8, 15, 0.9);
 }
 /* sticky elements move down by the window border */
 .readbar {
-  top: 71px;
+  top: calc(var(--ft) + 61px);
 }
 .guided {
-  top: 126px;
-  max-height: calc(100vh - 146px);
+  top: calc(var(--ft) + 116px);
+  max-height: calc(100vh - 136px - var(--ft));
 }
 .archive-side {
-  top: 94px;
+  top: calc(var(--ft) + 84px);
 }
 @media (max-width: 760px) {
   .readbar {
-    top: 84px;
+    top: calc(var(--ft) + 74px);
   }
 }
 
 /* ---------- stage: the isometric diagram that follows the reading ---------- */
 .stage {
   position: sticky;
-  top: 126px;
+  top: calc(var(--ft) + 116px);
 }
 .stage .guided {
   position: static;
