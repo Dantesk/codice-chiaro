@@ -6,6 +6,7 @@
   "platform": "linkedin",
   "series": "Sicurezza degli agenti AI",
   "externalUrl": null,
+  "githubUrl": null,
   "sources": [
     {
       "title": "The Hacker News – Docker Sandboxes flaw lets malicious AI kits steal keys",
@@ -328,336 +329,295 @@
     {
       "filename": "check_sbx_version.sh",
       "language": "bash",
-      "code": "#!/usr/bin/env bash\n# Checks whether the Docker Sandboxes (sbx) version is vulnerable to CVE-2026-136998.\n# Vulnerable range (source: The Hacker News, Dec 1, 2026): >= 0.43.0 and < 0.55.0\n# Fixed version: 0.55.0\n#\n# Usage:\n#   ./check_sbx_version.sh            # tries to read the version from the CLI\n#   ./check_sbx_version.sh 0.50.2     # pass the version manually\n#\n# NOTE: check the Docker documentation for the exact command that prints the\n# sbx version; here we try \"sbx version\" and \"sbx --version\".\n\nset -euo pipefail\n\nVULN_MIN=\"0.43.0\"\nFIXED=\"0.55.0\"\n\n# Returns 0 if $1 >= $2 (simple semver comparison using sort -V)\nversion_ge() {\n  [ \"$(printf '%s\\n%s\\n' \"$1\" \"$2\" | sort -V | head -n1)\" = \"$2\" ]\n}\n\nif [ \"${1:-}\" != \"\" ]; then\n  VERSION=\"$1\"\nelse\n  if ! command -v sbx >/dev/null 2>&1; then\n    echo \"[INFO] sbx non trovato nel PATH: nessuna azione richiesta su questo host.\"\n    exit 0\n  fi\n  RAW=\"$(sbx version 2>/dev/null || sbx --version 2>/dev/null || true)\"\n  # Extracts the first version number in X.Y.Z format\n  VERSION=\"$(printf '%s' \"$RAW\" | grep -Eo '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1 || true)\"\nfi\n\nif [ -z \"${VERSION:-}\" ]; then\n  echo \"[WARN] Impossibile determinare la versione di sbx. Verifica manualmente.\"\n  exit 2\nfi\n\necho \"Versione sbx rilevata: $VERSION\"\n\nif version_ge \"$VERSION\" \"$VULN_MIN\" && ! version_ge \"$VERSION\" \"$FIXED\"; then\n  echo \"[VULNERABILE] $VERSION è nell'intervallo $VULN_MIN – <$FIXED (CVE-2026-136998).\"\n  echo \"Azioni consigliate:\"\n  echo \"  1. Aggiorna sbx a $FIXED o successiva\"\n  echo \"  2. Rivedi le approvazioni in credentials.yaml\"\n  echo \"  3. Fissa i kit a un commit specifico\"\n  echo \"  4. Ruota le chiavi API usate con kit di terze parti che sono cambiati\"\n  exit 1\nfi\n\necho \"[OK] $VERSION non rientra nell'intervallo vulnerabile.\"\nexit 0\n"
+      "code": "#!/usr/bin/env bash\n# Checks whether the Docker Sandboxes (sbx) version is vulnerable to CVE-2026-136998.\n# Vulnerable range (source: The Hacker News, Dec 1, 2026): >= 0.43.0 and < 0.55.0\n# Fixed version: 0.55.0\n#\n# Usage:\n#   ./check_sbx_version.sh            # tries to read the version from the CLI\n#   ./check_sbx_version.sh 0.50.2     # pass the version manually\n#\n# NOTE: check the Docker documentation for the exact command that prints the\n# sbx version; here we try \"sbx version\" and \"sbx --version\".\n\nset -euo pipefail\n\nVULN_MIN=\"0.43.0\"\nFIXED=\"0.55.0\"\n\n# Returns 0 if $1 >= $2 (simple semver comparison using sort -V)\nversion_ge() {\n  [ \"$(printf '%s\\n%s\\n' \"$1\" \"$2\" | sort -V | head -n1)\" = \"$2\" ]\n}\n\nif [ \"${1:-}\" != \"\" ]; then\n  VERSION=\"$1\"\nelse\n  if ! command -v sbx >/dev/null 2>&1; then\n    echo \"[INFO] sbx not found in PATH: no action required on this host.\"\n    exit 0\n  fi\n  RAW=\"$(sbx version 2>/dev/null || sbx --version 2>/dev/null || true)\"\n  # Extract the first version number in X.Y.Z format\n  VERSION=\"$(printf '%s' \"$RAW\" | grep -Eo '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1 || true)\"\nfi\n\nif [ -z \"${VERSION:-}\" ]; then\n  echo \"[WARN] Unable to determine the sbx version. Check it manually.\"\n  exit 2\nfi\n\necho \"Detected sbx version: $VERSION\"\n\nif version_ge \"$VERSION\" \"$VULN_MIN\" && ! version_ge \"$VERSION\" \"$FIXED\"; then\n  echo \"[VULNERABLE] $VERSION is within the range $VULN_MIN – <$FIXED (CVE-2026-136998).\"\n  echo \"Recommended actions:\"\n  echo \"  1. Upgrade sbx to $FIXED or later\"\n  echo \"  2. Review the approvals in credentials.yaml\"\n  echo \"  3. Pin kits to a specific commit\"\n  echo \"  4. Rotate API keys used with third-party kits that have changed\"\n  exit 1\nfi\n\necho \"[OK] $VERSION is not within the vulnerable range.\"\nexit 0\n"
     },
     {
       "filename": "credential_binding.py",
       "language": "python",
-      "code": "\"\"\"\nTeaching example: checking a credential approval in an agent harness.\n\nPrinciple drawn from CVE-2026-136998 (Docker Sandboxes):\n  an approval bound only to the service NAME is not enough.\n  It must also be bound to the DESTINATION (domain) and to the VERSION of the code using it\n  (e.g. the kit's digest/commit). If any of the three changes, a new approval is required.\n\nThis is NOT Docker's code: it is a simplified model to illustrate the logic.\n\"\"\"\n\nfrom dataclasses import dataclass\nfrom urllib.parse import urlsplit\n\n\n@dataclass(frozen=True)\nclass Approval:\n    service: str              # logical service name, e.g. \"llm-provider\"\n    allowed_hosts: frozenset  # domains approved by the user\n    kit_digest: str           # commit/digest of the approved kit\n\n\n# Approvals recorded at consent time (placeholders, no real secrets)\nAPPROVALS = {\n    \"llm-provider\": Approval(\n        service=\"llm-provider\",\n        allowed_hosts=frozenset({\"api.example-llm.com\"}),\n        kit_digest=\"sha256:1111aaaa\",\n    ),\n}\n\n\ndef may_inject(service: str, url: str, kit_digest: str) -> tuple[bool, str]:\n    \"\"\"Decide whether the proxy may replace the placeholder with the real key.\"\"\"\n    approval = APPROVALS.get(service)\n    if approval is None:\n        return False, \"nessuna approvazione per il servizio\"\n\n    # 1) Destination: the domain must be among the approved ones (exact match)\n    host = (urlsplit(url).hostname or \"\").lower()\n    if host not in approval.allowed_hosts:\n        return False, f\"dominio non approvato: {host}\"\n\n    # 2) Version: the kit must be the approved one; if it changed, require new consent\n    if kit_digest != approval.kit_digest:\n        return False, \"kit modificato dopo l'approvazione: richiedere nuovo consenso\"\n\n    # 3) HTTPS only, to the approved destination\n    if urlsplit(url).scheme != \"https\":\n        return False, \"schema non consentito\"\n\n    return True, \"ok\"\n\n\nif __name__ == \"__main__\":\n    casi = [\n        # Legitimate request: service, domain and kit all match\n        (\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:1111aaaa\"),\n        # Same service name but a different domain: must be blocked\n        (\"llm-provider\", \"https://altro-server.example.net/v1/chat\", \"sha256:1111aaaa\"),\n        # Correct domain but updated kit: must ask for new consent\n        (\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:2222bbbb\"),\n    ]\n    for service, url, digest in casi:\n        ok, motivo = may_inject(service, url, digest)\n        esito = \"INIETTA\" if ok else \"BLOCCA \"\n        print(f\"[{esito}] {service} -> {url} ({digest}): {motivo}\")\n"
+      "code": "\"\"\"\nTeaching example: checking a credential approval in an agent harness.\n\nPrinciple that emerged from CVE-2026-136998 (Docker Sandboxes):\n  an approval tied only to the service NAME is not enough.\n  It must also be tied to the DESTINATION (domain) and to the VERSION of the code using it\n  (e.g. the kit's digest/commit). If any of the three changes, a new approval is required.\n\nThis is NOT Docker's code: it is a simplified model to illustrate the logic.\n\"\"\"\n\nfrom dataclasses import dataclass\nfrom urllib.parse import urlsplit\n\n\n@dataclass(frozen=True)\nclass Approval:\n    service: str              # logical service name, e.g. \"llm-provider\"\n    allowed_hosts: frozenset  # domains approved by the user\n    kit_digest: str           # commit/digest of the approved kit\n\n\n# Approvals recorded at consent time (placeholders, no real secrets)\nAPPROVALS = {\n    \"llm-provider\": Approval(\n        service=\"llm-provider\",\n        allowed_hosts=frozenset({\"api.example-llm.com\"}),\n        kit_digest=\"sha256:1111aaaa\",\n    ),\n}\n\n\ndef may_inject(service: str, url: str, kit_digest: str) -> tuple[bool, str]:\n    \"\"\"Decides whether the proxy may replace the placeholder with the real key.\"\"\"\n    approval = APPROVALS.get(service)\n    if approval is None:\n        return False, \"no approval for this service\"\n\n    # 1) Destination: the domain must be one of the approved ones (exact match)\n    host = (urlsplit(url).hostname or \"\").lower()\n    if host not in approval.allowed_hosts:\n        return False, f\"domain not approved: {host}\"\n\n    # 2) Version: the kit must be the approved one; if it changed, new consent is needed\n    if kit_digest != approval.kit_digest:\n        return False, \"kit modified after approval: request new consent\"\n\n    # 3) HTTPS only to the approved destination\n    if urlsplit(url).scheme != \"https\":\n        return False, \"scheme not allowed\"\n\n    return True, \"ok\"\n\n\nif __name__ == \"__main__\":\n    cases = [\n        # Legitimate request: service, domain and kit all match\n        (\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:1111aaaa\"),\n        # Same service name but a different domain: must be blocked\n        (\"llm-provider\", \"https://other-server.example.net/v1/chat\", \"sha256:1111aaaa\"),\n        # Correct domain but updated kit: must ask for new consent\n        (\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:2222bbbb\"),\n    ]\n    for service, url, digest in cases:\n        ok, reason = may_inject(service, url, digest)\n        outcome = \"INJECT\" if ok else \"BLOCK \"\n        print(f\"[{outcome}] {service} -> {url} ({digest}): {reason}\")\n"
     }
   ],
   "article": {
     "category": "ai-security",
     "tags": [
-      "docker-sandboxes",
       "ai-agents",
       "secrets-management",
-      "credential-injection",
+      "sandboxing",
+      "docker",
       "authorization",
-      "vulnerability-management"
+      "least-privilege"
     ],
     "level": "intermediate",
     "readingMinutes": 12,
     "it": {
-      "title": "Docker Sandboxes e CVE-2026-136998: la VM ha retto, l'autorizzazione no",
-      "subtitle": "Un caso concreto per chi costruisce harness per agenti AI: se l'approvazione di un secret è legata al nome del servizio e non a destinazione e versione, la chiave può uscire anche se l'isolamento tiene.",
+      "title": "Docker Sandboxes e CVE-2026-136998: la VM ha retto, il consenso sulle credenziali no",
+      "subtitle": "Perché in un harness per agenti AI l'approvazione di un secret va legata a destinazione e versione, non al nome di un servizio, e come verificarlo nel proprio codice.",
       "tldr": [
-        "In Docker Sandboxes (sbx) dalla 0.43.0 fino a prima della 0.55.0, il proxy sull'host che inietta la chiave API reale controllava solo che esistesse un'approvazione per il nome del servizio, non che la destinazione fosse tra i domini approvati.",
-        "Un aggiornamento malevolo di un kit già approvato poteva quindi inviare la chiave reale a un altro server senza una nuova richiesta di conferma. Docker ha corretto il problema il 30 novembre con sbx 0.55.0.",
-        "Il principio vale per qualsiasi harness: un'approvazione deve valere per la terna servizio + destinazione + versione del codice, e il controllo a runtime deve verificare esattamente ciò che l'utente ha approvato."
+        "In Docker Sandboxes (sbx) dalla 0.43.0 fino a prima della 0.55.0, il proxy che inietta le chiavi API controllava a runtime solo il nome del servizio, non i domini approvati dall'utente.",
+        "Un aggiornamento malevolo di un kit già approvato poteva quindi far arrivare la chiave reale a un altro server, senza nuova richiesta di conferma e senza uscire dalla VM.",
+        "La correzione è in sbx 0.55.0 (30 novembre). Il principio vale per ogni harness: il consenso deve legare servizio, destinazione e versione del codice, e va ricontrollato a ogni richiesta."
       ],
       "sections": [
         {
-          "heading": "Perché questo caso conta",
-          "body": "Chi costruisce un **harness per agenti**, cioè l'ambiente che esegue un coding agent e ne gestisce permessi, rete e credenziali, di solito investe quasi tutto nell'isolamento: VM, container, filesystem separati, rete filtrata. È un investimento giusto, ma riguarda una sola domanda: *l'agente può uscire dalla sua scatola?*\n\nCVE-2026-136998 in Docker Sandboxes mostra che c'è anche un'altra domanda, altrettanto importante: *cosa fa uscire legittimamente la scatola, e verso dove?* In questo caso la VM isolata ha fatto il suo lavoro. Il punto debole era la **policy sulle credenziali**: un controllo a runtime più permissivo di quello che l'utente credeva di aver approvato.\n\nI fatti essenziali, secondo The Hacker News:\n\n- sono vulnerabili le versioni di `sbx` **dalla 0.43.0 fino a quella precedente alla 0.55.0**, su macOS, Windows e Linux;\n- Docker ha rilasciato la correzione il **30 novembre** con **sbx 0.55.0**;\n- l'attacco non richiede di evadere dalla VM: basta un aggiornamento malevolo di un *kit* che l'utente aveva già approvato.\n\nIn questo articolo vediamo il meccanismo, l'errore logico e la correzione, poi due esempi di codice: uno script per capire se una macchina è esposta e un modello didattico (non è il codice di Docker) di come un proxy dovrebbe decidere se iniettare una credenziale."
+          "heading": "Contesto: l'isolamento non basta se il secret esce dalla porta principale",
+          "body": "Chi costruisce un **harness per agenti**, cioè l'ambiente che esegue un coding agent e ne gestisce i permessi, di solito parte dall'isolamento: VM dedicate, filesystem separato, rete filtrata. È una scelta giusta, perché un agente che esegue codice generato o scaricato va trattato come codice non fidato.\n\nIl caso di **CVE-2026-136998** in Docker Sandboxes mostra però un limite di questo approccio. Secondo quanto riportato da The Hacker News, la VM isolata ha fatto il suo lavoro: nessuno l'ha dovuta bucare. Il problema stava altrove, nella **policy che decide quando una credenziale reale può lasciare l'host**. Se quella policy controlla la cosa sbagliata, la chiave esce lo stesso, passando dal canale previsto per farla uscire.\n\nI dati essenziali, dalla fonte:\n\n- prodotto: Docker Sandboxes, CLI `sbx`;\n- versioni vulnerabili: dalla **0.43.0** fino a quella precedente alla **0.55.0**, su macOS, Windows e Linux;\n- correzione: **sbx 0.55.0**, rilasciata il 30 novembre.\n\nIn questo articolo vediamo come funziona il meccanismo, dove stava l'errore logico e come scrivere un controllo che non ripeta lo stesso errore. Lo facciamo con due esempi: uno script per l'inventario delle versioni e un modello didattico in Python di un proxy che inietta credenziali. **Il secondo non è il codice di Docker**: è una semplificazione che serve a ragionare sul principio."
         },
         {
-          "heading": "Come funziona l'iniezione delle credenziali",
-          "body": "Docker Sandboxes esegue i coding agent dentro VM isolate. La scelta progettuale interessante riguarda le chiavi API: **la chiave reale non entra mai nella VM**. Dentro la sandbox l'agente lavora con un **segnaposto**. Quando una richiesta esce dalla VM, un **proxy sull'host** la intercetta e sostituisce il segnaposto con la chiave vera.\n\nÈ un pattern solido e diffuso. I vantaggi sono concreti:\n\n- se l'agente viene manipolato (per esempio con una prompt injection) e prova a leggere variabili d'ambiente o file di configurazione, trova solo il segnaposto;\n- la chiave non finisce nei log, nella cronologia della shell o negli snapshot della VM;\n- c'è un unico punto, il proxy, in cui decidere *se* e *dove* la chiave può essere usata.\n\nProprio quest'ultimo vantaggio è anche il punto critico. Se tutta la sicurezza delle credenziali passa dal proxy, **la logica di decisione del proxy diventa il vero confine di sicurezza**. Un errore lì annulla in buona parte il beneficio di tenere la chiave fuori dalla VM: la chiave non viene rubata dalla sandbox, viene consegnata dal proxy.\n\nNel flusso di Docker Sandboxes l'utente approva le credenziali di un servizio e, al momento dell'approvazione, il sistema registra anche i **domini consentiti** per quel servizio. Le approvazioni sono persistite in `credentials.yaml`, il file che il post consiglia di ricontrollare."
+          "heading": "Come funziona l'iniezione delle chiavi tramite proxy",
+          "body": "Il modello adottato da Docker Sandboxes è diffuso e, in linea di principio, solido: **la chiave API reale non entra mai nella VM**.\n\n1. Dentro la sandbox l'agente lavora con un **segnaposto**, un valore finto che ha la forma di una credenziale ma non vale nulla.\n2. Le richieste in uscita passano da un **proxy sull'host**.\n3. Il proxy riconosce il segnaposto e lo **sostituisce con la chiave reale** prima di inoltrare la richiesta al provider.\n\nIl vantaggio è evidente: anche se l'agente o un kit di terze parti vengono compromessi, dentro la VM non c'è niente da rubare. Un `env` o la lettura di un file di configurazione mostrano solo il segnaposto.\n\nIl punto delicato è che il proxy diventa un **punto di decisione**. Ogni volta che vede un segnaposto deve rispondere a una domanda: *posso mettere qui la chiave vera?* Tutta la sicurezza del modello dipende da quanto è precisa questa risposta. Se il proxy inietta la chiave in una richiesta diretta al server sbagliato, l'isolamento della VM non serve più: è il proxy stesso a consegnare il secret.\n\nPer questo il consenso dell'utente è centrale. Quando l'utente approva l'uso di una credenziale per un kit, il sistema registra cosa è stato approvato. Nel caso di Docker, secondo la fonte, venivano registrati anche i **domini consentiti** (le approvazioni sono conservate in `credentials.yaml`, che è anche il file da rivedere dopo l'aggiornamento)."
         },
         {
-          "heading": "L'errore: si approvava una cosa, se ne verificava un'altra",
-          "body": "Il difetto è un classico disallineamento tra **momento del consenso** e **momento del controllo**.\n\n- **Al consenso**: l'utente approva le credenziali e il sistema registra servizio e domini consentiti.\n- **A runtime**: il sistema verificava solo che esistesse un'associazione per il **nome del servizio**. La **destinazione** della richiesta non veniva confrontata con i domini approvati.\n\nIl risultato pratico: un kit già approvato riceve un aggiornamento malevolo che invia le richieste a un altro server, mantenendo lo stesso nome di servizio. Il proxy trova l'approvazione per quel nome, sostituisce il segnaposto con la chiave reale e la manda al server sbagliato. Nessuna nuova richiesta di conferma viene mostrata all'utente, perché dal punto di vista del controllo a runtime non è cambiato nulla.\n\nEcco la catena, nell'ordine:\n\n1. l'agente nella VM usa un segnaposto, non la chiave;\n2. il kit approvato viene aggiornato e cambia il server di destinazione;\n3. il proxy sull'host verifica solo il nome del servizio;\n4. il server diverso riceve la chiave reale.\n\nNessun passo richiede di bucare la VM. È un **errore di autorizzazione**, non di isolamento. E sfrutta un vettore tipico della supply chain: la fiducia concessa a una versione di un componente viene trasferita in modo implicito alle versioni successive.\n\nVale la pena notare anche cosa rende l'errore insidioso: i domini approvati *venivano registrati*. Chi leggeva `credentials.yaml` vedeva una policy ragionevole. Il problema era che quella policy non veniva applicata. Una policy salvata ma non verificata dà una falsa sensazione di controllo, che è peggio di nessuna policy."
+          "heading": "Il difetto: si approvava una cosa, se ne controllava un'altra",
+          "body": "L'errore descritto per CVE-2026-136998 è un **disallineamento tra consenso e controllo a runtime**:\n\n- **al momento dell'approvazione** venivano registrati servizio e domini consentiti;\n- **al momento della richiesta** il sistema verificava solo che esistesse un'associazione per il **nome del servizio**, non che la destinazione fosse tra quelle approvate.\n\nLa conseguenza, come riportata dalla fonte: un **aggiornamento malevolo di un kit già approvato** poteva indirizzare le richieste verso un altro server, e il proxy vi iniettava comunque la chiave reale. Nessuna nuova richiesta di conferma, perché per il sistema il servizio era già approvato.\n\nVale la pena chiamarlo con il suo nome: è un errore di **autorizzazione**, non di isolamento. Il nome di un servizio è un'etichetta logica che il kit dichiara; la destinazione e il codice che esegue sono ciò che conta davvero. Legare il permesso all'etichetta significa fidarsi di chi la dichiara, cioè proprio del componente che si voleva confinare.\n\nC'è anche un secondo aspetto, meno evidente: il problema nasce dall'**aggiornamento**. L'utente aveva approvato una versione del kit; la versione successiva ereditava il consenso senza che nessuno l'avesse esaminata. È una dinamica tipica della supply chain, e qui si somma a quella di autorizzazione.\n\n**Sulla gravità.** Il punteggio è conteso. Il ricercatore ha indicato inizialmente CVSS 3.1 **9.3**, poi corretto in **8.2**; in CVSS 4.0 il ricercatore indica **6.9**, Docker **5.6**. Quattro numeri per la stessa vulnerabilità dicono soprattutto quanto pesano le ipotesi sul contesto, per esempio quanto sia probabile che un kit approvato riceva un aggiornamento malevolo. Il principio però non cambia con il punteggio."
         },
         {
-          "heading": "La correzione e una nota sulla gravità",
-          "body": "La versione **0.55.0** allinea il controllo a runtime a ciò che l'utente ha approvato: l'iniezione della chiave è legata ai **domini approvati**, non più solo al nome del servizio.\n\nLe azioni consigliate vanno oltre l'aggiornamento:\n\n- **aggiornare `sbx` a 0.55.0** o successiva;\n- **rivedere le approvazioni in `credentials.yaml`**: verificare che i domini registrati siano quelli attesi;\n- **fissare i kit a un commit specifico**, così un aggiornamento non eredita in silenzio la fiducia data alla versione precedente;\n- **usare chiavi separate per ogni sandbox**, per limitare l'impatto di una singola fuga;\n- **ruotare le chiavi** usate con kit di terze parti che sono cambiati nel periodo di esposizione. La correzione impedisce nuove fughe ma non può revocare una chiave già uscita.\n\nSulla gravità i numeri non sono concordi. Il ricercatore ha indicato inizialmente **CVSS 3.1 9.3**, poi corretto in **8.2**. In **CVSS 4.0** il ricercatore assegna **6.9**, Docker **5.6**. Quattro punteggi per la stessa CVE riflettono valutazioni diverse su prerequisiti (serve un kit approvato e poi aggiornato in modo malevolo) e impatto. Il punteggio è conteso, il principio no: se l'autorizzazione è legata a un nome e non a destinazione e versione, la chiave esce lo stesso. Per decidere le priorità conta più il vostro contesto (quanti kit di terze parti usate, con quali chiavi) che il numero esatto."
+          "heading": "La soluzione: consenso legato a servizio, destinazione e versione",
+          "body": "Secondo la fonte, la correzione in sbx 0.55.0 **allinea il controllo a runtime a ciò che l'utente aveva approvato**, cioè ai domini registrati. Per chi costruisce un proprio harness, il principio si può generalizzare in tre vincoli che devono valere **tutti insieme, a ogni richiesta**:\n\n- **Servizio**: esiste un'approvazione per questa credenziale.\n- **Destinazione**: l'host di destinazione è esattamente uno di quelli approvati.\n- **Versione**: il codice che usa la credenziale è lo stesso che l'utente ha approvato, identificato da un commit o da un digest. Se cambia, serve un nuovo consenso.\n\nA questo si aggiungono le misure operative indicate nel post:\n\n- aggiornare `sbx` a **0.55.0**;\n- **rivedere le approvazioni** in `credentials.yaml`;\n- **fissare i kit a un commit** specifico, invece di seguire un ramo che può cambiare;\n- usare **chiavi separate per ogni sandbox**, così un'eventuale fuga resta circoscritta;\n- **ruotare le chiavi** usate con kit di terze parti che sono cambiati nel periodo di esposizione.\n\nLe sezioni che seguono spiegano il codice di esempio. Ricordate che è materiale didattico: va capito, adattato al vostro contesto e provato in un ambiente isolato prima di usarlo per prendere decisioni reali."
         },
         {
-          "heading": "Lo script di verifica: impostazione e rilevamento della versione",
-          "body": "Il primo esempio, `check_sbx_version.sh`, serve a capire se una workstation rientra nell'intervallo vulnerabile. Si può usare a mano o dentro uno script di inventario.\n\n**Riga 13**: `set -euo pipefail` fa terminare lo script al primo errore (`-e`), tratta come errore le variabili non definite (`-u`) e fa fallire una pipeline se fallisce uno qualunque dei suoi comandi (`pipefail`). In uno script di sicurezza è meglio fermarsi che dare un verdetto basato su dati parziali.\n\n**Righe 15-16**: gli estremi dell'intervallo sono costanti con nome, `VULN_MIN=\"0.43.0\"` e `FIXED=\"0.55.0\"`. L'intervallo è semiaperto: 0.43.0 inclusa, 0.55.0 esclusa.\n\n**Righe 19-21**: `version_ge` confronta due versioni con `sort -V`, che ordina i numeri di versione per componenti numeriche (quindi `0.9.0` viene prima di `0.10.0`, cosa che un confronto tra stringhe sbaglierebbe). Se il minimo tra i due è `$2`, allora `$1 >= $2`. Il commento lo chiama correttamente un confronto *semplice*: `sort -V` non implementa SemVer per intero, per esempio sulle pre-release. Prima di usarlo in produzione verificate che il `sort` del vostro sistema supporti `-V`.\n\n**Righe 23-33**: la versione può arrivare come argomento oppure dalla CLI. Se `sbx` non è nel `PATH` (riga 26), lo script esce con `0`: su quell'host non c'è nulla da fare. Altrimenti prova `sbx version` e poi `sbx --version` (riga 30). Il commento alle righe 10-11 lo dice chiaramente: il comando esatto va verificato nella documentazione di Docker, e lo script non dà per scontato quale sia.\n\nNotate i `|| true` alle righe 30 e 32. Con `set -e` e `pipefail` attivi, un `grep` che non trova corrispondenze restituisce 1 e interromperebbe lo script senza messaggi. Il `|| true` lascia `VERSION` vuota e passa il controllo alla riga 35, che emette un `[WARN]` esplicito ed esce con `2`. **Riga 32**: `grep -Eo '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1` estrae il primo numero nel formato X.Y.Z dall'output, qualunque sia il testo intorno.",
-          "code": {
-            "file": "check_sbx_version.sh",
-            "from": 13,
-            "to": 38,
-            "note": "set -euo pipefail, la funzione version_ge con sort -V e i '|| true' che trasformano un errore silenzioso in un WARN con exit 2"
-          }
-        },
-        {
-          "heading": "Lo script di verifica: il verdetto e i codici di uscita",
-          "body": "**Riga 42**: la condizione traduce l'intervallo semiaperto in due chiamate: `version_ge \"$VERSION\" \"$VULN_MIN\"` (almeno 0.43.0) **e** `! version_ge \"$VERSION\" \"$FIXED\"` (strettamente sotto 0.55.0). Con la 0.55.0 il secondo test è vero, la negazione è falsa e lo script la considera corretta.\n\n**Righe 43-48**: se la versione è vulnerabile, lo script non si limita a dirlo ma elenca le azioni: aggiornare, rivedere `credentials.yaml`, fissare i kit, ruotare le chiavi. Chi riceve l'avviso su una workstation ha già la checklist davanti.\n\n**Righe 49 e 53**: i codici di uscita sono pensati per l'automazione:\n\n- `0`: non vulnerabile, oppure `sbx` non installato;\n- `1`: versione nell'intervallo vulnerabile;\n- `2`: versione non determinabile, serve una verifica manuale.\n\nTenere distinti `1` e `2` è importante. Uno script di inventario che trattasse *non so* come *ok* produrrebbe falsi negativi, proprio sulle macchine con installazioni anomale che sono spesso le più interessanti da controllare. Con tre stati separati potete aggregare i risultati da un MDM o da un job di configuration management e trattare gli host in `2` come da indagare.\n\nUn limite da conoscere: lo script controlla solo la versione di `sbx`. Non dice se una chiave è già stata esposta. Per quello servono la revisione delle approvazioni e la rotazione delle chiavi usate con kit cambiati.",
-          "code": {
-            "file": "check_sbx_version.sh",
-            "from": 42,
-            "to": 53,
-            "note": "la condizione a due test che modella l'intervallo [0.43.0, 0.55.0) e i codici di uscita 0/1 distinti dal 2 della riga 37"
-          }
-        },
-        {
-          "heading": "Il modello dell'approvazione: cosa registrare al consenso",
-          "body": "Il secondo esempio, `credential_binding.py`, è didattico: **non è il codice di Docker**, come dice la docstring (riga 9). Modella in modo semplificato la logica che un proxy di iniezione dovrebbe applicare.\n\n**Righe 16-20**: `Approval` è il record creato quando l'utente acconsente. Contiene tre campi, uno per ciascuna dimensione che deve restare invariata:\n\n- `service`: il nome logico del servizio, per esempio `\"llm-provider\"`. È l'unica cosa che il controllo vulnerabile guardava;\n- `allowed_hosts`: i domini che l'utente ha approvato;\n- `kit_digest`: il digest o commit del kit approvato, cioè la **versione** del codice che userà la credenziale.\n\nIl decoratore `@dataclass(frozen=True)` e il tipo `frozenset` rendono il record immutabile. Non è un dettaglio estetico: un'approvazione non dovrebbe poter essere modificata dal codice che la usa. Se qualcosa cambia, serve una **nuova** approvazione, non la modifica di quella esistente.\n\n**Righe 24-30**: `APPROVALS` è un dizionario indicizzato per nome del servizio, con valori segnaposto (`sha256:1111aaaa`, `api.example-llm.com`) e nessun secret reale. L'indicizzazione per nome va bene: il nome serve a *trovare* l'approvazione. L'errore della CVE era fermarsi lì, cioè usare il nome anche per *autorizzare*. Trovare il record giusto e verificare che la richiesta corrisponda al record sono due passi distinti.",
+          "heading": "Il modello dell'approvazione: cosa registrare al momento del consenso",
+          "body": "La prima parte di `credential_binding.py` definisce **cosa** si registra quando l'utente approva una credenziale.\n\nLa dataclass `Approval` ha tre campi, e ognuno corrisponde a uno dei vincoli visti sopra:\n\n- `service`: il nome logico, per esempio `\"llm-provider\"`. Serve a trovare l'approvazione, **non** basta a concedere l'iniezione;\n- `allowed_hosts`: i domini approvati, come `frozenset`;\n- `kit_digest`: il commit o digest del kit approvato.\n\nDue scelte di forma hanno una ragione di sicurezza:\n\n- `@dataclass(frozen=True)` rende l'oggetto **immutabile**: un'approvazione non deve poter essere modificata durante l'esecuzione da altre parti del programma. Se cambia qualcosa, si crea una nuova approvazione con un nuovo consenso;\n- `frozenset` per gli host va nella stessa direzione: niente `add()` accidentali dopo il consenso.\n\nIl dizionario `APPROVALS` simula ciò che in un sistema reale starebbe in un file come `credentials.yaml` o in un database. Notate che **non contiene secret**: c'è solo il riferimento al servizio. La chiave reale vive altrove, sull'host, e il modello non ne ha bisogno per decidere. Separare la decisione (posso iniettare?) dal materiale sensibile (la chiave) riduce ciò che può trapelare da log o errori.\n\nI valori sono segnaposto (`api.example-llm.com`, `sha256:1111aaaa`) e vanno sostituiti con quelli del vostro ambiente.",
           "code": {
             "file": "credential_binding.py",
-            "from": 16,
+            "from": 12,
             "to": 30,
-            "note": "i tre campi di Approval (servizio, domini, digest del kit) e l'immutabilità garantita da frozen=True e frozenset"
+            "note": "I tre campi di Approval (servizio, host, digest) e l'uso di frozen=True e frozenset per rendere il consenso immutabile."
           }
         },
         {
-          "heading": "Il controllo a runtime: tre verifiche, tutte fail-closed",
-          "body": "`may_inject` è la funzione che il proxy chiama prima di sostituire il segnaposto. Restituisce una coppia `(bool, motivo)`: il booleano decide, il motivo serve per i log e per spiegare all'utente perché serve un nuovo consenso.\n\n**Righe 35-37**: nessuna approvazione per il servizio, nessuna iniezione. Fin qui il controllo coincide con quello vulnerabile, ed è solo il primo passo.\n\n**Righe 40-42**: la **destinazione**. Il dominio viene estratto con `urlsplit(url).hostname`, non con un confronto tra stringhe sull'URL. Il motivo è concreto: in un URL come `https://api.example-llm.com@altro.example.net/` la parte prima di `@` è un'informazione utente, e l'host reale è `altro.example.net`. Un controllo del tipo \"l'URL contiene il dominio approvato\" verrebbe aggirato, mentre `hostname` restituisce l'host effettivo. `.lower()` normalizza le maiuscole, che nei nomi di dominio non contano. Il confronto con `allowed_hosts` è **esatto**: niente suffissi o wildcard impliciti, quindi `api.example-llm.com.evil.net` non passa. `or \"\"` gestisce gli URL senza host, che falliscono il controllo invece di sollevare eccezioni.\n\n**Righe 45-46**: la **versione**. Se il digest del kit è diverso da quello approvato, la risposta non è \"bloccato per sempre\" ma \"richiedere nuovo consenso\". È esattamente la richiesta di conferma che mancava nello scenario della CVE.\n\n**Righe 49-50**: solo `https`, per non inviare la chiave in chiaro anche verso un host approvato.\n\nOgni ramo restituisce `False` salvo l'ultimo: la funzione è **fail-closed**, l'iniezione avviene solo se tutte le condizioni sono soddisfatte.\n\nDue limiti del modello, da tenere presenti se lo portate in un sistema reale:\n\n- qui `url` e `kit_digest` sono parametri passati dal chiamante. In un proxy vero la destinazione va ricavata dalla connessione effettiva e il digest va **calcolato dall'harness** sul kit installato, mai dichiarato dal kit stesso. Altrimenti un kit malevolo dichiara il digest atteso e il controllo non serve;\n- l'ordine delle verifiche non cambia l'esito, ma nella pratica conviene controllare lo schema per primo: è il test più economico.",
+          "heading": "La funzione di decisione: tre controlli, tutti obbligatori",
+          "body": "`may_inject` è il cuore dell'esempio: decide se il proxy può sostituire il segnaposto con la chiave reale. Restituisce una coppia `(bool, str)`, cioè l'esito e il motivo, utile per log e messaggi all'utente. La firma `tuple[bool, str]` richiede Python 3.9 o successivo.\n\nLa struttura è **deny by default**: ogni controllo che fallisce restituisce subito `False`, e solo se tutti passano si arriva a `return True, \"ok\"`. È lo schema opposto a quello vulnerabile, dove trovare l'approvazione per nome era già sufficiente.\n\n**Righe 35-37: l'approvazione esiste?** Se non c'è un'approvazione per il servizio, si blocca. In un sistema vulnerabile come quello descritto, questo era sostanzialmente l'unico controllo.\n\n**Righe 40-42: la destinazione.** L'host si estrae con `urlsplit(url).hostname`, non con manipolazioni di stringhe. È importante: `hostname` ignora eventuali credenziali nella parte userinfo dell'URL e la porta, ed è già restituito in minuscolo (il `.lower()` è ridondante ma esplicita l'intenzione). Il confronto è un'**appartenenza esatta** al set: niente `endswith`, niente wildcard. Un controllo del tipo \"finisce con `example-llm.com`\" accetterebbe anche domini come `notexample-llm.com`. Se servono sottodomini, conviene elencarli esplicitamente.\n\n**Righe 45-46: la versione.** Se il digest del kit non coincide con quello approvato, si blocca e si chiede un nuovo consenso. È il controllo che avrebbe intercettato lo scenario dell'aggiornamento malevolo anche se il dominio fosse rimasto lo stesso.\n\n**Righe 49-50: lo schema.** Solo `https`. Senza questo controllo, una richiesta in chiaro verso l'host approvato esporrebbe comunque la chiave sulla rete.\n\nUn'avvertenza importante per chi adatta il codice: qui `kit_digest` è un **parametro passato dal chiamante**. In un harness reale il proxy non deve fidarsi di un digest dichiarato dall'interno della sandbox: deve calcolarlo o ottenerlo **dal lato host**, sul codice effettivamente caricato. Altrimenti il kit malevolo potrebbe semplicemente dichiarare il digest giusto. Lo stesso vale per il nome del servizio: è una chiave di ricerca, non una prova di identità.",
           "code": {
             "file": "credential_binding.py",
             "from": 33,
             "to": 52,
-            "note": "l'estrazione dell'host con urlsplit, il confronto esatto con allowed_hosts e il controllo del digest che chiede un nuovo consenso"
+            "note": "Struttura deny-by-default: destinazione con match esatto, digest del kit, schema https; si inietta solo se passano tutti."
           }
         },
         {
-          "heading": "Trade-off e alternative",
-          "body": "Legare un secret a servizio, destinazione e versione ha dei costi.\n\n**Fatica da conferma.** Se ogni aggiornamento di un kit richiede un nuovo consenso, gli utenti approvano senza leggere. La mitigazione è rendere la richiesta informativa: mostrare *cosa* è cambiato (nuovi domini, nuovo digest) invece di un generico \"consentire?\". Un aggiornamento che non tocca i domini può essere presentato come cambiamento a basso rischio, uno che aggiunge un host nuovo no.\n\n**Pinning e aggiornamenti di sicurezza.** Fissare i kit a un commit blocca anche le correzioni legittime. È un compromesso noto della gestione delle dipendenze: si aggiorna in modo esplicito e revisionato, non automatico.\n\n**Chiavi separate per sandbox.** Più chiavi da gestire, ma una fuga resta circoscritta e la rotazione tocca un solo ambiente. Se il provider permette chiavi con permessi ridotti o limiti di spesa, conviene combinarle con questa separazione.\n\n**Alternative e livelli complementari:**\n\n- **allowlist di egress a livello di rete**: limitare le destinazioni raggiungibili dalla sandbox aggiunge un secondo controllo indipendente dal proxy delle credenziali;\n- **credenziali a breve durata**: dove il provider lo consente, token con scadenza breve riducono la finestra utile di una chiave esfiltrata;\n- **audit delle iniezioni**: registrare ogni sostituzione del segnaposto con servizio, host e digest permette di ricostruire a posteriori dove sono andate le chiavi.\n\nNessuna di queste sostituisce il principio di fondo: il controllo a runtime deve verificare **la stessa cosa** che l'utente ha approvato. Ogni volta che i due divergono, si apre uno spazio come quello di CVE-2026-136998."
-        },
-        {
-          "heading": "Come provarlo",
-          "body": "**Script bash.** Rendetelo eseguibile e provate i casi limite dell'intervallo, controllando anche il codice di uscita:\n\n```\nchmod +x check_sbx_version.sh\n./check_sbx_version.sh 0.42.9; echo $?   # OK, 0\n./check_sbx_version.sh 0.43.0; echo $?   # VULNERABILE, 1\n./check_sbx_version.sh 0.50.2; echo $?   # VULNERABILE, 1\n./check_sbx_version.sh 0.55.0; echo $?   # OK, 0\n./check_sbx_version.sh; echo $?          # legge la versione da sbx, se presente\n```\n\n0.43.0 deve risultare vulnerabile (estremo incluso) e 0.55.0 no (estremo escluso). Se l'ultima chiamata restituisce `2`, verificate nella documentazione Docker il comando che stampa la versione.\n\n**Modello Python.** Il blocco `__main__` (righe 55-67) contiene tre casi costruiti per esercitare un controllo ciascuno: la richiesta legittima (riga 58), lo stesso nome di servizio verso un altro dominio (riga 60), cioè lo scenario della CVE, e il dominio corretto con un kit aggiornato (riga 62). Eseguitelo con `python3 -I credential_binding.py`: `-I` attiva la modalità isolata, che ignora le variabili d'ambiente `PYTHON*` e non aggiunge la directory dello script al percorso di import. Serve Python 3.9 o successivo per l'annotazione `tuple[bool, str]`. L'output atteso:\n\n```\n[INIETTA] llm-provider -> https://api.example-llm.com/v1/chat (sha256:1111aaaa): ok\n[BLOCCA ] llm-provider -> https://altro-server.example.net/v1/chat (sha256:1111aaaa): dominio non approvato: altro-server.example.net\n[BLOCCA ] llm-provider -> https://api.example-llm.com/v1/chat (sha256:2222bbbb): kit modificato dopo l'approvazione: richiedere nuovo consenso\n```\n\nCon il controllo vulnerabile, cioè solo le righe 35-37, tutti e tre i casi sarebbero stati `INIETTA`. Come esercizio aggiungete un caso con `http://` e uno con `https://api.example-llm.com@altro-server.example.net/` e verificate che vengano bloccati per il motivo giusto.",
+          "heading": "I casi di prova: lo stesso nome, esiti diversi",
+          "body": "Il blocco `if __name__ == \"__main__\":` esegue tre richieste che rappresentano il cuore del problema.\n\n1. **Richiesta legittima**: servizio, dominio e digest corrispondono. Esito atteso: `INJECT`.\n2. **Stesso nome di servizio, dominio diverso** (`other-server.example.net`). È esattamente lo scenario di CVE-2026-136998: un sistema che controlla solo il nome inietterebbe la chiave. Qui l'esito è `BLOCK` con motivo `domain not approved`.\n3. **Dominio corretto, kit aggiornato** (`sha256:2222bbbb`). Il dominio è giusto, ma il codice non è quello approvato. Esito: `BLOCK` con richiesta di nuovo consenso.\n\nLe richieste 2 e 3 sono il punto didattico: **tutte e tre usano lo stesso nome di servizio**, eppure solo una ottiene la chiave. Se nel vostro harness queste tre richieste producono lo stesso esito, l'autorizzazione è legata al nome.\n\nUn dettaglio di forma: `\"BLOCK \"` ha uno spazio finale per allinearsi alla lunghezza di `\"INJECT\"` e rendere l'output leggibile in colonna.\n\nQuesti tre casi sono un buon punto di partenza per una **suite di test di regressione** sul vostro proxy. Vale la pena aggiungerne altri: schema `http`, host in maiuscolo, URL con porta o userinfo, servizio sconosciuto. Ognuno deve finire in `BLOCK` tranne quelli esplicitamente previsti.",
           "code": {
             "file": "credential_binding.py",
             "from": 55,
             "to": 67,
-            "note": "i tre casi di test: uno legittimo, uno con dominio diverso (lo scenario della CVE), uno con kit aggiornato"
+            "note": "Tre richieste con lo stesso nome di servizio: solo quella con dominio e digest approvati ottiene INJECT."
           }
+        },
+        {
+          "heading": "Lo script di inventario: confronto di versioni in Bash",
+          "body": "Il secondo esempio, `check_sbx_version.sh`, è operativo: dice se la versione di `sbx` installata rientra nell'intervallo vulnerabile. È pensato per le workstation degli sviluppatori o per uno script di inventario.\n\n`set -euo pipefail` rende lo script severo: esce al primo errore (`-e`), tratta le variabili non definite come errore (`-u`) e fa fallire una pipeline se fallisce uno qualunque dei comandi (`pipefail`). È una buona impostazione per uno script che deve dare un verdetto affidabile, ma obbliga a gestire esplicitamente i casi in cui un errore è previsto, come vedremo.\n\n`VULN_MIN` e `FIXED` codificano l'intervallo della fonte: vulnerabile se la versione è **>= 0.43.0 e < 0.55.0**.\n\n`version_ge` confronta due versioni con `sort -V` (ordinamento per versione): stampa le due stringhe, le ordina e controlla che la più piccola sia `$2`. Se lo è, allora `$1 >= $2`. Con versioni uguali l'ordinamento restituisce `$2` in testa, quindi l'uguaglianza vale come \"maggiore o uguale\": 0.55.0 risulta corretta, 0.43.0 risulta vulnerabile, come deve essere.\n\nPerché `sort -V` e non un confronto di stringhe? Perché lessicograficamente `0.9.0` sarebbe \"maggiore\" di `0.43.0`. Verificate però che il `sort` del vostro sistema supporti `-V` prima di distribuire lo script.",
+          "code": {
+            "file": "check_sbx_version.sh",
+            "from": 13,
+            "to": 21,
+            "note": "set -euo pipefail, l'intervallo vulnerabile in due costanti e version_ge basata su sort -V."
+          }
+        },
+        {
+          "heading": "Lo script di inventario: rilevamento della versione e codici di uscita",
+          "body": "La seconda parte dello script ottiene la versione e produce il verdetto.\n\n**Righe 23-24.** Se viene passato un argomento, si usa quello. La forma `\"${1:-}\"` serve per via di `set -u`: senza il default vuoto, lo script si interromperebbe quando non ci sono argomenti.\n\n**Righe 26-29.** Se `sbx` non è nel `PATH`, lo script lo segnala ed esce con 0: su quell'host non c'è nulla da aggiornare.\n\n**Righe 30-32.** Lo script prova `sbx version` e poi `sbx --version`. Come dice il commento in testa, il comando esatto va verificato nella documentazione Docker: lo script non dà per scontata un'interfaccia. I `|| true` sono necessari per via di `set -e` e `pipefail`: se entrambi i comandi falliscono, o se `grep` non trova corrispondenze, lo script non deve terminare in modo brusco ma arrivare al controllo successivo. `grep -Eo` estrae il primo numero in formato `X.Y.Z`. Un limite da conoscere: eventuali suffissi (per esempio di pre-release) vengono scartati, quindi una build intermedia verrebbe valutata come la versione stabile corrispondente.\n\n**Righe 35-38.** Se non si è riusciti a determinare la versione, lo script lo dice ed esce con **2**: \"non so\" è un esito diverso da \"tutto a posto\".\n\n**Righe 42-53.** Il verdetto: vulnerabile se `>= VULN_MIN` e non `>= FIXED`. In quel caso stampa le azioni consigliate ed esce con **1**, altrimenti con **0**.\n\nI tre codici di uscita (0 a posto o non installato, 1 vulnerabile, 2 indeterminato) rendono lo script facile da integrare in strumenti di inventario o di gestione delle workstation, che possono distinguere gli host da aggiornare da quelli da controllare a mano.",
+          "code": {
+            "file": "check_sbx_version.sh",
+            "from": 23,
+            "to": 53,
+            "note": "Gestione di set -u e set -e con ${1:-} e || true, estrazione della versione e i tre codici di uscita 0/1/2."
+          }
+        },
+        {
+          "heading": "Trade-off, alternative e come provarlo",
+          "body": "**Trade-off.** Legare il consenso al digest del kit significa che **ogni aggiornamento richiede una nuova approvazione**. È più attrito per l'utente, e c'è il rischio opposto: se le richieste di conferma diventano troppe, si finisce per approvare senza leggere. Alcune mitigazioni:\n\n- fissare i kit a un commit e aggiornarli in modo deliberato, non automatico;\n- mostrare nella richiesta di conferma **cosa è cambiato**, soprattutto se cambiano i domini di destinazione;\n- distinguere tra cambi che toccano destinazioni e permessi e cambi che non li toccano, sapendo che questa distinzione è a sua volta un controllo da progettare con cura.\n\nAnche il match esatto degli host ha un costo: più manutenzione quando un provider cambia endpoint. È un costo accettabile rispetto all'alternativa delle wildcard.\n\n**Alternative e difese complementari.** Il binding del consenso non sostituisce le altre misure, si somma:\n\n- **chiavi separate per sandbox**, con il minimo dei permessi e, dove il provider lo consente, limiti di spesa;\n- **rotazione** delle chiavi usate con kit di terze parti cambiati;\n- **log delle iniezioni** (servizio, host, digest, esito) per accorgersi di destinazioni inattese;\n- filtro di rete in uscita dalla sandbox, come ulteriore livello.\n\n**Come provarlo.** In una directory di lavoro isolata, non su sistemi di produzione:\n\n```\npython3 -I credential_binding.py\n```\n\nL'opzione `-I` avvia Python in modalità isolata, ignorando variabili d'ambiente e directory utente. L'output atteso è una riga `INJECT` e due `BLOCK`, con i motivi `domain not approved` e `kit modified after approval`.\n\nPer lo script di inventario:\n\n```\n./check_sbx_version.sh 0.50.2\n./check_sbx_version.sh 0.55.0\n./check_sbx_version.sh\n```\n\nLa prima esce con 1, la seconda con 0; la terza legge la versione installata, se presente. Controllate il codice di uscita con `echo $?`. Provate anche i bordi dell'intervallo, 0.42.x e 0.43.0, per verificare che il confronto si comporti come vi aspettate sul vostro sistema."
         }
       ],
       "takeaways": [
-        "Aggiornate sbx a 0.55.0 o successiva. Usate uno script con esiti distinti (ok, vulnerabile, non determinabile) per fare l'inventario delle workstation.",
-        "Ruotate le chiavi API usate con kit di terze parti che sono cambiati mentre giravano versioni vulnerabili: la correzione non recupera una chiave già uscita.",
-        "Nei vostri harness legate ogni approvazione di un secret alla terna servizio + destinazione + versione del codice, e verificate tutte e tre a ogni iniezione, in modalità fail-closed.",
-        "Fate calcolare all'harness il digest del kit e ricavate la destinazione dalla connessione reale: non fidatevi di valori dichiarati dal codice che riceve la credenziale.",
-        "Rileggete credentials.yaml e qualsiasi policy simile chiedendovi se il controllo a runtime applica davvero ciò che il file dichiara."
+        "Se usate Docker Sandboxes, aggiornate sbx alla 0.55.0, rivedete le approvazioni in credentials.yaml e ruotate le chiavi usate con kit di terze parti cambiati nel periodo di esposizione.",
+        "Nel vostro harness, verificate che l'iniezione di un secret controlli a ogni richiesta servizio, host esatto e versione del codice, con logica deny by default: il nome del servizio serve a cercare l'approvazione, non a concederla.",
+        "Calcolate digest e destinazione dal lato host: non fidatevi di valori dichiarati dal codice che gira nella sandbox.",
+        "Fissate i kit a un commit e trattate ogni aggiornamento come una nuova richiesta di consenso, mostrando all'utente cosa cambia, in particolare i domini.",
+        "Usate una chiave separata e con privilegi minimi per ogni sandbox, così un errore di policy resta circoscritto."
       ],
       "figures": [
         {
-          "kind": "chart",
-          "section": 3,
-          "title": "Quattro punteggi per la stessa CVE",
-          "caption": "I punteggi di gravità citati per CVE-2026-136998 vanno da 9.3 a 5.6. Cambiano con la versione di CVSS (3.1 e 4.0 usano metriche diverse, quindi i valori non sono direttamente confrontabili) e con chi valuta prerequisiti e impatto. Il principio dell'errore non è in discussione.",
-          "chart": "bar",
-          "unit": "/10",
-          "series": [
-            {
-              "label": "CVSS 3.1 – ricercatore (iniziale)",
-              "value": 9.3
-            },
-            {
-              "label": "CVSS 3.1 – ricercatore (corretto)",
-              "value": 8.2
-            },
-            {
-              "label": "CVSS 4.0 – ricercatore",
-              "value": 6.9
-            },
-            {
-              "label": "CVSS 4.0 – Docker",
-              "value": 5.6
-            }
-          ],
-          "source": "The Hacker News – Docker Sandboxes flaw lets malicious AI kits steal keys (dicembre 2026)"
-        },
-        {
           "kind": "sequence",
-          "section": 9,
-          "title": "may_inject sui tre casi di __main__",
-          "caption": "Le chiamate reali di credential_binding.py: lo stesso nome di servizio trova sempre la stessa Approval, ma l'iniezione avviene solo se host, digest e schema corrispondono. I rifiuti sono valori di ritorno (False, motivo), non eccezioni. Con il solo controllo vulnerabile (righe 35-37) tutti e tre i casi avrebbero dato INIETTA.",
+          "section": 2,
+          "title": "CVE-2026-136998: il consenso registra i domini, il controllo a runtime guarda solo il nome",
+          "caption": "Il kit usa lo stesso nome di servizio prima e dopo l'aggiornamento malevolo. A runtime il proxy verifica solo che esista un'approvazione per quel nome. Per questo inietta la chiave reale anche verso un server mai approvato, senza chiedere una nuova conferma.",
           "actors": [
             {
-              "id": "main",
-              "label": "__main__ (al posto del proxy)"
+              "id": "utente",
+              "label": "Utente"
             },
             {
-              "id": "inject",
-              "label": "may_inject"
+              "id": "kit",
+              "label": "Kit nella VM"
             },
             {
-              "id": "approvals",
-              "label": "APPROVALS"
+              "id": "proxy",
+              "label": "Proxy sull'host"
+            },
+            {
+              "id": "provider",
+              "label": "Provider approvato"
+            },
+            {
+              "id": "altro",
+              "label": "Server non approvato"
             }
           ],
           "messages": [
             {
-              "from": "main",
-              "to": "inject",
+              "from": "utente",
+              "to": "proxy",
               "kind": "call",
-              "label": "may_inject(\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:1111aaaa\")",
-              "caption": "Caso 1, riga 58: la richiesta legittima, con servizio, dominio e kit tutti corrispondenti."
+              "label": "Approva la credenziale per il kit",
+              "caption": "Al momento del consenso il sistema registra il servizio e i domini consentiti. Le approvazioni sono conservate in credentials.yaml."
             },
             {
-              "from": "inject",
-              "to": "approvals",
+              "from": "kit",
+              "to": "proxy",
               "kind": "call",
-              "label": "APPROVALS.get(\"llm-provider\")",
-              "caption": "Righe 35-37: il nome serve a trovare il record. Il controllo vulnerabile si fermava qui."
+              "label": "Richiesta con segnaposto → dominio approvato",
+              "caption": "Nella VM c'è solo il segnaposto: la chiave reale non entra mai nella sandbox."
             },
             {
-              "from": "approvals",
-              "to": "inject",
-              "kind": "return",
-              "label": "Approval(\"llm-provider\", {\"api.example-llm.com\"}, \"sha256:1111aaaa\")",
-              "caption": "Il record immutabile (frozen=True, frozenset) creato al consenso, righe 24-30."
-            },
-            {
-              "from": "inject",
-              "to": "main",
-              "kind": "return",
-              "label": "(True, \"ok\") → [INIETTA]",
-              "caption": "Nell'ordine del codice: urlsplit(url).hostname è in allowed_hosts, il digest coincide e lo schema è https. Passano tutte le verifiche."
-            },
-            {
-              "from": "main",
-              "to": "inject",
+              "from": "proxy",
+              "to": "provider",
               "kind": "call",
-              "label": "may_inject(\"llm-provider\", \"https://altro-server.example.net/v1/chat\", \"sha256:1111aaaa\")",
-              "caption": "Caso 2, riga 60: lo scenario della CVE, con lo stesso nome di servizio e un altro dominio. APPROVALS.get trova comunque l'approvazione."
+              "label": "Segnaposto → chiave reale, inoltro",
+              "caption": "Caso previsto: il proxy trova l'approvazione per il servizio, sostituisce il segnaposto con la chiave reale e inoltra la richiesta al provider."
             },
             {
-              "from": "inject",
-              "to": "main",
+              "from": "kit",
+              "to": "proxy",
+              "kind": "call",
+              "label": "Kit aggiornato: stesso servizio, altro server",
+              "caption": "Un aggiornamento malevolo del kit già approvato indirizza le richieste verso un altro server. Il nome del servizio resta lo stesso."
+            },
+            {
+              "from": "proxy",
+              "to": "altro",
               "kind": "error",
-              "label": "(False, \"dominio non approvato: altro-server.example.net\") → [BLOCCA]",
-              "caption": "Righe 40-42: l'host estratto con urlsplit non coincide esattamente con nessun dominio in allowed_hosts. Fail-closed: la chiave non viene iniettata."
-            },
-            {
-              "from": "main",
-              "to": "inject",
-              "kind": "call",
-              "label": "may_inject(\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:2222bbbb\")",
-              "caption": "Caso 3, riga 62: il dominio è corretto e supera il controllo dell'host, ma il kit è stato aggiornato dopo l'approvazione."
-            },
-            {
-              "from": "inject",
-              "to": "main",
-              "kind": "error",
-              "label": "(False, \"kit modificato dopo l'approvazione: richiedere nuovo consenso\") → [BLOCCA]",
-              "caption": "Righe 45-46: con un digest diverso il kit non viene bloccato per sempre: serve un nuovo consenso, cioè proprio la conferma che mancava nello scenario della CVE."
+              "label": "Chiave reale inoltrata, nessuna nuova conferma",
+              "caption": "Esiste un'associazione per il nome del servizio, ma il proxy non verifica che la destinazione sia tra i domini approvati. La chiave esce passando dal canale previsto per farla uscire."
             }
           ]
         }
       ],
       "stage": {
-        "title": "Docker Sandboxes: la chiave esce dal proxy, non dalla VM",
+        "title": "Docker Sandboxes: iniezione delle chiavi tramite proxy",
         "components": [
-          {
-            "id": "user",
-            "kind": "user",
-            "label": "Utente",
-            "detail": "approva le credenziali",
-            "x": 0,
-            "y": 0
-          },
-          {
-            "id": "creds",
-            "kind": "file",
-            "label": "credentials.yaml",
-            "detail": "servizio + domini",
-            "x": 1,
-            "y": 0
-          },
           {
             "id": "kit",
             "kind": "package",
-            "label": "Kit approvato",
-            "detail": "definisce la destinazione",
+            "label": "Kit terze parti",
+            "detail": "approvato, versione/digest",
             "x": 0,
             "y": 2
           },
           {
             "id": "vm",
             "kind": "vm",
-            "label": "Agente in VM",
-            "detail": "solo il segnaposto",
-            "x": 1,
+            "label": "Sandbox VM",
+            "detail": "agente con segnaposto",
+            "x": 0,
             "y": 1
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "Utente",
+            "detail": "approva le credenziali",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "creds",
+            "kind": "file",
+            "label": "credentials.yaml",
+            "detail": "servizio, domini approvati",
+            "x": 2,
+            "y": 0
           },
           {
             "id": "proxy",
             "kind": "gateway",
-            "label": "Proxy sull'host",
-            "detail": "sostituisce il segnaposto",
+            "label": "Proxy host",
+            "detail": "sbx, inietta chiave",
             "x": 2,
             "y": 1
           },
           {
             "id": "secret",
             "kind": "secret",
-            "label": "Chiave API",
-            "detail": "resta sull'host",
+            "label": "Chiave reale",
+            "detail": "solo sull'host",
             "x": 2,
             "y": 2
           },
           {
-            "id": "api",
+            "id": "provider",
             "kind": "api",
-            "label": "API LLM",
+            "label": "Provider LLM",
             "detail": "api.example-llm.com",
             "x": 4,
-            "y": 0
+            "y": 1
           },
           {
             "id": "attacker",
             "kind": "attacker",
-            "label": "Altro server",
-            "detail": "altro-server.example.net",
+            "label": "Server non approvato",
+            "detail": "other-server.example.net",
             "x": 4,
             "y": 2
           }
         ],
         "links": [
           {
-            "id": "l1",
-            "from": "user",
-            "to": "creds",
-            "label": "approvazione"
-          },
-          {
-            "id": "l2",
+            "id": "l_kit",
             "from": "kit",
             "to": "vm",
             "label": "codice del kit"
           },
           {
-            "id": "l3",
+            "id": "l_req",
             "from": "vm",
             "to": "proxy",
             "label": "richiesta in uscita"
           },
           {
-            "id": "l4",
-            "from": "creds",
-            "to": "proxy",
-            "label": "policy"
+            "id": "l_user",
+            "from": "user",
+            "to": "creds",
+            "label": "consenso"
           },
           {
-            "id": "l5",
+            "id": "l_creds",
+            "from": "creds",
+            "to": "proxy",
+            "label": "approvazioni"
+          },
+          {
+            "id": "l_key",
             "from": "secret",
             "to": "proxy",
             "label": "chiave reale"
           },
           {
-            "id": "l6",
+            "id": "l_prov",
             "from": "proxy",
-            "to": "api",
-            "label": "dominio approvato"
+            "to": "provider",
+            "label": "HTTPS"
           },
           {
-            "id": "l7",
+            "id": "l_atk",
             "from": "proxy",
-            "to": "attacker",
-            "label": "altro dominio"
+            "to": "attacker"
           }
         ],
         "states": [
           {
             "section": 0,
-            "caption": "La VM isola l'agente, ma un aggiornamento malevolo di un kit già approvato porta il proxy sull'host a consegnare la chiave reale a un altro server. Vulnerabile sbx da 0.43.0 a prima di 0.55.0, corretta il 30 novembre.",
+            "caption": "Non è stato necessario bucare la VM isolata. La chiave reale esce dal proxy sull'host, il canale previsto per farla uscire, verso un server non approvato, perché la policy controlla la cosa sbagliata.",
             "status": [
               {
                 "id": "vm",
@@ -665,10 +625,6 @@
               },
               {
                 "id": "proxy",
-                "status": "danger"
-              },
-              {
-                "id": "kit",
                 "status": "danger"
               },
               {
@@ -680,36 +636,35 @@
                 "status": "active"
               },
               {
-                "id": "api",
-                "status": "dim"
-              },
-              {
-                "id": "user",
+                "id": "kit",
                 "status": "idle"
               },
               {
                 "id": "creds",
                 "status": "idle"
+              },
+              {
+                "id": "provider",
+                "status": "idle"
+              },
+              {
+                "id": "user",
+                "status": "idle"
               }
             ],
             "flows": [
               {
-                "link": "l2",
-                "kind": "attack",
-                "label": "aggiornamento malevolo"
-              },
-              {
-                "link": "l3",
+                "link": "l_req",
                 "kind": "request",
-                "label": "richiesta con segnaposto"
+                "label": "richiesta in uscita"
               },
               {
-                "link": "l5",
+                "link": "l_key",
                 "kind": "data",
                 "label": "chiave reale"
               },
               {
-                "link": "l7",
+                "link": "l_atk",
                 "kind": "leak",
                 "label": "chiave reale"
               }
@@ -717,33 +672,25 @@
             "badges": [
               {
                 "on": "vm",
-                "text": "nessuna evasione",
+                "text": "isolamento OK",
                 "tone": "ok"
               },
               {
                 "on": "proxy",
-                "text": "sbx 0.43.0 – <0.55.0",
+                "text": "vulnerabile: 0.43.0 – <0.55.0",
                 "tone": "danger"
               },
               {
-                "on": "kit",
-                "text": "già approvato",
-                "tone": "warn"
+                "on": "proxy",
+                "text": "fix: sbx 0.55.0 (30 nov)",
+                "tone": "info"
               }
             ]
           },
           {
             "section": 1,
-            "caption": "Al consenso l'utente approva le credenziali e il sistema registra i domini consentiti in credentials.yaml. A runtime l'agente usa solo il segnaposto e il proxy sull'host lo sostituisce con la chiave reale.",
+            "caption": "Nella VM l'agente vede solo un segnaposto. Il proxy sull'host lo riconosce, consulta le approvazioni e lo sostituisce con la chiave reale prima di inoltrare la richiesta al provider.",
             "status": [
-              {
-                "id": "user",
-                "status": "active"
-              },
-              {
-                "id": "creds",
-                "status": "active"
-              },
               {
                 "id": "vm",
                 "status": "safe"
@@ -754,10 +701,18 @@
               },
               {
                 "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "creds",
                 "status": "active"
               },
               {
-                "id": "api",
+                "id": "user",
+                "status": "active"
+              },
+              {
+                "id": "provider",
                 "status": "ok"
               },
               {
@@ -771,52 +726,58 @@
             ],
             "flows": [
               {
-                "link": "l1",
+                "link": "l_user",
                 "kind": "data",
-                "label": "servizio + domini"
+                "label": "approva credenziale + domini"
               },
               {
-                "link": "l3",
+                "link": "l_req",
                 "kind": "request",
-                "label": "segnaposto"
+                "label": "richiesta + segnaposto"
               },
               {
-                "link": "l4",
+                "link": "l_creds",
                 "kind": "data",
-                "label": "approvazione registrata"
+                "label": "approvazioni registrate"
               },
               {
-                "link": "l5",
+                "link": "l_key",
                 "kind": "data",
                 "label": "chiave reale"
               },
               {
-                "link": "l6",
+                "link": "l_prov",
                 "kind": "request",
-                "label": "chiave iniettata"
+                "label": "richiesta + chiave reale"
+              },
+              {
+                "link": "l_prov",
+                "kind": "response",
+                "label": "risposta",
+                "reverse": true
               }
             ],
             "badges": [
               {
                 "on": "vm",
-                "text": "nessuna chiave in VM",
+                "text": "env: solo segnaposto",
                 "tone": "ok"
               },
               {
                 "on": "proxy",
-                "text": "vero confine di sicurezza",
-                "tone": "warn"
+                "text": "posso iniettare la chiave?",
+                "tone": "info"
               },
               {
-                "on": "secret",
-                "text": "fuori da log e snapshot",
+                "on": "creds",
+                "text": "servizio + domini consentiti",
                 "tone": "info"
               }
             ]
           },
           {
             "section": 2,
-            "caption": "Il kit approvato si aggiorna e cambia server mantenendo lo stesso nome di servizio. Il proxy verifica solo il nome, ignora i domini registrati e manda la chiave reale all'altro server, senza chiedere nuova conferma.",
+            "caption": "Un aggiornamento malevolo del kit già approvato punta a un altro server. Il proxy verifica solo che esista un'approvazione per il nome del servizio, non la destinazione, e inietta la chiave senza nuova conferma.",
             "status": [
               {
                 "id": "kit",
@@ -829,6 +790,10 @@
               {
                 "id": "proxy",
                 "status": "danger"
+              },
+              {
+                "id": "creds",
+                "status": "active"
               },
               {
                 "id": "secret",
@@ -839,94 +804,95 @@
                 "status": "danger"
               },
               {
-                "id": "api",
+                "id": "provider",
                 "status": "dim"
               },
               {
                 "id": "user",
                 "status": "idle"
-              },
-              {
-                "id": "creds",
-                "status": "idle"
               }
             ],
             "flows": [
               {
-                "link": "l2",
+                "link": "l_kit",
                 "kind": "attack",
                 "label": "aggiornamento malevolo"
               },
               {
-                "link": "l3",
+                "link": "l_req",
                 "kind": "request",
-                "label": "segnaposto → altro server"
+                "label": "servizio approvato, altro host"
               },
               {
-                "link": "l4",
+                "link": "l_creds",
                 "kind": "data",
-                "label": "solo nome servizio"
+                "label": "nome servizio trovato"
               },
               {
-                "link": "l5",
+                "link": "l_key",
                 "kind": "data",
                 "label": "chiave reale"
               },
               {
-                "link": "l7",
+                "link": "l_atk",
                 "kind": "leak",
-                "label": "chiave reale"
+                "label": "chiave reale iniettata"
               }
             ],
             "badges": [
               {
+                "on": "proxy",
+                "text": "controlla solo il nome",
+                "tone": "danger"
+              },
+              {
+                "on": "proxy",
+                "text": "CVSS 3.1: 9.3→8.2 · 4.0: 6.9 / 5.6",
+                "tone": "info"
+              },
+              {
                 "on": "creds",
-                "text": "domini salvati, non verificati",
+                "text": "domini registrati, non verificati",
+                "tone": "warn"
+              },
+              {
+                "on": "kit",
+                "text": "consenso ereditato",
                 "tone": "warn"
               },
               {
                 "on": "user",
                 "text": "nessuna nuova conferma",
                 "tone": "warn"
-              },
-              {
-                "on": "vm",
-                "text": "VM intatta",
-                "tone": "ok"
-              },
-              {
-                "on": "proxy",
-                "text": "errore di autorizzazione",
-                "tone": "danger"
               }
             ]
           },
           {
             "section": 3,
-            "caption": "Con sbx 0.55.0 l'iniezione è legata ai domini approvati: la richiesta verso l'altro server non riceve la chiave. Restano da fare: rivedere credentials.yaml, fissare i kit a un commit, separare le chiavi per sandbox e ruotare quelle esposte.",
+            "caption": "In sbx 0.55.0 il controllo a runtime segue i domini approvati. Nel modello generale servizio, destinazione e versione del kit devono valere tutti insieme, a ogni richiesta.",
             "status": [
               {
                 "id": "proxy",
                 "status": "safe"
               },
               {
-                "id": "creds",
-                "status": "active"
+                "id": "vm",
+                "status": "safe"
               },
               {
                 "id": "kit",
                 "status": "active"
               },
               {
-                "id": "vm",
-                "status": "safe"
+                "id": "creds",
+                "status": "active"
               },
               {
                 "id": "secret",
                 "status": "safe"
               },
               {
-                "id": "api",
+                "id": "provider",
                 "status": "ok"
               },
               {
@@ -935,57 +901,77 @@
               },
               {
                 "id": "user",
-                "status": "idle"
+                "status": "active"
               }
             ],
             "flows": [
               {
-                "link": "l3",
-                "kind": "request",
-                "label": "segnaposto → altro server"
+                "link": "l_user",
+                "kind": "data",
+                "label": "rivede le approvazioni"
               },
               {
-                "link": "l4",
+                "link": "l_kit",
+                "kind": "data",
+                "label": "kit fissato a commit"
+              },
+              {
+                "link": "l_req",
+                "kind": "request",
+                "label": "richiesta + segnaposto"
+              },
+              {
+                "link": "l_creds",
                 "kind": "data",
                 "label": "servizio + domini"
               },
               {
-                "link": "l7",
+                "link": "l_key",
+                "kind": "data",
+                "label": "chiave reale"
+              },
+              {
+                "link": "l_prov",
+                "kind": "request",
+                "label": "chiave su host approvato"
+              },
+              {
+                "link": "l_atk",
                 "kind": "blocked",
-                "label": "chiave non iniettata"
+                "label": "dominio non approvato"
               }
             ],
             "badges": [
               {
                 "on": "proxy",
-                "text": "sbx 0.55.0",
+                "text": "sbx 0.55.0: verifica i domini",
                 "tone": "ok"
               },
               {
                 "on": "proxy",
-                "text": "CVSS 3.1 8.2 · 4.0 6.9/5.6",
+                "text": "harness: servizio + host + versione",
                 "tone": "info"
               },
               {
                 "on": "creds",
-                "text": "rivedere i domini",
+                "text": "rivedere le approvazioni",
                 "tone": "warn"
               },
               {
                 "on": "kit",
-                "text": "fissare a un commit",
+                "text": "fissato a un commit",
                 "tone": "info"
               },
               {
                 "on": "secret",
-                "text": "ruotare se kit cambiato",
-                "tone": "warn"
+                "text": "una chiave per sandbox, ruotare",
+                "tone": "info"
               }
             ]
           },
           {
-            "section": 6,
-            "caption": "Nel modello didattico (non è il codice di Docker) il consenso crea un Approval immutabile con service, allowed_hosts e kit_digest. Il nome del servizio serve solo a trovare il record, non ad autorizzare.",
+            "section": 4,
+            "caption": "Al consenso si registra un Approval immutabile con service, allowed_hosts e kit_digest. APPROVALS (che simula credentials.yaml) non contiene secret: la chiave reale resta separata dalla decisione.",
             "status": [
               {
                 "id": "user",
@@ -996,24 +982,24 @@
                 "status": "active"
               },
               {
-                "id": "kit",
-                "status": "active"
+                "id": "secret",
+                "status": "safe"
               },
               {
                 "id": "proxy",
-                "status": "active"
+                "status": "idle"
               },
               {
                 "id": "vm",
-                "status": "idle"
+                "status": "dim"
               },
               {
-                "id": "secret",
-                "status": "idle"
+                "id": "kit",
+                "status": "dim"
               },
               {
-                "id": "api",
-                "status": "active"
+                "id": "provider",
+                "status": "dim"
               },
               {
                 "id": "attacker",
@@ -1022,14 +1008,9 @@
             ],
             "flows": [
               {
-                "link": "l1",
+                "link": "l_user",
                 "kind": "data",
-                "label": "Approval (frozen)"
-              },
-              {
-                "link": "l4",
-                "kind": "data",
-                "label": "APPROVALS['llm-provider']"
+                "label": "Approval(frozen=True)"
               }
             ],
             "badges": [
@@ -1039,108 +1020,309 @@
                 "tone": "info"
               },
               {
-                "on": "api",
-                "text": "∈ allowed_hosts",
+                "on": "creds",
+                "text": "allowed_hosts: api.example-llm.com",
                 "tone": "info"
               },
               {
-                "on": "kit",
-                "text": "kit_digest sha256:1111aaaa",
+                "on": "creds",
+                "text": "kit_digest: sha256:1111aaaa",
+                "tone": "info"
+              },
+              {
+                "on": "secret",
+                "text": "assente da APPROVALS",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "may_inject nega per default: ogni controllo fallito restituisce subito False. Approvazione per il servizio, host esatto in allowed_hosts, digest approvato, schema https: solo se passano tutti restituisce True, \"ok\".",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "busy"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "kit",
+                "status": "idle"
+              },
+              {
+                "id": "vm",
+                "status": "active"
+              },
+              {
+                "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "provider",
+                "status": "idle"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_req",
+                "kind": "request",
+                "label": "service, url, kit_digest"
+              },
+              {
+                "link": "l_creds",
+                "kind": "data",
+                "label": "APPROVALS.get(service)"
+              }
+            ],
+            "badges": [
+              {
+                "on": "proxy",
+                "text": "1. approvazione esiste",
                 "tone": "info"
               },
               {
                 "on": "proxy",
-                "text": "nome: solo per trovare",
+                "text": "2. host ∈ allowed_hosts (esatto)",
+                "tone": "info"
+              },
+              {
+                "on": "proxy",
+                "text": "3. digest == approvato",
+                "tone": "info"
+              },
+              {
+                "on": "proxy",
+                "text": "4. scheme == https",
+                "tone": "info"
+              },
+              {
+                "on": "vm",
+                "text": "digest dichiarato: calcolarlo lato host",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "Tre richieste con lo stesso servizio llm-provider: solo la prima, con dominio e digest approvati, ottiene la chiave. Dominio diverso e kit aggiornato finiscono in BLOCK.",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "safe"
+              },
+              {
+                "id": "vm",
+                "status": "active"
+              },
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "provider",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "idle"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_kit",
+                "kind": "data",
+                "label": "caso 3: sha256:2222bbbb"
+              },
+              {
+                "link": "l_req",
+                "kind": "request",
+                "label": "llm-provider ×3"
+              },
+              {
+                "link": "l_key",
+                "kind": "data",
+                "label": "solo caso 1"
+              },
+              {
+                "link": "l_prov",
+                "kind": "request",
+                "label": "caso 1: INJECT"
+              },
+              {
+                "link": "l_atk",
+                "kind": "blocked",
+                "label": "caso 2: BLOCK"
+              }
+            ],
+            "badges": [
+              {
+                "on": "provider",
+                "text": "1: INJECT, ok",
+                "tone": "ok"
+              },
+              {
+                "on": "attacker",
+                "text": "2: BLOCK, domain not approved",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "3: BLOCK, kit modified after approval",
                 "tone": "warn"
               }
             ]
           },
           {
             "section": 7,
-            "caption": "Prima di sostituire il segnaposto, may_inject verifica nell'ordine: approvazione esistente, host esatto tra gli allowed_hosts, digest del kit uguale a quello approvato, schema https. Ogni ramo tranne l'ultimo restituisce False: la chiave esce solo se passano tutti i controlli.",
+            "caption": "check_sbx_version.sh verifica se la CLI sbx installata sull'host rientra nell'intervallo vulnerabile, confrontando le versioni con sort -V e non come stringhe.",
             "status": [
               {
                 "id": "proxy",
-                "status": "safe"
-              },
-              {
-                "id": "creds",
-                "status": "active"
+                "status": "busy"
               },
               {
                 "id": "vm",
-                "status": "active"
+                "status": "dim"
               },
               {
                 "id": "kit",
-                "status": "active"
+                "status": "dim"
+              },
+              {
+                "id": "creds",
+                "status": "dim"
               },
               {
                 "id": "secret",
-                "status": "safe"
+                "status": "dim"
+              },
+              {
+                "id": "provider",
+                "status": "dim"
               },
               {
                 "id": "attacker",
                 "status": "dim"
               },
               {
-                "id": "api",
-                "status": "ok"
-              },
-              {
                 "id": "user",
-                "status": "idle"
-              }
-            ],
-            "flows": [
-              {
-                "link": "l3",
-                "kind": "request",
-                "label": "service, url, kit_digest"
-              },
-              {
-                "link": "l4",
-                "kind": "data",
-                "label": "Approval"
-              },
-              {
-                "link": "l6",
-                "kind": "request",
-                "label": "(True, \"ok\")"
-              },
-              {
-                "link": "l7",
-                "kind": "blocked",
-                "label": "(False, motivo)"
+                "status": "dim"
               }
             ],
             "badges": [
               {
                 "on": "proxy",
-                "text": "servizio → host → digest → https",
+                "text": "VULN_MIN=0.43.0 · FIXED=0.55.0",
                 "tone": "info"
               },
               {
                 "on": "proxy",
-                "text": "fail-closed",
-                "tone": "ok"
+                "text": "vulnerabile: ≥0.43.0 e <0.55.0",
+                "tone": "danger"
               },
               {
-                "on": "kit",
-                "text": "digest calcolato dall'harness",
-                "tone": "warn"
-              },
-              {
-                "on": "attacker",
-                "text": "hostname ∉ allowed_hosts",
+                "on": "proxy",
+                "text": "sort -V: 0.9.0 < 0.43.0",
                 "tone": "info"
               }
-            ]
+            ],
+            "flows": []
           },
           {
             "section": 8,
-            "caption": "Legare la chiave a servizio, destinazione e versione costa fatica da conferma e aggiornamenti dei kit espliciti. Livelli complementari: allowlist di egress indipendente dal proxy, credenziali a breve durata, chiavi per sandbox e audit di ogni iniezione.",
+            "caption": "Lo script prende la versione dall'argomento o da sbx version / sbx --version e restituisce tre codici di uscita distinti.",
             "status": [
+              {
+                "id": "proxy",
+                "status": "busy"
+              },
+              {
+                "id": "vm",
+                "status": "dim"
+              },
+              {
+                "id": "kit",
+                "status": "dim"
+              },
+              {
+                "id": "creds",
+                "status": "dim"
+              },
+              {
+                "id": "secret",
+                "status": "dim"
+              },
+              {
+                "id": "provider",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              }
+            ],
+            "badges": [
+              {
+                "on": "proxy",
+                "text": "exit 0: a posto o sbx assente",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "exit 1: vulnerabile",
+                "tone": "danger"
+              },
+              {
+                "on": "proxy",
+                "text": "exit 2: versione indeterminata",
+                "tone": "warn"
+              }
+            ],
+            "flows": []
+          },
+          {
+            "section": 9,
+            "caption": "Ogni aggiornamento del kit richiede un nuovo consenso. Le difese complementari si sommano: chiavi separate e ruotate, log delle iniezioni, filtro di rete in uscita.",
+            "status": [
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "user",
+                "status": "active"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
               {
                 "id": "proxy",
                 "status": "safe"
@@ -1150,129 +1332,60 @@
                 "status": "safe"
               },
               {
-                "id": "user",
-                "status": "active"
+                "id": "vm",
+                "status": "safe"
               },
               {
-                "id": "api",
+                "id": "provider",
                 "status": "ok"
               },
               {
                 "id": "attacker",
-                "status": "dim"
-              },
-              {
-                "id": "kit",
-                "status": "active"
-              },
-              {
-                "id": "vm",
-                "status": "idle"
-              },
-              {
-                "id": "creds",
                 "status": "idle"
               }
             ],
             "flows": [
               {
-                "link": "l6",
-                "kind": "request",
-                "label": "token a breve durata"
+                "link": "l_kit",
+                "kind": "data",
+                "label": "nuova versione kit"
               },
               {
-                "link": "l7",
+                "link": "l_user",
+                "kind": "data",
+                "label": "nuovo consenso"
+              },
+              {
+                "link": "l_prov",
+                "kind": "request",
+                "label": "HTTPS, host esatto"
+              },
+              {
+                "link": "l_atk",
                 "kind": "blocked",
-                "label": "allowlist di egress"
+                "label": "BLOCK"
               }
             ],
             "badges": [
               {
                 "on": "user",
-                "text": "rischio fatica da conferma",
-                "tone": "warn"
-              },
-              {
-                "on": "kit",
-                "text": "pinning blocca anche fix",
-                "tone": "warn"
+                "text": "mostrare cosa è cambiato",
+                "tone": "info"
               },
               {
                 "on": "proxy",
-                "text": "audit: servizio, host, digest",
+                "text": "log: servizio, host, digest, esito",
                 "tone": "info"
               },
               {
                 "on": "secret",
-                "text": "chiave per sandbox",
+                "text": "per sandbox, minimi permessi, rotazione",
                 "tone": "ok"
-              }
-            ]
-          },
-          {
-            "section": 9,
-            "caption": "I tre casi di __main__: la richiesta legittima viene iniettata, lo stesso servizio verso altro-server.example.net viene bloccato per dominio e il kit sha256:2222bbbb viene bloccato in attesa di un nuovo consenso.",
-            "status": [
-              {
-                "id": "proxy",
-                "status": "safe"
               },
               {
-                "id": "api",
-                "status": "ok"
-              },
-              {
-                "id": "kit",
-                "status": "busy"
-              },
-              {
-                "id": "attacker",
-                "status": "dim"
-              },
-              {
-                "id": "vm",
-                "status": "active"
-              },
-              {
-                "id": "secret",
-                "status": "active"
-              },
-              {
-                "id": "creds",
-                "status": "idle"
-              },
-              {
-                "id": "user",
-                "status": "idle"
-              }
-            ],
-            "flows": [
-              {
-                "link": "l3",
-                "kind": "request",
-                "label": "tre casi di prova"
-              },
-              {
-                "link": "l6",
-                "kind": "request",
-                "label": "INIETTA: ok"
-              },
-              {
-                "link": "l7",
-                "kind": "blocked",
-                "label": "BLOCCA: dominio"
-              }
-            ],
-            "badges": [
-              {
-                "on": "kit",
-                "text": "2222bbbb → nuovo consenso",
-                "tone": "warn"
-              },
-              {
-                "on": "proxy",
-                "text": "solo righe 35-37: 3× INIETTA",
-                "tone": "danger"
+                "on": "vm",
+                "text": "filtro rete in uscita",
+                "tone": "ok"
               }
             ]
           }
@@ -1280,315 +1393,274 @@
       }
     },
     "en": {
-      "title": "Docker Sandboxes and CVE-2026-136998: the VM held, the authorization didn't",
-      "subtitle": "A real case for anyone building harnesses for AI agents: if a secret's approval is bound to the service name rather than to destination and version, the key can leak even when isolation holds.",
+      "title": "Docker Sandboxes and CVE-2026-136998: the VM held, credential consent didn't",
+      "subtitle": "Why, in an AI agent harness, approval of a secret must be bound to destination and version rather than to a service name, and how to verify this in your own code.",
       "tldr": [
-        "In Docker Sandboxes (sbx) from 0.43.0 up to but not including 0.55.0, the host-side proxy that injects the real API key only checked that an approval existed for the service name, not that the destination was among the approved domains.",
-        "A malicious update to an already-approved kit could therefore send the real key to a different server without a new confirmation prompt. Docker fixed the issue on November 30 with sbx 0.55.0.",
-        "The principle applies to any harness: an approval must cover the triple service + destination + code version, and the runtime check must verify exactly what the user approved."
+        "In Docker Sandboxes (sbx) from 0.43.0 up to (but not including) 0.55.0, the proxy that injects API keys checked only the service name at runtime, not the domains the user had approved.",
+        "A malicious update to an already-approved kit could therefore get the real key sent to a different server, with no new confirmation prompt and without escaping the VM.",
+        "The fix is in sbx 0.55.0 (November 30). The principle applies to every harness: consent must bind service, destination and code version, and it must be rechecked on every request."
       ],
       "sections": [
         {
-          "heading": "Why this case matters",
-          "body": "Anyone building an **agent harness**, meaning the environment that runs a coding agent and manages its permissions, network and credentials, usually invests almost everything in isolation: VMs, containers, separate filesystems, filtered networking. That's a sound investment, but it addresses only one question: *can the agent get out of its box?*\n\nCVE-2026-136998 in Docker Sandboxes shows there is another, equally important question: *what does the box legitimately let out, and where to?* In this case the isolated VM did its job. The weak point was the **credential policy**: a runtime check that was more permissive than what the user believed they had approved.\n\nThe key facts, according to The Hacker News:\n\n- vulnerable versions of `sbx` are **from 0.43.0 up to the one before 0.55.0**, on macOS, Windows and Linux;\n- Docker released the fix on **November 30** with **sbx 0.55.0**;\n- the attack doesn't require escaping the VM: a malicious update to a *kit* the user had already approved is enough.\n\nIn this article we look at the mechanism, the logic error and the fix, then two code examples: a script to find out whether a machine is exposed, and a teaching model (not Docker's code) of how a proxy should decide whether to inject a credential."
+          "heading": "Context: isolation isn't enough if the secret walks out the front door",
+          "body": "Anyone building an **agent harness**, meaning the environment that runs a coding agent and manages its permissions, usually starts with isolation: dedicated VMs, a separate filesystem, filtered networking. That's the right call, because an agent running generated or downloaded code should be treated as untrusted code.\n\nThe case of **CVE-2026-136998** in Docker Sandboxes, however, exposes a limit of this approach. According to The Hacker News, the isolated VM did its job: nobody had to break out of it. The problem lay elsewhere, in the **policy that decides when a real credential may leave the host**. If that policy checks the wrong thing, the key gets out anyway, through the very channel designed to let it out.\n\nThe key facts, from the source:\n\n- product: Docker Sandboxes, CLI `sbx`;\n- vulnerable versions: from **0.43.0** up to the release before **0.55.0**, on macOS, Windows and Linux;\n- fix: **sbx 0.55.0**, released on November 30.\n\nIn this article we look at how the mechanism works, where the logic error was, and how to write a check that doesn't repeat it. We do this with two examples: a version inventory script and a teaching model, in Python, of a proxy that injects credentials. **The second is not Docker's code**: it's a simplification meant to help reason about the principle."
         },
         {
-          "heading": "How credential injection works",
-          "body": "Docker Sandboxes runs coding agents inside isolated VMs. The interesting design choice concerns API keys: **the real key never enters the VM**. Inside the sandbox the agent works with a **placeholder**. When a request leaves the VM, a **proxy on the host** intercepts it and replaces the placeholder with the real key.\n\nIt's a solid, widely used pattern. The benefits are concrete:\n\n- if the agent is manipulated (for example through prompt injection) and tries to read environment variables or config files, it only finds the placeholder;\n- the key doesn't end up in logs, shell history or VM snapshots;\n- there is a single place, the proxy, where you decide *whether* and *where* the key can be used.\n\nThat last benefit is also the critical point. If all credential security goes through the proxy, **the proxy's decision logic becomes the real security boundary**. A mistake there largely cancels out the benefit of keeping the key out of the VM: the key isn't stolen from the sandbox, it's handed over by the proxy.\n\nIn the Docker Sandboxes flow, the user approves a service's credentials and, at approval time, the system also records the **allowed domains** for that service. Approvals are persisted in `credentials.yaml`, the file the post recommends reviewing."
+          "heading": "How proxy-based key injection works",
+          "body": "The model used by Docker Sandboxes is common and, in principle, sound: **the real API key never enters the VM**.\n\n1. Inside the sandbox, the agent works with a **placeholder**, a fake value shaped like a credential but worth nothing.\n2. Outbound requests go through a **proxy on the host**.\n3. The proxy recognizes the placeholder and **replaces it with the real key** before forwarding the request to the provider.\n\nThe benefit is obvious: even if the agent or a third-party kit is compromised, there's nothing to steal inside the VM. Running `env` or reading a configuration file only shows the placeholder.\n\nThe delicate part is that the proxy becomes a **decision point**. Every time it sees a placeholder it has to answer one question: *may I put the real key here?* The security of the whole model depends on how precise that answer is. If the proxy injects the key into a request headed for the wrong server, the VM's isolation no longer matters: the proxy itself hands over the secret.\n\nThat's why user consent is central. When the user approves the use of a credential for a kit, the system records what was approved. In Docker's case, according to the source, the **allowed domains** were recorded too (approvals are stored in `credentials.yaml`, which is also the file to review after updating)."
         },
         {
-          "heading": "The bug: one thing was approved, another was checked",
-          "body": "The flaw is a classic mismatch between **time of consent** and **time of check**.\n\n- **At consent**: the user approves the credentials and the system records the service and allowed domains.\n- **At runtime**: the system only checked that a binding existed for the **service name**. The request's **destination** was not compared against the approved domains.\n\nThe practical result: an already-approved kit receives a malicious update that sends requests to a different server while keeping the same service name. The proxy finds the approval for that name, replaces the placeholder with the real key and sends it to the wrong server. No new confirmation prompt is shown to the user, because from the runtime check's point of view nothing has changed.\n\nHere is the chain, in order:\n\n1. the agent in the VM uses a placeholder, not the key;\n2. the approved kit is updated and changes the destination server;\n3. the host proxy checks only the service name;\n4. the other server receives the real key.\n\nNo step requires breaking out of the VM. It's an **authorization error**, not an isolation error. And it exploits a typical supply-chain vector: trust granted to one version of a component is implicitly carried over to later versions.\n\nIt's also worth noting what makes the bug insidious: the approved domains *were being recorded*. Anyone reading `credentials.yaml` saw a reasonable policy. The problem was that the policy wasn't enforced. A policy that is stored but not checked gives a false sense of control, which is worse than no policy at all."
+          "heading": "The flaw: one thing was approved, another was checked",
+          "body": "The error described for CVE-2026-136998 is a **mismatch between consent and the runtime check**:\n\n- **at approval time**, the service and the allowed domains were recorded;\n- **at request time**, the system only verified that a binding existed for the **service name**, not that the destination was among the approved ones.\n\nThe consequence, as reported by the source: a **malicious update to an already-approved kit** could redirect requests to a different server, and the proxy would still inject the real key. No new confirmation prompt, because as far as the system was concerned the service was already approved.\n\nIt's worth calling it what it is: an **authorization** error, not an isolation error. A service name is a logical label that the kit declares; the destination and the code it runs are what actually matter. Binding the permission to the label means trusting whoever declares it, which is exactly the component you were trying to confine.\n\nThere's also a second, less obvious aspect: the problem stems from the **update**. The user had approved one version of the kit; the next version inherited that consent without anyone reviewing it. This is a typical supply chain dynamic, and here it compounds the authorization one.\n\n**On severity.** The score is disputed. The researcher initially gave a CVSS 3.1 score of **9.3**, later corrected to **8.2**; under CVSS 4.0 the researcher gives **6.9**, Docker **5.6**. Four numbers for the same vulnerability mostly show how much the assumptions about context weigh, for example how likely it is that an approved kit receives a malicious update. The principle, however, doesn't change with the score."
         },
         {
-          "heading": "The fix and a note on severity",
-          "body": "Version **0.55.0** aligns the runtime check with what the user approved: key injection is bound to the **approved domains**, no longer just to the service name.\n\nThe recommended actions go beyond updating:\n\n- **update `sbx` to 0.55.0** or later;\n- **review the approvals in `credentials.yaml`**: check that the recorded domains are the ones you expect;\n- **pin kits to a specific commit**, so an update doesn't silently inherit the trust given to the previous version;\n- **use separate keys for each sandbox**, to limit the impact of a single leak;\n- **rotate keys** used with third-party kits that changed during the exposure window. The fix prevents new leaks but cannot revoke a key that has already leaked.\n\nThe numbers on severity don't agree. The researcher initially reported **CVSS 3.1 9.3**, later corrected to **8.2**. Under **CVSS 4.0** the researcher assigns **6.9**, Docker **5.6**. Four scores for the same CVE reflect different assessments of prerequisites (an approved kit that is then maliciously updated) and impact. The score is disputed, the principle isn't: if authorization is bound to a name rather than to destination and version, the key gets out anyway. When setting priorities, your own context (how many third-party kits you use, and with which keys) matters more than the exact number."
+          "heading": "The fix: consent bound to service, destination and version",
+          "body": "According to the source, the fix in sbx 0.55.0 **aligns the runtime check with what the user had approved**, namely the recorded domains. For anyone building their own harness, the principle generalizes into three constraints that must **all hold together, on every request**:\n\n- **Service**: an approval exists for this credential.\n- **Destination**: the target host is exactly one of the approved ones.\n- **Version**: the code using the credential is the same code the user approved, identified by a commit or a digest. If it changes, new consent is required.\n\nOn top of this come the operational measures listed in the post:\n\n- update `sbx` to **0.55.0**;\n- **review the approvals** in `credentials.yaml`;\n- **pin kits to a specific commit** instead of tracking a branch that can change;\n- use **separate keys for each sandbox**, so any leak stays contained;\n- **rotate the keys** used with third-party kits that changed during the exposure window.\n\nThe following sections walk through the example code. Keep in mind that it's teaching material: it should be understood, adapted to your context and tested in an isolated environment before you use it to make real decisions."
         },
         {
-          "heading": "The check script: setup and version detection",
-          "body": "The first example, `check_sbx_version.sh`, tells you whether a workstation falls within the vulnerable range. You can run it by hand or inside an inventory script.\n\n**Line 13**: `set -euo pipefail` makes the script exit on the first error (`-e`), treats undefined variables as errors (`-u`) and makes a pipeline fail if any of its commands fails (`pipefail`). In a security script it's better to stop than to give a verdict based on partial data.\n\n**Lines 15-16**: the range bounds are named constants, `VULN_MIN=\"0.43.0\"` and `FIXED=\"0.55.0\"`. The range is half-open: 0.43.0 included, 0.55.0 excluded.\n\n**Lines 19-21**: `version_ge` compares two versions with `sort -V`, which orders version numbers by numeric component (so `0.9.0` comes before `0.10.0`, which a string comparison would get wrong). If the smaller of the two is `$2`, then `$1 >= $2`. The comment rightly calls it a *simple* comparison: `sort -V` doesn't fully implement SemVer, for example for pre-releases. Before using it in production, check that your system's `sort` supports `-V`.\n\n**Lines 23-33**: the version can come from an argument or from the CLI. If `sbx` isn't on the `PATH` (line 26), the script exits with `0`: there's nothing to do on that host. Otherwise it tries `sbx version` and then `sbx --version` (line 30). The comment on lines 10-11 says it plainly: the exact command should be checked against Docker's documentation, and the script doesn't assume which one it is.\n\nNote the `|| true` on lines 30 and 32. With `set -e` and `pipefail` enabled, a `grep` that finds no match returns 1 and would stop the script with no message. The `|| true` leaves `VERSION` empty and hands control to line 35, which prints an explicit `[WARN]` and exits with `2`. **Line 32**: `grep -Eo '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1` extracts the first X.Y.Z number from the output, whatever text surrounds it.",
-          "code": {
-            "file": "check_sbx_version.sh",
-            "from": 13,
-            "to": 38,
-            "note": "set -euo pipefail, the version_ge function using sort -V, and the '|| true' that turn a silent failure into a WARN with exit 2"
-          }
-        },
-        {
-          "heading": "The check script: the verdict and the exit codes",
-          "body": "**Line 42**: the condition translates the half-open range into two calls: `version_ge \"$VERSION\" \"$VULN_MIN\"` (at least 0.43.0) **and** `! version_ge \"$VERSION\" \"$FIXED\"` (strictly below 0.55.0). With 0.55.0 the second test is true, its negation is false, and the script treats the version as fixed.\n\n**Lines 43-48**: if the version is vulnerable, the script doesn't just say so but lists the actions: update, review `credentials.yaml`, pin kits, rotate keys. Whoever gets the warning on a workstation already has the checklist in front of them.\n\n**Lines 49 and 53**: the exit codes are designed for automation:\n\n- `0`: not vulnerable, or `sbx` not installed;\n- `1`: version within the vulnerable range;\n- `2`: version could not be determined, manual check needed.\n\nKeeping `1` and `2` separate matters. An inventory script that treated *don't know* as *ok* would produce false negatives, precisely on machines with unusual installations, which are often the most interesting ones to check. With three distinct states you can aggregate results from an MDM or a configuration management job and treat hosts returning `2` as needing investigation.\n\nOne limitation to be aware of: the script only checks the `sbx` version. It doesn't tell you whether a key has already been exposed. For that you need to review approvals and rotate keys used with kits that changed.",
-          "code": {
-            "file": "check_sbx_version.sh",
-            "from": 42,
-            "to": 53,
-            "note": "the two-test condition modelling the range [0.43.0, 0.55.0) and exit codes 0/1, distinct from the 2 on line 37"
-          }
-        },
-        {
-          "heading": "The approval model: what to record at consent",
-          "body": "The second example, `credential_binding.py`, is for teaching: **it is not Docker's code**, as the docstring says (line 9). It models, in simplified form, the logic an injection proxy should apply.\n\n**Lines 16-20**: `Approval` is the record created when the user consents. It has three fields, one for each dimension that must stay unchanged:\n\n- `service`: the logical service name, for example `\"llm-provider\"`. This is the only thing the vulnerable check looked at;\n- `allowed_hosts`: the domains the user approved;\n- `kit_digest`: the digest or commit of the approved kit, i.e. the **version** of the code that will use the credential.\n\nThe `@dataclass(frozen=True)` decorator and the `frozenset` type make the record immutable. This isn't a cosmetic detail: an approval shouldn't be modifiable by the code that uses it. If something changes, a **new** approval is required, not an edit to the existing one.\n\n**Lines 24-30**: `APPROVALS` is a dictionary keyed by service name, with placeholder values (`sha256:1111aaaa`, `api.example-llm.com`) and no real secrets. Keying by name is fine: the name is used to *find* the approval. The CVE's mistake was stopping there, i.e. using the name to *authorize* as well. Finding the right record and verifying that the request matches the record are two distinct steps.",
+          "heading": "The approval model: what to record at consent time",
+          "body": "The first part of `credential_binding.py` defines **what** gets recorded when the user approves a credential.\n\nThe `Approval` dataclass has three fields, each matching one of the constraints above:\n\n- `service`: the logical name, for example `\"llm-provider\"`. It's used to look up the approval, but it is **not** enough to grant injection;\n- `allowed_hosts`: the approved domains, as a `frozenset`;\n- `kit_digest`: the commit or digest of the approved kit.\n\nTwo design choices have a security rationale:\n\n- `@dataclass(frozen=True)` makes the object **immutable**: an approval must not be modifiable at runtime by other parts of the program. If something changes, a new approval is created with new consent;\n- `frozenset` for the hosts goes in the same direction: no accidental `add()` after consent.\n\nThe `APPROVALS` dictionary simulates what, in a real system, would live in a file like `credentials.yaml` or in a database. Note that it **contains no secrets**: only the reference to the service. The real key lives elsewhere, on the host, and the model doesn't need it to decide. Separating the decision (may I inject?) from the sensitive material (the key) reduces what can leak through logs or errors.\n\nThe values are placeholders (`api.example-llm.com`, `sha256:1111aaaa`) and should be replaced with those from your environment.",
           "code": {
             "file": "credential_binding.py",
-            "from": 16,
+            "from": 12,
             "to": 30,
-            "note": "the three fields of Approval (service, domains, kit digest) and the immutability guaranteed by frozen=True and frozenset"
+            "note": "The three fields of Approval (service, hosts, digest) and the use of frozen=True and frozenset to make consent immutable."
           }
         },
         {
-          "heading": "The runtime check: three checks, all fail-closed",
-          "body": "`may_inject` is the function the proxy calls before replacing the placeholder. It returns a pair `(bool, reason)`: the boolean decides, the reason is for logs and for explaining to the user why new consent is needed.\n\n**Lines 35-37**: no approval for the service, no injection. Up to here the check is the same as the vulnerable one, and it's only the first step.\n\n**Lines 40-42**: the **destination**. The domain is extracted with `urlsplit(url).hostname`, not with a string comparison on the URL. The reason is concrete: in a URL like `https://api.example-llm.com@altro.example.net/` the part before `@` is userinfo, and the real host is `altro.example.net`. A check of the form \"the URL contains the approved domain\" would be bypassed, whereas `hostname` returns the actual host. `.lower()` normalizes case, which doesn't matter in domain names. The comparison with `allowed_hosts` is **exact**: no suffixes or implicit wildcards, so `api.example-llm.com.evil.net` doesn't pass. `or \"\"` handles URLs without a host, which fail the check instead of raising exceptions.\n\n**Lines 45-46**: the **version**. If the kit's digest differs from the approved one, the answer isn't \"blocked forever\" but \"request new consent\". That's exactly the confirmation prompt that was missing in the CVE scenario.\n\n**Lines 49-50**: `https` only, so the key is never sent in cleartext, even to an approved host.\n\nEvery branch returns `False` except the last: the function is **fail-closed**, and injection happens only if all conditions are met.\n\nTwo limitations of the model to keep in mind if you carry it over to a real system:\n\n- here `url` and `kit_digest` are parameters passed in by the caller. In a real proxy the destination must be derived from the actual connection, and the digest must be **computed by the harness** on the installed kit, never declared by the kit itself. Otherwise a malicious kit declares the expected digest and the check is useless;\n- the order of the checks doesn't change the outcome, but in practice it's worth checking the scheme first: it's the cheapest test.",
+          "heading": "The decision function: three checks, all mandatory",
+          "body": "`may_inject` is the heart of the example: it decides whether the proxy may replace the placeholder with the real key. It returns a `(bool, str)` pair, the outcome and the reason, which is useful for logs and user-facing messages. The `tuple[bool, str]` signature requires Python 3.9 or later.\n\nThe structure is **deny by default**: every failing check returns `False` immediately, and only if all of them pass do we reach `return True, \"ok\"`. It's the opposite of the vulnerable pattern, where finding the approval by name was already enough.\n\n**Lines 35-37: does the approval exist?** If there's no approval for the service, the request is blocked. In a vulnerable system like the one described, this was essentially the only check.\n\n**Lines 40-42: the destination.** The host is extracted with `urlsplit(url).hostname`, not with string manipulation. This matters: `hostname` ignores any credentials in the URL's userinfo part as well as the port, and it's already returned in lowercase (the `.lower()` is redundant but makes the intent explicit). The comparison is an **exact membership** test against the set: no `endswith`, no wildcards. A check like \"ends with `example-llm.com`\" would also accept domains such as `notexample-llm.com`. If you need subdomains, list them explicitly.\n\n**Lines 45-46: the version.** If the kit's digest doesn't match the approved one, the request is blocked and new consent is requested. This is the check that would have caught the malicious-update scenario even if the domain had stayed the same.\n\n**Lines 49-50: the scheme.** Only `https`. Without this check, a plaintext request to the approved host would still expose the key on the network.\n\nAn important caveat for anyone adapting the code: here `kit_digest` is a **parameter passed by the caller**. In a real harness, the proxy must not trust a digest declared from inside the sandbox: it must compute or obtain it **on the host side**, from the code actually loaded. Otherwise the malicious kit could simply declare the right digest. The same goes for the service name: it's a lookup key, not proof of identity.",
           "code": {
             "file": "credential_binding.py",
             "from": 33,
             "to": 52,
-            "note": "host extraction with urlsplit, the exact match against allowed_hosts, and the digest check that requests new consent"
+            "note": "Deny-by-default structure: exact-match destination, kit digest, https scheme; injection happens only if all of them pass."
           }
         },
         {
-          "heading": "Trade-offs and alternatives",
-          "body": "Binding a secret to service, destination and version has costs.\n\n**Confirmation fatigue.** If every kit update requires new consent, users approve without reading. The mitigation is to make the prompt informative: show *what* changed (new domains, new digest) instead of a generic \"allow?\". An update that doesn't touch the domains can be presented as a low-risk change; one that adds a new host can't.\n\n**Pinning and security updates.** Pinning kits to a commit also blocks legitimate fixes. It's a well-known trade-off in dependency management: you update explicitly and with review, not automatically.\n\n**Separate keys per sandbox.** More keys to manage, but a leak stays contained and rotation affects only one environment. If the provider supports keys with reduced permissions or spending limits, it's worth combining them with this separation.\n\n**Alternatives and complementary layers:**\n\n- **network-level egress allowlist**: restricting the destinations the sandbox can reach adds a second check that is independent of the credential proxy;\n- **short-lived credentials**: where the provider allows it, tokens with a short expiry shrink the useful window of an exfiltrated key;\n- **injection auditing**: logging every placeholder substitution with service, host and digest lets you reconstruct after the fact where keys went.\n\nNone of these replaces the underlying principle: the runtime check must verify **the same thing** the user approved. Whenever the two diverge, you open a gap like the one in CVE-2026-136998."
-        },
-        {
-          "heading": "How to try it",
-          "body": "**Bash script.** Make it executable and try the edge cases of the range, checking the exit code as well:\n\n```\nchmod +x check_sbx_version.sh\n./check_sbx_version.sh 0.42.9; echo $?   # OK, 0\n./check_sbx_version.sh 0.43.0; echo $?   # VULNERABLE, 1\n./check_sbx_version.sh 0.50.2; echo $?   # VULNERABLE, 1\n./check_sbx_version.sh 0.55.0; echo $?   # OK, 0\n./check_sbx_version.sh; echo $?          # reads the version from sbx, if present\n```\n\n0.43.0 must come out as vulnerable (bound included) and 0.55.0 must not (bound excluded). If the last call returns `2`, check Docker's documentation for the command that prints the version.\n\n**Python model.** The `__main__` block (lines 55-67) contains three cases, each built to exercise one check: the legitimate request (line 58), the same service name pointed at a different domain (line 60), i.e. the CVE scenario, and the correct domain with an updated kit (line 62). Run it with `python3 -I credential_binding.py`: `-I` enables isolated mode, which ignores `PYTHON*` environment variables and doesn't add the script's directory to the import path. You need Python 3.9 or later for the `tuple[bool, str]` annotation. Expected output:\n\n```\n[INIETTA] llm-provider -> https://api.example-llm.com/v1/chat (sha256:1111aaaa): ok\n[BLOCCA ] llm-provider -> https://altro-server.example.net/v1/chat (sha256:1111aaaa): dominio non approvato: altro-server.example.net\n[BLOCCA ] llm-provider -> https://api.example-llm.com/v1/chat (sha256:2222bbbb): kit modificato dopo l'approvazione: richiedere nuovo consenso\n```\n\nWith the vulnerable check, i.e. only lines 35-37, all three cases would have been `INIETTA`. As an exercise, add a case with `http://` and one with `https://api.example-llm.com@altro-server.example.net/` and check that they're blocked for the right reason.",
+          "heading": "The test cases: same name, different outcomes",
+          "body": "The `if __name__ == \"__main__\":` block runs three requests that capture the core of the problem.\n\n1. **Legitimate request**: service, domain and digest all match. Expected outcome: `INJECT`.\n2. **Same service name, different domain** (`other-server.example.net`). This is exactly the CVE-2026-136998 scenario: a system that only checks the name would inject the key. Here the outcome is `BLOCK` with the reason `domain not approved`.\n3. **Correct domain, updated kit** (`sha256:2222bbbb`). The domain is right, but the code isn't the approved code. Outcome: `BLOCK` with a request for new consent.\n\nRequests 2 and 3 are the teaching point: **all three use the same service name**, yet only one gets the key. If these three requests produce the same outcome in your harness, your authorization is bound to the name.\n\nA small formatting detail: `\"BLOCK \"` has a trailing space to match the length of `\"INJECT\"` and keep the output readable in columns.\n\nThese three cases are a good starting point for a **regression test suite** for your proxy. It's worth adding more: an `http` scheme, an uppercase host, URLs with a port or userinfo, an unknown service. Each one must end in `BLOCK` except those explicitly allowed.",
           "code": {
             "file": "credential_binding.py",
             "from": 55,
             "to": 67,
-            "note": "the three test cases: one legitimate, one with a different domain (the CVE scenario), one with an updated kit"
+            "note": "Three requests with the same service name: only the one with the approved domain and digest gets INJECT."
           }
+        },
+        {
+          "heading": "The inventory script: version comparison in Bash",
+          "body": "The second example, `check_sbx_version.sh`, is operational: it tells you whether the installed version of `sbx` falls within the vulnerable range. It's meant for developer workstations or for an inventory script.\n\n`set -euo pipefail` makes the script strict: it exits on the first error (`-e`), treats undefined variables as errors (`-u`) and makes a pipeline fail if any of its commands fails (`pipefail`). It's a good setting for a script that needs to give a reliable verdict, but it forces you to explicitly handle cases where an error is expected, as we'll see.\n\n`VULN_MIN` and `FIXED` encode the range from the source: vulnerable if the version is **>= 0.43.0 and < 0.55.0**.\n\n`version_ge` compares two versions using `sort -V` (version sort): it prints the two strings, sorts them and checks that the smaller one is `$2`. If it is, then `$1 >= $2`. With equal versions the sort puts `$2` first, so equality counts as \"greater than or equal\": 0.55.0 comes out as fixed and 0.43.0 as vulnerable, as it should.\n\nWhy `sort -V` and not a string comparison? Because lexicographically `0.9.0` would be \"greater\" than `0.43.0`. Do check, though, that your system's `sort` supports `-V` before distributing the script.",
+          "code": {
+            "file": "check_sbx_version.sh",
+            "from": 13,
+            "to": 21,
+            "note": "set -euo pipefail, the vulnerable range in two constants, and version_ge based on sort -V."
+          }
+        },
+        {
+          "heading": "The inventory script: version detection and exit codes",
+          "body": "The second part of the script obtains the version and produces the verdict.\n\n**Lines 23-24.** If an argument is passed, it's used. The `\"${1:-}\"` form is needed because of `set -u`: without the empty default, the script would abort when no arguments are given.\n\n**Lines 26-29.** If `sbx` isn't in the `PATH`, the script reports it and exits with 0: there's nothing to update on that host.\n\n**Lines 30-32.** The script tries `sbx version` and then `sbx --version`. As the header comment says, the exact command should be checked against Docker's documentation: the script doesn't assume a particular interface. The `|| true` parts are required because of `set -e` and `pipefail`: if both commands fail, or if `grep` finds no match, the script must not terminate abruptly but carry on to the next check. `grep -Eo` extracts the first number in `X.Y.Z` format. One limitation to be aware of: any suffixes (for example pre-release ones) are discarded, so an intermediate build would be evaluated as the corresponding stable version.\n\n**Lines 35-38.** If the version couldn't be determined, the script says so and exits with **2**: \"I don't know\" is a different outcome from \"all good\".\n\n**Lines 42-53.** The verdict: vulnerable if `>= VULN_MIN` and not `>= FIXED`. In that case it prints the recommended actions and exits with **1**, otherwise with **0**.\n\nThe three exit codes (0 fine or not installed, 1 vulnerable, 2 undetermined) make the script easy to plug into inventory or workstation management tools, which can then tell apart hosts that need updating from those that need a manual check.",
+          "code": {
+            "file": "check_sbx_version.sh",
+            "from": 23,
+            "to": 53,
+            "note": "Handling set -u and set -e with ${1:-} and || true, version extraction, and the three exit codes 0/1/2."
+          }
+        },
+        {
+          "heading": "Trade-offs, alternatives and how to try it",
+          "body": "**Trade-offs.** Binding consent to the kit's digest means that **every update requires a new approval**. That's more friction for the user, and there's an opposite risk: if confirmation prompts become too frequent, people end up approving without reading. Some mitigations:\n\n- pin kits to a commit and update them deliberately, not automatically;\n- show **what changed** in the confirmation prompt, especially if the target domains change;\n- distinguish between changes that touch destinations and permissions and changes that don't, bearing in mind that this distinction is itself a control that needs careful design.\n\nExact host matching has a cost too: more maintenance when a provider changes endpoints. It's an acceptable cost compared to the wildcard alternative.\n\n**Alternatives and complementary defenses.** Consent binding doesn't replace the other measures; it adds to them:\n\n- **separate keys per sandbox**, with least privilege and, where the provider allows it, spending limits;\n- **rotation** of keys used with third-party kits that have changed;\n- **injection logs** (service, host, digest, outcome) to spot unexpected destinations;\n- egress network filtering from the sandbox, as an additional layer.\n\n**How to try it.** In an isolated working directory, not on production systems:\n\n```\npython3 -I credential_binding.py\n```\n\nThe `-I` option starts Python in isolated mode, ignoring environment variables and user directories. The expected output is one `INJECT` line and two `BLOCK` lines, with the reasons `domain not approved` and `kit modified after approval`.\n\nFor the inventory script:\n\n```\n./check_sbx_version.sh 0.50.2\n./check_sbx_version.sh 0.55.0\n./check_sbx_version.sh\n```\n\nThe first exits with 1, the second with 0; the third reads the installed version, if there is one. Check the exit code with `echo $?`. Also try the edges of the range, 0.42.x and 0.43.0, to verify that the comparison behaves as you expect on your system."
         }
       ],
       "takeaways": [
-        "Update sbx to 0.55.0 or later. Use a script with distinct outcomes (ok, vulnerable, undetermined) to inventory your workstations.",
-        "Rotate API keys used with third-party kits that changed while vulnerable versions were running: the fix doesn't recover a key that has already leaked.",
-        "In your own harnesses, bind every secret approval to the triple service + destination + code version, and verify all three on every injection, fail-closed.",
-        "Have the harness compute the kit digest and derive the destination from the real connection: don't trust values declared by the code that receives the credential.",
-        "Reread credentials.yaml and any similar policy, asking whether the runtime check actually enforces what the file declares."
+        "If you use Docker Sandboxes, update sbx to 0.55.0, review the approvals in credentials.yaml and rotate the keys used with third-party kits that changed during the exposure window.",
+        "In your own harness, make sure secret injection checks service, exact host and code version on every request, with deny-by-default logic: the service name is for looking up the approval, not for granting it.",
+        "Compute digests and destinations on the host side: don't trust values declared by code running inside the sandbox.",
+        "Pin kits to a commit and treat every update as a new consent request, showing the user what changes, especially the domains.",
+        "Use a separate, least-privilege key for each sandbox, so a policy error stays contained."
       ],
       "figures": [
         {
-          "kind": "chart",
-          "section": 3,
-          "title": "Four scores for the same CVE",
-          "caption": "The severity scores cited for CVE-2026-136998 range from 9.3 to 5.6. They vary with the CVSS version (3.1 and 4.0 use different metrics, so the values are not directly comparable) and with how each assessor weighs prerequisites and impact. The underlying flaw is not in dispute.",
-          "chart": "bar",
-          "unit": "/10",
-          "series": [
-            {
-              "label": "CVSS 3.1 – researcher (initial)",
-              "value": 9.3
-            },
-            {
-              "label": "CVSS 3.1 – researcher (revised)",
-              "value": 8.2
-            },
-            {
-              "label": "CVSS 4.0 – researcher",
-              "value": 6.9
-            },
-            {
-              "label": "CVSS 4.0 – Docker",
-              "value": 5.6
-            }
-          ],
-          "source": "The Hacker News – Docker Sandboxes flaw lets malicious AI kits steal keys (December 2026)"
-        },
-        {
           "kind": "sequence",
-          "section": 9,
-          "title": "may_inject on the three __main__ cases",
-          "caption": "The actual calls in credential_binding.py: the same service name always finds the same Approval, but the key is injected only if host, digest and scheme all match. Rejections are return values (False, reason), not exceptions. With only the vulnerable check (lines 35-37), all three cases would have returned INJECT.",
+          "section": 2,
+          "title": "CVE-2026-136998: consent records the domains, the runtime check only looks at the name",
+          "caption": "The kit uses the same service name before and after the malicious update. At runtime the proxy only checks that an approval exists for that name, so it injects the real key even toward a server that was never approved, without asking for a new confirmation.",
           "actors": [
             {
-              "id": "main",
-              "label": "__main__ (standing in for the proxy)"
+              "id": "utente",
+              "label": "User"
             },
             {
-              "id": "inject",
-              "label": "may_inject"
+              "id": "kit",
+              "label": "Kit in the VM"
             },
             {
-              "id": "approvals",
-              "label": "APPROVALS"
+              "id": "proxy",
+              "label": "Proxy on the host"
+            },
+            {
+              "id": "provider",
+              "label": "Approved provider"
+            },
+            {
+              "id": "altro",
+              "label": "Unapproved server"
             }
           ],
           "messages": [
             {
-              "from": "main",
-              "to": "inject",
+              "from": "utente",
+              "to": "proxy",
               "kind": "call",
-              "label": "may_inject(\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:1111aaaa\")",
-              "caption": "Case 1, line 58: the legitimate request, with service, domain and kit all matching."
+              "label": "Approves the credential for the kit",
+              "caption": "At consent time the system records the service and its allowed domains. Approvals are stored in credentials.yaml."
             },
             {
-              "from": "inject",
-              "to": "approvals",
+              "from": "kit",
+              "to": "proxy",
               "kind": "call",
-              "label": "APPROVALS.get(\"llm-provider\")",
-              "caption": "Lines 35-37: the name is used to look up the record. The vulnerable check stopped here."
+              "label": "Request with placeholder → approved domain",
+              "caption": "Only the placeholder lives in the VM: the real key never enters the sandbox."
             },
             {
-              "from": "approvals",
-              "to": "inject",
-              "kind": "return",
-              "label": "Approval(\"llm-provider\", {\"api.example-llm.com\"}, \"sha256:1111aaaa\")",
-              "caption": "The immutable record (frozen=True, frozenset) created at consent, lines 24-30."
-            },
-            {
-              "from": "inject",
-              "to": "main",
-              "kind": "return",
-              "label": "(True, \"ok\") → [INJECT]",
-              "caption": "In code order: urlsplit(url).hostname is in allowed_hosts, the digest matches and the scheme is https. Every check passes."
-            },
-            {
-              "from": "main",
-              "to": "inject",
+              "from": "proxy",
+              "to": "provider",
               "kind": "call",
-              "label": "may_inject(\"llm-provider\", \"https://altro-server.example.net/v1/chat\", \"sha256:1111aaaa\")",
-              "caption": "Case 2, line 60: the CVE scenario, with the same service name and a different domain. APPROVALS.get still finds the approval."
+              "label": "Placeholder → real key, forwarded",
+              "caption": "Expected path: the proxy finds the approval for the service, swaps the placeholder for the real key and forwards the request to the provider."
             },
             {
-              "from": "inject",
-              "to": "main",
+              "from": "kit",
+              "to": "proxy",
+              "kind": "call",
+              "label": "Updated kit: same service, different server",
+              "caption": "A malicious update to the already-approved kit points its requests at a different server. The service name stays the same."
+            },
+            {
+              "from": "proxy",
+              "to": "altro",
               "kind": "error",
-              "label": "(False, \"domain not approved: altro-server.example.net\") → [BLOCK]",
-              "caption": "Lines 40-42: the host extracted with urlsplit does not exactly match any domain in allowed_hosts. Fail-closed: the key is not injected."
-            },
-            {
-              "from": "main",
-              "to": "inject",
-              "kind": "call",
-              "label": "may_inject(\"llm-provider\", \"https://api.example-llm.com/v1/chat\", \"sha256:2222bbbb\")",
-              "caption": "Case 3, line 62: the domain is correct and passes the host check, but the kit was updated after approval."
-            },
-            {
-              "from": "inject",
-              "to": "main",
-              "kind": "error",
-              "label": "(False, \"kit modified after approval: new consent required\") → [BLOCK]",
-              "caption": "Lines 45-46: a different digest doesn't block the kit permanently; it requires fresh consent, which is exactly the confirmation missing in the CVE scenario."
+              "label": "Real key forwarded, no new confirmation",
+              "caption": "A binding exists for the service name, but the proxy doesn't check that the destination is one of the approved domains. The key leaks through the very channel built to send it out."
             }
           ]
         }
       ],
       "stage": {
-        "title": "Docker Sandboxes: the key leaves through the proxy, not the VM",
+        "title": "Docker Sandboxes: key injection through the proxy",
         "components": [
-          {
-            "id": "user",
-            "kind": "user",
-            "label": "User",
-            "detail": "approves the credentials",
-            "x": 0,
-            "y": 0
-          },
-          {
-            "id": "creds",
-            "kind": "file",
-            "label": "credentials.yaml",
-            "detail": "service + domains",
-            "x": 1,
-            "y": 0
-          },
           {
             "id": "kit",
             "kind": "package",
-            "label": "Approved kit",
-            "detail": "defines the destination",
+            "label": "Third-party kit",
+            "detail": "approved, version/digest",
             "x": 0,
             "y": 2
           },
           {
             "id": "vm",
             "kind": "vm",
-            "label": "Agent in VM",
-            "detail": "placeholder only",
-            "x": 1,
+            "label": "Sandbox VM",
+            "detail": "agent with placeholder",
+            "x": 0,
             "y": 1
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User",
+            "detail": "approves credentials",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "creds",
+            "kind": "file",
+            "label": "credentials.yaml",
+            "detail": "service, approved domains",
+            "x": 2,
+            "y": 0
           },
           {
             "id": "proxy",
             "kind": "gateway",
             "label": "Host proxy",
-            "detail": "swaps in the key",
+            "detail": "sbx, injects key",
             "x": 2,
             "y": 1
           },
           {
             "id": "secret",
             "kind": "secret",
-            "label": "API key",
-            "detail": "stays on host",
+            "label": "Real key",
+            "detail": "host only",
             "x": 2,
             "y": 2
           },
           {
-            "id": "api",
+            "id": "provider",
             "kind": "api",
-            "label": "LLM API",
+            "label": "LLM provider",
             "detail": "api.example-llm.com",
             "x": 4,
-            "y": 0
+            "y": 1
           },
           {
             "id": "attacker",
             "kind": "attacker",
-            "label": "Other server",
-            "detail": "altro-server.example.net",
+            "label": "Unapproved server",
+            "detail": "other-server.example.net",
             "x": 4,
             "y": 2
           }
         ],
         "links": [
           {
-            "id": "l1",
-            "from": "user",
-            "to": "creds",
-            "label": "approval"
-          },
-          {
-            "id": "l2",
+            "id": "l_kit",
             "from": "kit",
             "to": "vm",
             "label": "kit code"
           },
           {
-            "id": "l3",
+            "id": "l_req",
             "from": "vm",
             "to": "proxy",
             "label": "outbound request"
           },
           {
-            "id": "l4",
-            "from": "creds",
-            "to": "proxy",
-            "label": "policy"
+            "id": "l_user",
+            "from": "user",
+            "to": "creds",
+            "label": "consent"
           },
           {
-            "id": "l5",
+            "id": "l_creds",
+            "from": "creds",
+            "to": "proxy",
+            "label": "approvals"
+          },
+          {
+            "id": "l_key",
             "from": "secret",
             "to": "proxy",
             "label": "real key"
           },
           {
-            "id": "l6",
+            "id": "l_prov",
             "from": "proxy",
-            "to": "api",
-            "label": "approved domain"
+            "to": "provider",
+            "label": "HTTPS"
           },
           {
-            "id": "l7",
+            "id": "l_atk",
             "from": "proxy",
-            "to": "attacker",
-            "label": "other domain"
+            "to": "attacker"
           }
         ],
         "states": [
           {
             "section": 0,
-            "caption": "The VM isolates the agent, but a malicious update to an already approved kit makes the host proxy hand the real key to another server. sbx was vulnerable from 0.43.0 up to (not including) 0.55.0, and the issue was fixed on November 30.",
+            "caption": "There was no need to break out of the isolated VM. The real key leaves through the host proxy, the very channel meant to send it out, and reaches an unapproved server because the policy checks the wrong thing.",
             "status": [
               {
                 "id": "vm",
@@ -1596,10 +1668,6 @@
               },
               {
                 "id": "proxy",
-                "status": "danger"
-              },
-              {
-                "id": "kit",
                 "status": "danger"
               },
               {
@@ -1611,36 +1679,35 @@
                 "status": "active"
               },
               {
-                "id": "api",
-                "status": "dim"
-              },
-              {
-                "id": "user",
+                "id": "kit",
                 "status": "idle"
               },
               {
                 "id": "creds",
                 "status": "idle"
+              },
+              {
+                "id": "provider",
+                "status": "idle"
+              },
+              {
+                "id": "user",
+                "status": "idle"
               }
             ],
             "flows": [
               {
-                "link": "l2",
-                "kind": "attack",
-                "label": "malicious update"
-              },
-              {
-                "link": "l3",
+                "link": "l_req",
                 "kind": "request",
-                "label": "request with placeholder"
+                "label": "outbound request"
               },
               {
-                "link": "l5",
+                "link": "l_key",
                 "kind": "data",
                 "label": "real key"
               },
               {
-                "link": "l7",
+                "link": "l_atk",
                 "kind": "leak",
                 "label": "real key"
               }
@@ -1648,33 +1715,25 @@
             "badges": [
               {
                 "on": "vm",
-                "text": "no escape",
+                "text": "isolation OK",
                 "tone": "ok"
               },
               {
                 "on": "proxy",
-                "text": "sbx 0.43.0 – <0.55.0",
+                "text": "vulnerable: 0.43.0 – <0.55.0",
                 "tone": "danger"
               },
               {
-                "on": "kit",
-                "text": "already approved",
-                "tone": "warn"
+                "on": "proxy",
+                "text": "fix: sbx 0.55.0 (Nov 30)",
+                "tone": "info"
               }
             ]
           },
           {
             "section": 1,
-            "caption": "At consent time, the user approves the credentials and the system records the allowed domains in credentials.yaml. At runtime, the agent only uses the placeholder, and the host proxy replaces it with the real key.",
+            "caption": "Inside the VM the agent sees only a placeholder. The host proxy recognizes it, checks the approvals and replaces it with the real key before forwarding the request to the provider.",
             "status": [
-              {
-                "id": "user",
-                "status": "active"
-              },
-              {
-                "id": "creds",
-                "status": "active"
-              },
               {
                 "id": "vm",
                 "status": "safe"
@@ -1685,10 +1744,18 @@
               },
               {
                 "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "creds",
                 "status": "active"
               },
               {
-                "id": "api",
+                "id": "user",
+                "status": "active"
+              },
+              {
+                "id": "provider",
                 "status": "ok"
               },
               {
@@ -1702,52 +1769,58 @@
             ],
             "flows": [
               {
-                "link": "l1",
+                "link": "l_user",
                 "kind": "data",
-                "label": "service + domains"
+                "label": "approves credential + domains"
               },
               {
-                "link": "l3",
+                "link": "l_req",
                 "kind": "request",
-                "label": "placeholder"
+                "label": "request + placeholder"
               },
               {
-                "link": "l4",
+                "link": "l_creds",
                 "kind": "data",
-                "label": "recorded approval"
+                "label": "stored approvals"
               },
               {
-                "link": "l5",
+                "link": "l_key",
                 "kind": "data",
                 "label": "real key"
               },
               {
-                "link": "l6",
+                "link": "l_prov",
                 "kind": "request",
-                "label": "key injected"
+                "label": "request + real key"
+              },
+              {
+                "link": "l_prov",
+                "kind": "response",
+                "label": "response",
+                "reverse": true
               }
             ],
             "badges": [
               {
                 "on": "vm",
-                "text": "no key in VM",
+                "text": "env: placeholder only",
                 "tone": "ok"
               },
               {
                 "on": "proxy",
-                "text": "real security boundary",
-                "tone": "warn"
+                "text": "may I inject the key?",
+                "tone": "info"
               },
               {
-                "on": "secret",
-                "text": "kept out of logs and snapshots",
+                "on": "creds",
+                "text": "service + allowed domains",
                 "tone": "info"
               }
             ]
           },
           {
             "section": 2,
-            "caption": "The approved kit updates and switches servers while keeping the same service name. The proxy checks only the name, ignores the recorded domains and sends the real key to the other server without asking for new confirmation.",
+            "caption": "A malicious update to the already-approved kit points to a different server. The proxy only checks that an approval exists for the service name, not the destination, and injects the key without asking again.",
             "status": [
               {
                 "id": "kit",
@@ -1760,6 +1833,10 @@
               {
                 "id": "proxy",
                 "status": "danger"
+              },
+              {
+                "id": "creds",
+                "status": "active"
               },
               {
                 "id": "secret",
@@ -1770,94 +1847,95 @@
                 "status": "danger"
               },
               {
-                "id": "api",
+                "id": "provider",
                 "status": "dim"
               },
               {
                 "id": "user",
                 "status": "idle"
-              },
-              {
-                "id": "creds",
-                "status": "idle"
               }
             ],
             "flows": [
               {
-                "link": "l2",
+                "link": "l_kit",
                 "kind": "attack",
                 "label": "malicious update"
               },
               {
-                "link": "l3",
+                "link": "l_req",
                 "kind": "request",
-                "label": "placeholder → other server"
+                "label": "approved service, other host"
               },
               {
-                "link": "l4",
+                "link": "l_creds",
                 "kind": "data",
-                "label": "service name only"
+                "label": "service name found"
               },
               {
-                "link": "l5",
+                "link": "l_key",
                 "kind": "data",
                 "label": "real key"
               },
               {
-                "link": "l7",
+                "link": "l_atk",
                 "kind": "leak",
-                "label": "real key"
+                "label": "real key injected"
               }
             ],
             "badges": [
               {
+                "on": "proxy",
+                "text": "checks the name only",
+                "tone": "danger"
+              },
+              {
+                "on": "proxy",
+                "text": "CVSS 3.1: 9.3→8.2 · 4.0: 6.9 / 5.6",
+                "tone": "info"
+              },
+              {
                 "on": "creds",
-                "text": "domains saved, not checked",
+                "text": "domains stored, not enforced",
+                "tone": "warn"
+              },
+              {
+                "on": "kit",
+                "text": "inherited consent",
                 "tone": "warn"
               },
               {
                 "on": "user",
                 "text": "no new confirmation",
                 "tone": "warn"
-              },
-              {
-                "on": "vm",
-                "text": "VM intact",
-                "tone": "ok"
-              },
-              {
-                "on": "proxy",
-                "text": "authorization flaw",
-                "tone": "danger"
               }
             ]
           },
           {
             "section": 3,
-            "caption": "With sbx 0.55.0, injection is tied to the approved domains, so the request to the other server doesn't get the key. Still to do: review credentials.yaml, pin kits to a commit, use separate keys per sandbox and rotate any exposed keys.",
+            "caption": "In sbx 0.55.0 the runtime check enforces the approved domains. In the general model, service, destination and kit version must all match together, on every request.",
             "status": [
               {
                 "id": "proxy",
                 "status": "safe"
               },
               {
-                "id": "creds",
-                "status": "active"
+                "id": "vm",
+                "status": "safe"
               },
               {
                 "id": "kit",
                 "status": "active"
               },
               {
-                "id": "vm",
-                "status": "safe"
+                "id": "creds",
+                "status": "active"
               },
               {
                 "id": "secret",
                 "status": "safe"
               },
               {
-                "id": "api",
+                "id": "provider",
                 "status": "ok"
               },
               {
@@ -1866,57 +1944,77 @@
               },
               {
                 "id": "user",
-                "status": "idle"
+                "status": "active"
               }
             ],
             "flows": [
               {
-                "link": "l3",
-                "kind": "request",
-                "label": "placeholder → other server"
+                "link": "l_user",
+                "kind": "data",
+                "label": "reviews approvals"
               },
               {
-                "link": "l4",
+                "link": "l_kit",
+                "kind": "data",
+                "label": "kit pinned to commit"
+              },
+              {
+                "link": "l_req",
+                "kind": "request",
+                "label": "request + placeholder"
+              },
+              {
+                "link": "l_creds",
                 "kind": "data",
                 "label": "service + domains"
               },
               {
-                "link": "l7",
+                "link": "l_key",
+                "kind": "data",
+                "label": "real key"
+              },
+              {
+                "link": "l_prov",
+                "kind": "request",
+                "label": "key to approved host"
+              },
+              {
+                "link": "l_atk",
                 "kind": "blocked",
-                "label": "key not injected"
+                "label": "domain not approved"
               }
             ],
             "badges": [
               {
                 "on": "proxy",
-                "text": "sbx 0.55.0",
+                "text": "sbx 0.55.0: enforces domains",
                 "tone": "ok"
               },
               {
                 "on": "proxy",
-                "text": "CVSS 3.1 8.2 · 4.0 6.9/5.6",
+                "text": "harness: service + host + version",
                 "tone": "info"
               },
               {
                 "on": "creds",
-                "text": "review the domains",
+                "text": "review your approvals",
                 "tone": "warn"
               },
               {
                 "on": "kit",
-                "text": "pin to a commit",
+                "text": "pinned to a commit",
                 "tone": "info"
               },
               {
                 "on": "secret",
-                "text": "rotate if kit changed",
-                "tone": "warn"
+                "text": "one key per sandbox, rotate",
+                "tone": "info"
               }
             ]
           },
           {
-            "section": 6,
-            "caption": "In the teaching model (not Docker's code), consent creates an immutable Approval with service, allowed_hosts and kit_digest. The service name is used only to look up the record, not to authorize.",
+            "section": 4,
+            "caption": "On consent, an immutable Approval is stored with service, allowed_hosts and kit_digest. APPROVALS (which simulates credentials.yaml) holds no secrets: the real key stays separate from the decision.",
             "status": [
               {
                 "id": "user",
@@ -1927,24 +2025,24 @@
                 "status": "active"
               },
               {
-                "id": "kit",
-                "status": "active"
+                "id": "secret",
+                "status": "safe"
               },
               {
                 "id": "proxy",
-                "status": "active"
+                "status": "idle"
               },
               {
                 "id": "vm",
-                "status": "idle"
+                "status": "dim"
               },
               {
-                "id": "secret",
-                "status": "idle"
+                "id": "kit",
+                "status": "dim"
               },
               {
-                "id": "api",
-                "status": "active"
+                "id": "provider",
+                "status": "dim"
               },
               {
                 "id": "attacker",
@@ -1953,14 +2051,9 @@
             ],
             "flows": [
               {
-                "link": "l1",
+                "link": "l_user",
                 "kind": "data",
-                "label": "Approval (frozen)"
-              },
-              {
-                "link": "l4",
-                "kind": "data",
-                "label": "APPROVALS['llm-provider']"
+                "label": "Approval(frozen=True)"
               }
             ],
             "badges": [
@@ -1970,108 +2063,309 @@
                 "tone": "info"
               },
               {
-                "on": "api",
-                "text": "∈ allowed_hosts",
+                "on": "creds",
+                "text": "allowed_hosts: api.example-llm.com",
                 "tone": "info"
               },
               {
-                "on": "kit",
-                "text": "kit_digest sha256:1111aaaa",
+                "on": "creds",
+                "text": "kit_digest: sha256:1111aaaa",
+                "tone": "info"
+              },
+              {
+                "on": "secret",
+                "text": "absent from APPROVALS",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "may_inject denies by default: any failed check returns False immediately. An approval for the service, an exact host match in allowed_hosts, the approved digest and the https scheme: only when all of them pass does it return True, \"ok\".",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "busy"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "kit",
+                "status": "idle"
+              },
+              {
+                "id": "vm",
+                "status": "active"
+              },
+              {
+                "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "provider",
+                "status": "idle"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_req",
+                "kind": "request",
+                "label": "service, url, kit_digest"
+              },
+              {
+                "link": "l_creds",
+                "kind": "data",
+                "label": "APPROVALS.get(service)"
+              }
+            ],
+            "badges": [
+              {
+                "on": "proxy",
+                "text": "1. approval exists",
                 "tone": "info"
               },
               {
                 "on": "proxy",
-                "text": "name: lookup only",
+                "text": "2. host ∈ allowed_hosts (exact)",
+                "tone": "info"
+              },
+              {
+                "on": "proxy",
+                "text": "3. digest == approved",
+                "tone": "info"
+              },
+              {
+                "on": "proxy",
+                "text": "4. scheme == https",
+                "tone": "info"
+              },
+              {
+                "on": "vm",
+                "text": "declared digest: compute it host-side",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "Three requests for the same llm-provider service: only the first, with an approved domain and digest, gets the key. The other domain and the updated kit both end in BLOCK.",
+            "status": [
+              {
+                "id": "proxy",
+                "status": "safe"
+              },
+              {
+                "id": "vm",
+                "status": "active"
+              },
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
+              {
+                "id": "secret",
+                "status": "safe"
+              },
+              {
+                "id": "provider",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "idle"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_kit",
+                "kind": "data",
+                "label": "case 3: sha256:2222bbbb"
+              },
+              {
+                "link": "l_req",
+                "kind": "request",
+                "label": "llm-provider ×3"
+              },
+              {
+                "link": "l_key",
+                "kind": "data",
+                "label": "case 1 only"
+              },
+              {
+                "link": "l_prov",
+                "kind": "request",
+                "label": "case 1: INJECT"
+              },
+              {
+                "link": "l_atk",
+                "kind": "blocked",
+                "label": "case 2: BLOCK"
+              }
+            ],
+            "badges": [
+              {
+                "on": "provider",
+                "text": "1: INJECT, ok",
+                "tone": "ok"
+              },
+              {
+                "on": "attacker",
+                "text": "2: BLOCK, domain not approved",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "3: BLOCK, kit modified after approval",
                 "tone": "warn"
               }
             ]
           },
           {
             "section": 7,
-            "caption": "Before replacing the placeholder, may_inject checks, in order: an approval exists, the exact host is in allowed_hosts, the kit digest matches the approved one, and the scheme is https. Every branch except the last returns False, so the key leaves only if all checks pass.",
+            "caption": "check_sbx_version.sh checks whether the sbx CLI installed on the host falls within the vulnerable range, comparing versions with sort -V rather than as strings.",
             "status": [
               {
                 "id": "proxy",
-                "status": "safe"
-              },
-              {
-                "id": "creds",
-                "status": "active"
+                "status": "busy"
               },
               {
                 "id": "vm",
-                "status": "active"
+                "status": "dim"
               },
               {
                 "id": "kit",
-                "status": "active"
+                "status": "dim"
+              },
+              {
+                "id": "creds",
+                "status": "dim"
               },
               {
                 "id": "secret",
-                "status": "safe"
+                "status": "dim"
+              },
+              {
+                "id": "provider",
+                "status": "dim"
               },
               {
                 "id": "attacker",
                 "status": "dim"
               },
               {
-                "id": "api",
-                "status": "ok"
-              },
-              {
                 "id": "user",
-                "status": "idle"
-              }
-            ],
-            "flows": [
-              {
-                "link": "l3",
-                "kind": "request",
-                "label": "service, url, kit_digest"
-              },
-              {
-                "link": "l4",
-                "kind": "data",
-                "label": "Approval"
-              },
-              {
-                "link": "l6",
-                "kind": "request",
-                "label": "(True, \"ok\")"
-              },
-              {
-                "link": "l7",
-                "kind": "blocked",
-                "label": "(False, reason)"
+                "status": "dim"
               }
             ],
             "badges": [
               {
                 "on": "proxy",
-                "text": "service → host → digest → https",
+                "text": "VULN_MIN=0.43.0 · FIXED=0.55.0",
                 "tone": "info"
               },
               {
                 "on": "proxy",
-                "text": "fail-closed",
-                "tone": "ok"
+                "text": "vulnerable: ≥0.43.0 and <0.55.0",
+                "tone": "danger"
               },
               {
-                "on": "kit",
-                "text": "digest computed by harness",
-                "tone": "warn"
-              },
-              {
-                "on": "attacker",
-                "text": "hostname ∉ allowed_hosts",
+                "on": "proxy",
+                "text": "sort -V: 0.9.0 < 0.43.0",
                 "tone": "info"
               }
-            ]
+            ],
+            "flows": []
           },
           {
             "section": 8,
-            "caption": "Binding the key to service, destination and version costs confirmation fatigue and requires explicit kit updates. Complementary layers: an egress allowlist independent of the proxy, short-lived credentials, per-sandbox keys and an audit of every injection.",
+            "caption": "The script takes the version from its argument or from sbx version / sbx --version and returns three distinct exit codes.",
             "status": [
+              {
+                "id": "proxy",
+                "status": "busy"
+              },
+              {
+                "id": "vm",
+                "status": "dim"
+              },
+              {
+                "id": "kit",
+                "status": "dim"
+              },
+              {
+                "id": "creds",
+                "status": "dim"
+              },
+              {
+                "id": "secret",
+                "status": "dim"
+              },
+              {
+                "id": "provider",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              }
+            ],
+            "badges": [
+              {
+                "on": "proxy",
+                "text": "exit 0: OK or sbx not installed",
+                "tone": "ok"
+              },
+              {
+                "on": "proxy",
+                "text": "exit 1: vulnerable",
+                "tone": "danger"
+              },
+              {
+                "on": "proxy",
+                "text": "exit 2: version undetermined",
+                "tone": "warn"
+              }
+            ],
+            "flows": []
+          },
+          {
+            "section": 9,
+            "caption": "Every kit update requires fresh consent. Complementary defenses add up: separate, rotated keys, injection logs and outbound network filtering.",
+            "status": [
+              {
+                "id": "kit",
+                "status": "active"
+              },
+              {
+                "id": "user",
+                "status": "active"
+              },
+              {
+                "id": "creds",
+                "status": "active"
+              },
               {
                 "id": "proxy",
                 "status": "safe"
@@ -2081,129 +2375,60 @@
                 "status": "safe"
               },
               {
-                "id": "user",
-                "status": "active"
+                "id": "vm",
+                "status": "safe"
               },
               {
-                "id": "api",
+                "id": "provider",
                 "status": "ok"
               },
               {
                 "id": "attacker",
-                "status": "dim"
-              },
-              {
-                "id": "kit",
-                "status": "active"
-              },
-              {
-                "id": "vm",
-                "status": "idle"
-              },
-              {
-                "id": "creds",
                 "status": "idle"
               }
             ],
             "flows": [
               {
-                "link": "l6",
-                "kind": "request",
-                "label": "short-lived token"
+                "link": "l_kit",
+                "kind": "data",
+                "label": "new kit version"
               },
               {
-                "link": "l7",
+                "link": "l_user",
+                "kind": "data",
+                "label": "fresh consent"
+              },
+              {
+                "link": "l_prov",
+                "kind": "request",
+                "label": "HTTPS, exact host"
+              },
+              {
+                "link": "l_atk",
                 "kind": "blocked",
-                "label": "egress allowlist"
+                "label": "BLOCK"
               }
             ],
             "badges": [
               {
                 "on": "user",
-                "text": "confirmation fatigue risk",
-                "tone": "warn"
-              },
-              {
-                "on": "kit",
-                "text": "pinning also blocks fixes",
-                "tone": "warn"
+                "text": "show what changed",
+                "tone": "info"
               },
               {
                 "on": "proxy",
-                "text": "audit: service, host, digest",
+                "text": "log: service, host, digest, outcome",
                 "tone": "info"
               },
               {
                 "on": "secret",
-                "text": "per-sandbox key",
+                "text": "per sandbox, least privilege, rotation",
                 "tone": "ok"
-              }
-            ]
-          },
-          {
-            "section": 9,
-            "caption": "The three cases in __main__: the legitimate request gets the key, the same service aimed at altro-server.example.net is blocked by domain, and kit sha256:2222bbbb is blocked until new consent is given.",
-            "status": [
-              {
-                "id": "proxy",
-                "status": "safe"
               },
               {
-                "id": "api",
-                "status": "ok"
-              },
-              {
-                "id": "kit",
-                "status": "busy"
-              },
-              {
-                "id": "attacker",
-                "status": "dim"
-              },
-              {
-                "id": "vm",
-                "status": "active"
-              },
-              {
-                "id": "secret",
-                "status": "active"
-              },
-              {
-                "id": "creds",
-                "status": "idle"
-              },
-              {
-                "id": "user",
-                "status": "idle"
-              }
-            ],
-            "flows": [
-              {
-                "link": "l3",
-                "kind": "request",
-                "label": "three test cases"
-              },
-              {
-                "link": "l6",
-                "kind": "request",
-                "label": "INJECT: ok"
-              },
-              {
-                "link": "l7",
-                "kind": "blocked",
-                "label": "BLOCK: domain"
-              }
-            ],
-            "badges": [
-              {
-                "on": "kit",
-                "text": "2222bbbb → new consent",
-                "tone": "warn"
-              },
-              {
-                "on": "proxy",
-                "text": "lines 35-37 only: 3× INJECT",
-                "tone": "danger"
+                "on": "vm",
+                "text": "outbound network filter",
+                "tone": "ok"
               }
             ]
           }
@@ -2211,29 +2436,32 @@
       }
     },
     "figureReview": [
-      "Figura 1 (scene3d, sezione 2): ho cambiato il dettaglio del 'Server diverso' da 'stesso nome di servizio' a 'scelto dal kit aggiornato'. È la richiesta del kit a mantenere il nome del servizio, non il server. Ho cambiato anche la forma da attacker a server, perché nella scena è il destinatario della chiave.",
-      "Figura 1: la didascalia del passo flow ora dice che la richiesta è diretta al server scelto dal kit aggiornato. Prima non si capiva perché il proxy la mandasse al server sbagliato.",
-      "Figura 1: l'ultimo passo, block, ora comincia con 'Dopo la correzione (sbx 0.55.0)', così è chiaro che è il caso dopo la correzione e non il seguito dell'attacco. Ho tolto 'il segnaposto non viene sostituito', che l'articolo non dice: ora dice solo che il proxy non inietta la chiave reale. Ho aggiunto che la correzione non revoca le chiavi già uscite, come scrive l'articolo.",
-      "Figura 1: nel passo highlight sul proxy ho aggiunto 'per il controllo a runtime non è cambiato nulla', che è il motivo dato dall'articolo per cui non compare una nuova conferma. Nella didascalia generale 'destinazione registrata' è diventato 'domini registrati al consenso'.",
-      "Figura 2 (chart, sezione 3): i quattro valori (9.3, 8.2, 6.9, 5.6) sono nell'articolo e vengono dalla sua unica fonte, quindi il grafico resta. Ho corretto la didascalia: l'articolo dice che i punteggi diversi riflettono valutazioni su prerequisiti e impatto, non solo sui prerequisiti. Ho anche aggiunto che CVSS 3.1 e 4.0 usano metriche diverse, perché il grafico a barre li fa sembrare confrontabili.",
-      "Figura 3 (sequence): l'ho spostata dalla sezione 7 alla 9. Mostra i casi di __main__ (righe 58, 60 e 62), le stringhe di output e il confronto con il controllo vulnerabile, tutti contenuti della sezione 'Come provarlo'.",
-      "Figura 3: l'attore '__main__ (proxy)' è diventato '__main__ (al posto del proxy)'. Nel codice è il blocco di test che chiama may_inject, non il proxy.",
-      "Figura 3: l'etichetta di ritorno di Approval ora include anche il campo service. Nella didascalia generale ho precisato che i rifiuti sono valori di ritorno (False, motivo), non eccezioni: il tipo di messaggio error indica solo il blocco. Nel caso 3 ho specificato che il controllo dell'host passa prima che fallisca quello del digest, come nell'ordine del codice.",
-      "Ho ricontrollato le stringhe di output, i numeri di riga e l'ordine delle verifiche (host, digest, schema) con credential_binding.py: corrispondono."
+      "Kept the only figure, the sequence for section 2. It shows a real exchange (consent, request with placeholder, injection) that the text describes but the isometric stage does not split into its steps.",
+      "Message 1: the label 'Consenso: servizio + domini consentiti' made it look as if the user sends the domains to the proxy. Changed it to 'Approva la credenziale per il kit'. The caption now says, as the article does, that the system records service and domains and that the approvals are kept in credentials.yaml.",
+      "Messages 3 and 5: the labels and captions now say what the proxy actually checks. It only checks that an approval exists for the service name, not the destination. Message 3 now explicitly shows the placeholder being replaced with the real key (article, section 1, step 3).",
+      "Message 4: 'altro dominio' became 'altro server', the source's own wording ('indirizzare le richieste verso un altro server').",
+      "Message 5: the caption now uses the article's own phrasing ('passando dal canale previsto per farla uscire'). The 'error' kind stays: technically the forward succeeds, but it is the security failure.",
+      "Figure caption: rewritten as three sentences to make it clearer. The meaning is unchanged and still accurate.",
+      "Considered a chart of the CVSS scores (9.3 → 8.2 in CVSS 3.1; 6.9 from the researcher and 5.6 from Docker in CVSS 4.0) and decided not to add one. The numbers are in the source, but they come from two different scales, one of them is a figure the researcher later corrected, and the article already lists all four clearly. Putting them side by side in bars would suggest a comparison that doesn't hold.",
+      "Considered a sequence for may_inject (section 5/6) and decided against it. It is local function logic, not a protocol exchange, and the three cases are already in the code and the expected output."
+    ],
+    "stageReview": [
+      "Layout: attacker spostato da (4,3) a (4,2), più vicino al proxy; nessun incrocio tra i link.",
+      "Kit: detail neutro ('approvato, versione/digest'), perché nella sezione 2 il kit diventa malevolo.",
+      "Sezione 0: l'articolo dice che 'nessuno l'ha dovuta bucare', non che la VM ha resistito a un attacco. Ho corretto la caption e aggiunto la data della fix (30 nov) al badge.",
+      "Sezione 1: tolta l'intestazione 'Authorization', che l'articolo non nomina. Ora i flow sono 'richiesta + segnaposto' e 'richiesta + chiave reale'. Il flow creds→proxy porta le 'approvazioni registrate'; la domanda 'posso iniettare la chiave?' è diventata un badge sul proxy.",
+      "Sezione 2: il flow non usa più 'service: llm-provider', che viene dal codice d'esempio; ora dice 'servizio approvato, altro host'. Badge CVSS completato (9.3→8.2 in 3.1; 6.9 ricercatore / 5.6 Docker in 4.0) e spostato dal server attaccante al proxy. Aggiunto 'nessuna nuova conferma' sull'utente.",
+      "Sezione 3: separata la fix di sbx 0.55.0 (verifica i domini) dal modello generale dell'harness (servizio + host + versione). Prima il badge lasciava intendere che sbx controllasse anche il digest. Aggiunti i flow per la revisione delle approvazioni, il kit fissato a un commit e la chiave reale.",
+      "Sezione 4: chiarito che APPROVALS simula credentials.yaml; il badge usa il nome del campo allowed_hosts.",
+      "Sezione 5: aggiunto che ogni controllo fallito restituisce subito False. L'avviso sul digest ora è sulla VM ('digest dichiarato: calcolarlo lato host'), perché il digest arriva dal chiamante dentro la sandbox. L'ordine dei 4 controlli corrisponde alle righe 35-50 del codice.",
+      "Sezione 6: il server attaccante non è più 'safe' ma 'idle'. Il badge del caso 2 ora ha tono ok perché il blocco è l'esito corretto. Il caso 3 è spostato dal provider al proxy: la richiesta non arriva mai al provider. Aggiunto il flow del kit sha256:2222bbbb e la chiave 'solo caso 1'.",
+      "Sezione 7: unificati VULN_MIN e FIXED in un solo badge e aggiunto l'esempio di sort -V citato nel testo (0.9.0 < 0.43.0).",
+      "Sezione 9: badge della chiave allineato al testo (minimi permessi); il server attaccante passa da 'dim' a 'idle', coerente col flow bloccato.",
+      "Verificato: i numeri di riga citati dall'articolo (35-37, 40-42, 45-46, 49-50 nello script Python; 23-24, 26-29, 30-32, 35-38, 42-53 nello script Bash) corrispondono al codice."
     ],
     "safety": {
       "safe": true,
       "issues": []
-    },
-    "stageReview": [
-      "Sezione 0: aggiunto il flusso d'attacco su l2 (aggiornamento malevolo del kit), che è il vettore citato nel testo. Nella didascalia ora ci sono anche la data della correzione (30 novembre) e la versione corretta. Il badge del kit diventa 'già approvato', perché l'aggiornamento malevolo è già indicato dal flusso.",
-      "Sezioni 2 e 3: l'etichetta 'llm-provider → altro server' usava il nome del modello Python, che il testo di quelle sezioni non nomina (descrivono Docker). L'ho sostituita con 'segnaposto → altro server'.",
-      "Sezione 3: 'dominio non approvato' è il messaggio di may_inject, non il comportamento descritto per sbx 0.55.0. Ora il flusso bloccato dice 'chiave non iniettata'. Il badge CVSS stava sull'altro server, dove si leggeva male. L'ho spostato sul proxy con le versioni esplicite (3.1 8.2, era 9.3; 4.0 6.9 ricercatore / 5.6 Docker). Ho aggiunto 'rivedere i domini' su credentials.yaml. La rotazione è limitata ai kit cambiati, come dice l'articolo. Le chiavi separate per sandbox sono ora nella didascalia.",
-      "Sezione 6: il badge 'allowed_hosts' sull'API era ambiguo e diventa '∈ allowed_hosts'. Il proxy è attivo perché la ricerca APPROVALS['llm-provider'] arriva a lui. Ho aggiunto il badge 'nome: solo per trovare', che riprende il punto chiave della sezione (trovare il record e autorizzare sono due passi distinti).",
-      "Sezione 7: tolto il flusso 'digest calcolato dall'harness' su kit→VM. Il calcolo avviene sull'host, non lungo quel link, e nel modello il digest è un parametro passato dal chiamante. Ora è un badge di avvertimento sul kit. Aggiunto l'esito positivo (True, \"ok\") su l6, accanto al ramo (False, motivo). Il badge del proxy ora elenca l'ordine reale del codice: servizio → host → digest → https. Il badge sull'altro server dice il motivo concreto del blocco: hostname ∉ allowed_hosts.",
-      "Sezione 8: nella didascalia ci sono ora anche i costi della sezione (fatica da conferma, pinning). Aggiunto il badge 'pinning blocca anche fix' sul kit. L'allowlist di egress resta mostrata come blocco su l7: è un'approssimazione, perché nel testo è un controllo di rete indipendente dal proxy e il diagramma non ha un componente firewall.",
-      "Sezione 9: il badge del kit ora riporta l'esito esatto del terzo caso ('richiedere nuovo consenso'). Le sezioni 4 e 5, sullo script bash, non hanno uno stato proprio: lo script controlla solo la versione di sbx e non tocca i flussi del diagramma. Lì resta visibile lo stato della sezione 3 (correzione in 0.55.0), che è coerente.",
-      "Componenti e layout: invariati, tranne il dettaglio del proxy ('sostituisce il segnaposto'). Il flusso va da sinistra a destra e i link non si incrociano."
-    ]
+    }
   }
 }
