@@ -55,6 +55,8 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
       </a>
       <Backdrop />
       {/* the card window, fixed: rounded border, the three buttons, nothing visible outside it */}
+      <div className="edge edge-top" aria-hidden />
+      <div className="edge edge-bottom" aria-hidden />
       <div className="window-frame" aria-hidden>
         <i />
         <i />

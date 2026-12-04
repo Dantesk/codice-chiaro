@@ -23,6 +23,8 @@ export default function GlobalNotFound() {
     <html lang="it" className={`${inter.variable} ${mono.variable}`}>
       <body>
         <Backdrop />
+        <div className="edge edge-top" aria-hidden />
+        <div className="edge edge-bottom" aria-hidden />
         <div className="window-frame" aria-hidden>
           <i />
           <i />
