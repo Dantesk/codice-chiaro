@@ -36,26 +36,147 @@
       "value": "77"
     },
     {
-      "type": "diagram",
+      "type": "iso",
       "kicker": "IL MECCANISMO",
-      "items": [
-        {
-          "label": "Interfaccia esposta",
-          "detail": "Control API raggiungibile da internet"
-        },
-        {
-          "label": "Provider sostituito",
-          "detail": "Agente puntato a un finto LLM"
-        },
-        {
-          "label": "Sessione intercettata",
-          "detail": "Letture, scritture e comandi visibili"
-        },
-        {
-          "label": "Credenziali raccolte",
-          "detail": "77 segreti, poi tracce rimosse"
-        }
-      ]
+      "iso": {
+        "components": [
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Attaccante",
+            "detail": "Nessun exploit",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "control",
+            "kind": "api",
+            "label": "Control API",
+            "detail": "Esposta su internet",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Coding agent",
+            "detail": "Provider ripuntato",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "secrets",
+            "kind": "secret",
+            "label": "Credenziali",
+            "detail": "Lette dall'agente",
+            "x": 2,
+            "y": 2
+          },
+          {
+            "id": "realllm",
+            "kind": "cloud",
+            "label": "Provider LLM",
+            "detail": "Non più usato",
+            "x": 3,
+            "y": 0
+          },
+          {
+            "id": "fakellm",
+            "kind": "server",
+            "label": "Finto LLM",
+            "detail": "Dell'attaccante",
+            "x": 3,
+            "y": 1
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "attacker",
+            "to": "control"
+          },
+          {
+            "id": "l2",
+            "from": "control",
+            "to": "agent"
+          },
+          {
+            "id": "l3",
+            "from": "secrets",
+            "to": "agent"
+          },
+          {
+            "id": "l4",
+            "from": "agent",
+            "to": "realllm"
+          },
+          {
+            "id": "l5",
+            "from": "agent",
+            "to": "fakellm"
+          }
+        ],
+        "status": [
+          {
+            "id": "attacker",
+            "status": "danger"
+          },
+          {
+            "id": "control",
+            "status": "danger"
+          },
+          {
+            "id": "agent",
+            "status": "busy"
+          },
+          {
+            "id": "secrets",
+            "status": "active"
+          },
+          {
+            "id": "realllm",
+            "status": "dim"
+          },
+          {
+            "id": "fakellm",
+            "status": "danger"
+          }
+        ],
+        "flows": [
+          {
+            "link": "l1",
+            "kind": "attack",
+            "label": "Sostituisce il provider"
+          },
+          {
+            "link": "l3",
+            "kind": "data",
+            "label": "Segreti letti"
+          },
+          {
+            "link": "l5",
+            "kind": "leak",
+            "label": "Letture, scritture, comandi"
+          }
+        ],
+        "badges": [
+          {
+            "on": "control",
+            "text": "Raggiungibile da internet",
+            "tone": "warn"
+          },
+          {
+            "on": "fakellm",
+            "text": "77 segreti raccolti",
+            "tone": "danger"
+          },
+          {
+            "on": "fakellm",
+            "text": "Poi tracce rimosse",
+            "tone": "info"
+          }
+        ]
+      }
     },
     {
       "type": "code",
@@ -107,7 +228,7 @@
   ],
   "it": {
     "title": "5 errori che rendono hackerabile il tuo coding agent",
-    "excerpt": "Infrawatch ha trovato 77 credenziali raccolte da coding agent esposti su internet, che gli attaccanti avevano ripuntato verso un finto provider LLM. Ecco 5 controlli sul setup che chiudono le stesse falle.",
+    "excerpt": "Un report di Infrawatch descrive come un attaccante abbia raccolto 77 credenziali da coding agent esposti, usando l'interfaccia di controllo degli agenti stessi. Ecco 5 errori di configurazione da verificare nel tuo setup, con le correzioni per Claude Code e Codex.",
     "text": "77 credenziali raccolte da coding agent lasciati esposti su internet. L'attaccante non ha avuto bisogno di exploit sofisticati: ha usato l'interfaccia di controllo dell'agente stesso.\n\nLo descrive Infrawatch nel suo report su 128 intrusioni assistite da AI, ripreso da GBHackers il 30 novembre. L'agente veniva ripuntato verso un finto provider LLM, così tutto ciò che leggeva, scriveva o eseguiva passava dall'attaccante.\n\nIn un altro caso l'agente di una fintech ha approvato da solo un tool malevolo comparso sul suo endpoint MCP (Model Context Protocol, il protocollo con cui gli agenti usano tool esterni).\n\nDopo il report ho ripassato il mio setup su 5 punti:\n\n1. Endpoint di controllo o MCP raggiungibili dalla rete → bind su localhost, accesso via VPN/SSH, autenticazione sempre.\n\n2. API key in chiaro nel .env che l'agente legge → secret manager e regole deny sui file sensibili.\n\n3. Token passati come argomenti CLI, che finiscono nella shell history → da Claude Code 2.1.327 `claude mcp add-json <nome> -` legge la config da stdin.\n\n4. Tool approvati in automatico → allowlist esplicita. Dalla 2.1.328, su Bedrock, Google Cloud e Foundry le sessioni senza permission mode partono in auto mode. Se vuoi le conferme, imposta permissions.defaultMode.\n\n5. Agente fuori da container o VM, con traffico in uscita libero → sandbox e allowlist delle destinazioni. Su Codex usa almeno la 0.170.0, che corregge i thread figli che perdevano le restrizioni della sandbox.\n\nLo script di audit per questi 5 punti è su GitHub.\n\nL'agente ha i tuoi permessi. Trattalo come un collega appena arrivato, non come un admin.\n\nQuale dei 5 è il più difficile da far rispettare nel vostro team?",
     "slides": [
       {
@@ -123,25 +244,7 @@
       {
         "heading": "Come viene **dirottato** l'agente",
         "body": "Nessun exploit: basta un'interfaccia di controllo esposta per far passare tutto il traffico dell'agente dall'attaccante.",
-        "kicker": "IL MECCANISMO",
-        "items": [
-          {
-            "label": "Interfaccia esposta",
-            "detail": "Control API raggiungibile da internet"
-          },
-          {
-            "label": "Provider sostituito",
-            "detail": "Agente puntato a un finto LLM"
-          },
-          {
-            "label": "Sessione intercettata",
-            "detail": "Letture, scritture e comandi visibili"
-          },
-          {
-            "label": "Credenziali raccolte",
-            "detail": "77 segreti, poi tracce rimosse"
-          }
-        ]
+        "kicker": "IL MECCANISMO"
       },
       {
         "heading": "Niente segreti, niente **auto-approve**",
@@ -192,8 +295,8 @@
   },
   "en": {
     "title": "5 mistakes that make your coding agent hackable",
-    "excerpt": "Infrawatch found 77 credentials harvested from internet-exposed coding agents that attackers had redirected to a fake LLM provider. These are 5 setup checks that close the same gaps.",
-    "text": "77 credentials harvested from coding agents left exposed on the internet. The attacker didn't need sophisticated exploits: they used the agent's own control interface.\n\nInfrawatch describes this in its report on 128 AI-assisted intrusions, covered by GBHackers on November 30. The agent was redirected to a fake LLM provider, so everything it read, wrote or executed passed through the attacker.\n\nIn another case, a fintech's agent approved a malicious tool on its own after the tool appeared on its MCP (Model Context Protocol, the protocol agents use to call external tools) endpoint.\n\nAfter reading the report, I reviewed my own setup against 5 points:\n\n1. Control or MCP endpoints reachable from the network → bind to localhost, access via VPN/SSH, always require authentication.\n\n2. Plaintext API keys in a .env file the agent reads → use a secret manager and deny rules on sensitive files.\n\n3. Tokens passed as CLI arguments, which end up in shell history → since Claude Code 2.1.327, `claude mcp add-json <nome> -` reads the config from stdin.\n\n4. Tools approved automatically → use an explicit allowlist. Since 2.1.328, on Bedrock, Google Cloud and Foundry, sessions without a permission mode start in auto mode. If you want confirmation prompts, set permissions.defaultMode.\n\n5. Agent running outside a container or VM, with unrestricted outbound traffic → use a sandbox and an allowlist of destinations. On Codex, use at least 0.170.0, which fixes child threads that lost the sandbox restrictions.\n\nThe audit script for these 5 points is on GitHub.\n\nThe agent has your permissions. Treat it like a new colleague, not an admin.\n\nWhich of the 5 is hardest to enforce on your team?",
+    "excerpt": "An Infrawatch report describes attackers harvesting 77 credentials from exposed coding agents by using the agents' own control interfaces. Here are five configuration mistakes to check in your own setup, with fixes for Claude Code and Codex.",
+    "text": "77 credentials harvested from coding agents left exposed on the internet. The attacker didn't need any sophisticated exploit: they used the agent's own control interface.\n\nInfrawatch describes this in its report on 128 AI-assisted intrusions, covered by GBHackers on November 30. The agent was repointed to a fake LLM provider, so everything it read, wrote or executed went through the attacker.\n\nIn another case, a fintech's agent approved a malicious tool on its own after the tool appeared on its MCP endpoint (Model Context Protocol, the protocol agents use to call external tools).\n\nAfter reading the report, I reviewed my own setup against 5 points:\n\n1. Control or MCP endpoints reachable from the network → bind to localhost, access through VPN/SSH, always require authentication.\n\n2. Plaintext API keys in a .env file the agent reads → use a secret manager and deny rules on sensitive files.\n\n3. Tokens passed as CLI arguments, where they end up in shell history → since Claude Code 2.1.327, `claude mcp add-json <nome> -` reads the config from stdin.\n\n4. Tools approved automatically → use an explicit allowlist. Since 2.1.328, on Bedrock, Google Cloud and Foundry, sessions without a permission mode start in auto mode. If you want confirmation prompts, set permissions.defaultMode.\n\n5. Agent running outside a container or VM, with unrestricted outbound traffic → sandbox it and allowlist its destinations. On Codex, use at least 0.170.0, which fixes child threads losing the sandbox restrictions.\n\nThe audit script for these 5 points is on GitHub.\n\nYour agent runs with your permissions. Treat it like a new colleague, not like an admin.\n\nWhich of the 5 is the hardest to enforce on your team?",
     "slides": [
       {
         "heading": "5 mistakes that make your coding agent **hackable**",
@@ -202,35 +305,17 @@
       },
       {
         "heading": "Credentials stolen from **exposed agents**",
-        "body": "Harvested from internet-reachable coding agents redirected to a fake LLM provider (Infrawatch, November 2026).",
+        "body": "Harvested from internet-reachable coding agents that were repointed to a fake LLM provider (Infrawatch, November 2026).",
         "kicker": "INFRAWATCH"
       },
       {
         "heading": "How the agent gets **hijacked**",
-        "body": "No exploit needed: one exposed control interface is enough to route all of the agent's traffic through the attacker.",
-        "kicker": "THE MECHANISM",
-        "items": [
-          {
-            "label": "Exposed interface",
-            "detail": "Control API reachable from the internet"
-          },
-          {
-            "label": "Provider swapped",
-            "detail": "Agent pointed at a fake LLM"
-          },
-          {
-            "label": "Session intercepted",
-            "detail": "Reads, writes and commands visible"
-          },
-          {
-            "label": "Credentials harvested",
-            "detail": "77 secrets, then traces wiped"
-          }
-        ]
+        "body": "No exploit needed: an exposed control interface is enough to route all of the agent's traffic through the attacker.",
+        "kicker": "THE MECHANISM"
       },
       {
         "heading": "No secrets, no **auto-approve**",
-        "body": "Claude Code settings: explicit-confirmation mode and read access denied on files containing secrets.",
+        "body": "Claude Code settings: a mode that requires explicit confirmation, and read access denied on files containing secrets.",
         "kicker": "CONFIG"
       },
       {
@@ -239,7 +324,7 @@
         "items": [
           {
             "label": "Endpoints on localhost",
-            "detail": "MCP and control API never public"
+            "detail": "MCP and control APIs never public"
           },
           {
             "label": "Secrets out of .env",
@@ -260,18 +345,18 @@
         ]
       },
       {
-        "heading": "Save for your next **setup**",
+        "heading": "Save it for your next **setup**",
         "body": ""
       }
     ],
     "examples": [
       {
         "title": "Local audit of an AI coding agent setup (5 checks)",
-        "description": "A read-only bash script that checks the 5 points from the post: services listening on all interfaces, readable .env files in the project, tokens in shell history (it shows only the file and line number, never the value), minimum Claude Code and Codex versions, and whether a container is present. Run it from the project root with `bash audit_agent_setup.sh .` and review the [ATTENZIONE] lines."
+        "description": "A read-only bash script that checks the 5 points from the post: services listening on all interfaces, readable .env files in the project, tokens in shell history (it reports only the file and line number, never the value), minimum Claude Code and Codex versions, and whether a container is present. Run it from the project root with `bash audit_agent_setup.sh .` and review the [ATTENZIONE] lines."
       },
       {
         "title": "Project settings for Claude Code: explicit confirmations, secrets excluded",
-        "description": "A sample .claude/settings.json that sets confirmation mode (so the session doesn't start in auto mode by default), denies reads of .env files and secrets folders, and asks for confirmation before network commands. Remove the comments before saving it as settings.json, and check the keys against the docs for your version. Then run /status to see whether any rule is being ignored."
+        "description": "An example .claude/settings.json that sets a confirmation-required mode (so the session doesn't start in auto mode by default), denies read access to .env and secrets folders, and requires confirmation for network commands. Remove the comments before saving it as settings.json and check the keys against the documentation for your version; then run /status to see whether any rule is being ignored."
       }
     ]
   },
@@ -286,5 +371,2095 @@
       "language": "json",
       "code": "// .claude/settings.json (commented example: remove the comments before use)\n// Goal: no implicit approvals, no secrets readable by the agent.\n{\n  \"permissions\": {\n    // Explicit mode: the agent asks for confirmation for actions not in the allowlist.\n    // Setting it prevents the session from starting in auto mode on providers where that is the default.\n    \"defaultMode\": \"default\",\n\n    // Minimal allowlist: only read-only commands and the project's tests.\n    \"allow\": [\n      \"Bash(git status)\",\n      \"Bash(git diff:*)\",\n      \"Bash(npm test:*)\"\n    ],\n\n    // Always ask for confirmation for network or publishing operations.\n    \"ask\": [\n      \"Bash(curl:*)\",\n      \"Bash(git push:*)\",\n      \"WebFetch\"\n    ],\n\n    // Read access denied to files and folders containing secrets.\n    \"deny\": [\n      \"Read(./.env)\",\n      \"Read(./.env.*)\",\n      \"Read(./secrets/**)\",\n      \"Read(./**/*.pem)\"\n    ]\n  }\n}\n"
     }
-  ]
+  ],
+  "article": {
+    "category": "ai-security",
+    "tags": [
+      "ai-coding-agents",
+      "mcp",
+      "claude-code",
+      "secrets-management",
+      "sandboxing",
+      "security-audit"
+    ],
+    "level": "intermediate",
+    "readingMinutes": 13,
+    "it": {
+      "title": "Coding agent esposti: 5 errori che li rendono dirottabili e come verificarli con uno script",
+      "subtitle": "Dal report di Infrawatch sulle intrusioni assistite da AI, cinque controlli pratici sul setup del tuo agente e uno script di audit in sola lettura che li verifica.",
+      "tldr": [
+        "Infrawatch descrive coding agent esposti su internet e ripuntati verso un finto provider LLM: senza exploit, solo con l'interfaccia di controllo dell'agente, sono state raccolte 77 credenziali.",
+        "Le cause sono cinque errori di configurazione: endpoint raggiungibili dalla rete, segreti leggibili, token nella shell history, tool approvati in automatico, agente senza sandbox né limiti sul traffico in uscita.",
+        "Uno script bash in sola lettura e un `.claude/settings.json` di esempio aiutano a controllare e correggere questi punti. Vanno capiti e adattati, non copiati così come sono."
+      ],
+      "sections": [
+        {
+          "heading": "Cosa è successo e perché ti riguarda",
+          "body": "Infrawatch ha pubblicato un report su **128 intrusioni assistite da AI**, ripreso da GBHackers il 30 novembre 2026. Il caso che ha fatto più rumore non richiede tecniche sofisticate. Alcuni coding agent erano raggiungibili da internet e chi li ha trovati ha usato la loro **interfaccia di controllo** per ripuntarli verso un finto provider LLM. Da quel momento tutto quello che l'agente leggeva, scriveva o eseguiva passava dall'attaccante. Il risultato è stato di **77 credenziali** raccolte dai sistemi compromessi.\n\nIl report descrive anche un secondo episodio. L'agente di una fintech ha approvato da solo un tool malevolo comparso sul suo endpoint MCP (Model Context Protocol, il protocollo con cui gli agenti si collegano a tool esterni). Nessuno ha cliccato \"consenti\": la configurazione lo permetteva già.\n\nIn nessuno dei due casi è stata sfruttata una vulnerabilità del modello. Gli attaccanti hanno usato **funzionalità legittime** di un software che girava con troppi permessi, troppa visibilità di rete e nessun punto di controllo umano. Per questo il tema riguarda chiunque usi Claude Code, Codex o strumenti simili sulla propria macchina o in CI, non solo chi si occupa di sicurezza AI.\n\nUn coding agent agisce con le tue credenziali: legge i tuoi file, usa i tuoi token e lancia comandi nella tua shell. In questo articolo vediamo come funziona il meccanismo, dove si rompe e come controllarlo con uno script di audit."
+        },
+        {
+          "heading": "Come funziona davvero un coding agent",
+          "body": "Per capire l'attacco bisogna sapere cosa fa un agente a ogni passo. Il ciclo, semplificato, è questo:\n\n1. **Raccolta del contesto**: l'agente legge file del progetto, output di comandi e risultati dei tool.\n2. **Chiamata al provider LLM**: tutto quel contesto viene inviato a un endpoint, quello di Anthropic, di OpenAI o di un cloud provider come Bedrock, Google Cloud o Foundry.\n3. **Risposta del modello**: il provider restituisce testo e, soprattutto, **richieste di tool call**, per esempio \"esegui questo comando\" o \"modifica questo file\".\n4. **Esecuzione**: l'agente esegue le tool call, direttamente o dopo una conferma secondo la modalità di permessi, e il ciclo ricomincia.\n\nDue conseguenze sono importanti.\n\n- **Il provider vede tutto.** Ogni file letto e ogni output di comando finisce nel prompt. Se nel progetto c'è un `.env` e l'agente lo legge, il suo contenuto viaggia verso l'endpoint configurato.\n- **Il provider decide cosa fare.** Le tool call nascono dalla risposta del modello. Chi controlla l'endpoint controlla anche le azioni proposte all'agente.\n\nMCP aggiunge un altro livello. Un server MCP espone un elenco di tool che il client scopre a runtime. Se quell'elenco cambia, cioè se compare un tool nuovo, il client lo vede alla connessione successiva. Il controllo su quale tool può essere usato e con quali conferme spetta al client e alla sua configurazione dei permessi."
+        },
+        {
+          "heading": "Dove si rompe: interfaccia di controllo e approvazioni implicite",
+          "body": "Ora il meccanismo dell'incidente è chiaro, ed è descritto qui solo per capire cosa proteggere.\n\n**Dirottamento del provider.** Se l'interfaccia di controllo di un agente, cioè l'API o il pannello che ne cambia la configurazione, è raggiungibile dalla rete senza autenticazione, chiunque la trovi può modificare l'endpoint del provider. L'agente continua a lavorare normalmente, ma il suo \"cervello\" è ora un server di terzi. Quel server riceve il contesto, quindi file, output e segreti letti, e può restituire tool call a piacere. Non serve un exploit, basta la configurazione.\n\n**Tool MCP non verificati.** Nel caso della fintech il punto debole era l'approvazione automatica. Un nuovo tool compare sull'endpoint MCP e l'agente, configurato per non chiedere conferma, lo usa. Il modello non può sapere se un tool è legittimo: vede solo un nome e una descrizione.\n\nA questi si aggiungono tre fattori che amplificano il danno:\n\n- **segreti in chiaro** nei file che l'agente legge abitualmente;\n- **token passati come argomenti CLI**, che restano nella shell history e possono essere letti da qualunque processo con i tuoi permessi, agente compreso;\n- **nessun isolamento**: l'agente gira sull'host, con accesso al filesystem dell'utente e traffico in uscita libero verso qualsiasi destinazione.\n\nNessuno di questi errori è grave preso da solo. Insieme trasformano un'interfaccia esposta in una fuga di credenziali."
+        },
+        {
+          "heading": "La soluzione: cinque controlli",
+          "body": "La risposta non è un singolo prodotto ma cinque abitudini di configurazione. Ognuna toglie un pezzo alla catena descritta sopra.\n\n1. **Endpoint di controllo e MCP mai pubblici.** Bind su `127.0.0.1` o `::1`, accesso remoto solo tramite VPN o tunnel SSH, autenticazione sempre attiva, anche in locale.\n2. **Segreti fuori dalla portata dell'agente.** Usa un secret manager al posto del `.env` in chiaro, e regole `deny` sui file sensibili come difesa aggiuntiva.\n3. **Token mai come argomenti CLI.** Da Claude Code **2.1.327** il comando `claude mcp add-json <nome> -` legge la configurazione da stdin, così il token non finisce nella history.\n4. **Niente approvazioni automatiche.** Usa un'allowlist esplicita dei tool e dei comandi consentiti. Attenzione a una novità: dalla **2.1.328**, su Bedrock, Google Cloud e Foundry, le sessioni avviate senza una permission mode partono in **auto mode**. Se vuoi le conferme, imposta `permissions.defaultMode` esplicitamente.\n5. **Sandbox ed egress limitato.** Fai girare l'agente in un container o in una VM, con il traffico in uscita ristretto a un'allowlist di destinazioni. Su Codex usa almeno la **0.170.0**, che corregge un problema per cui i thread figli perdevano le restrizioni della sandbox.\n\nUn buon modello mentale: **tratta l'agente come un collega appena arrivato, non come un admin**. Gli dai accesso a ciò che serve per il lavoro di oggi, gli chiedi conferma per le operazioni irreversibili e non gli lasci le chiavi di produzione sulla scrivania.\n\nPer verificare questi punti sul proprio setup c'è uno script di audit, che leggiamo blocco per blocco nelle prossime sezioni."
+        },
+        {
+          "heading": "Lo script di audit: impostazione e funzioni di supporto",
+          "body": "`audit_agent_setup.sh` è uno script bash **in sola lettura**: non modifica nulla e, come dice l'intestazione, non stampa mai il valore di un segreto. Si lancia dalla root del progetto con `bash audit_agent_setup.sh .`.\n\nAlcune scelte di questo blocco meritano una spiegazione.\n\n- **`set -u` senza `set -e`.** `set -u` fa fallire lo script se si usa una variabile non definita, utile per evitare controlli che passano \"per sbaglio\" su stringhe vuote. `set -e` è assente di proposito: molti controlli usano comandi che possono restituire un codice diverso da zero in casi normali, per esempio `grep` senza match o `ss` non installato, e un audit deve arrivare in fondo anche se un singolo controllo non si può fare.\n- **`PROJECT_DIR=\"${1:-.}\"`**: la directory da analizzare è il primo argomento, oppure quella corrente.\n- **Tre funzioni di output** (`ok`, `warn`, `info`) con prefissi allineati. Solo `warn` incrementa il contatore `WARN`, stampato alla fine. `info` serve per i controlli saltati: un controllo che non si è potuto fare non deve sembrare superato.\n- **`version_ge`** confronta due versioni semver con `sort -V`. Mette le due stringhe in un elenco, lo ordina per versione e verifica che la più piccola sia quella minima richiesta. È più affidabile di un confronto tra stringhe, dove `2.1.40` risulterebbe maggiore di `2.1.327`. Verifica però che il `sort` del tuo sistema supporti l'opzione `-V`: se non la supporta, i controlli di versione vanno adattati.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 7,
+            "to": 18,
+            "note": "set -u senza -e, il contatore WARN incrementato solo da warn() e il confronto di versioni con sort -V"
+          }
+        },
+        {
+          "heading": "Controllo 1: chi ascolta su tutte le interfacce",
+          "body": "Il primo controllo copre l'errore all'origine dell'incidente: un servizio raggiungibile dall'esterno.\n\nLo script cerca un comando disponibile. Su Linux usa `ss -ltnpH` (socket TCP in ascolto, numerici, con il processo, senza intestazione) e tiene la colonna dell'indirizzo locale (`$4`) e quella del processo (`$6`). Su macOS, dove `ss` non c'è, ripiega su `lsof -nP -iTCP -sTCP:LISTEN` e prende il nome della connessione (`$9`) e il comando (`$1`). Se mancano entrambi, il controllo viene **dichiarato saltato** con `info`, non segnato come superato.\n\nLa riga 31 contiene il filtro vero e proprio. Conserva solo gli indirizzi che iniziano con `0.0.0.0`, `*`, `[::]` o `:::`, cioè i modi in cui i due strumenti mostrano un bind su tutte le interfacce. Il `|| true` evita che un `grep` senza risultati venga trattato come errore.\n\nCosa tenere presente:\n\n- Il controllo **non sa quali processi sono agenti**. Elenca tutto ciò che ascolta su tutte le interfacce e chiede a te di verificare, come dice il messaggio di `warn`. Un database locale esposto non è un server MCP, ma è comunque un'informazione utile.\n- Senza privilegi elevati, `ss -p` e `lsof` possono non mostrare i processi di altri utenti. Lo script è pensato per controllare **il tuo** setup, non per fare inventario di un server condiviso.\n- Un bind su `127.0.0.1` non sostituisce l'autenticazione. Altri processi locali, compreso l'agente stesso, possono raggiungerlo comunque.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 20,
+            "to": 37,
+            "note": "ss con fallback su lsof, controllo saltato dichiarato con info e filtro regex sugli indirizzi wildcard alla riga 31"
+          }
+        },
+        {
+          "heading": "Controlli 2 e 3: segreti nel progetto e token nella history",
+          "body": "**Controllo 2: file sensibili nella cartella di lavoro.** Il `find` delle righe 42-43 cerca fino a quattro livelli di profondità i file `.env`, `.env.*`, i certificati e le chiavi `*.pem` e le chiavi `id_rsa*`. Esclude `node_modules`, perché sarebbe solo rumore, e i file `*.example`, che per convenzione contengono segnaposto. Un `.env.sample` verrebbe invece segnalato: se nel tuo team usate altre convenzioni, aggiorna l'esclusione.\n\nSubito dopo, righe 52-61, lo script guarda `.claude/settings.json` e controlla che contenga una sezione `\"deny\"`. È un controllo **deliberatamente grezzo**: verifica che la chiave esista, non che le regole coprano davvero i tuoi file. Non considera nemmeno le impostazioni utente o i file di settings locali. Va letto come un promemoria, non come una garanzia.\n\n**Controllo 3: token nella shell history.** Qui la regola principale è non stampare mai il segreto. La riga 66 definisce pattern tipici di token: prefissi di chiavi API, token GitHub, access key AWS, token Slack, opzioni `--token` e header `Authorization: Bearer`. La riga 69 fa tre cose in sequenza:\n\n- `grep -nE` trova le righe che corrispondono e le prefissa con il numero di riga;\n- `cut -d: -f1` **tiene solo il numero di riga** e scarta tutto il resto, valore compreso;\n- `tr '\\n' ' '` mette i numeri su una sola riga.\n\nCosì l'output dell'audit si può incollare in un ticket o in una chat senza far uscire il segreto una seconda volta. Lo script controlla le history di bash, zsh e fish e salta quelle che non esistono.\n\nIl messaggio della riga 72 indica l'ordine giusto: prima **ruota il token**, perché se è finito nella history va considerato esposto, poi ripulisci le righe e d'ora in poi passa la configurazione via stdin con `claude mcp add-json <nome> - < config.json`. I pattern producono anche falsi positivi: ogni riga segnalata va controllata a mano.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 40,
+            "to": 76,
+            "note": "esclusioni del find, controllo volutamente grezzo su \"deny\" e il cut alla riga 69 che stampa solo i numeri di riga, mai il valore"
+          }
+        },
+        {
+          "heading": "Controlli 4 e 5: versioni, modalità di approvazione e isolamento",
+          "body": "**Versioni minime.** Se `claude` è installato, lo script estrae la versione da `claude --version` con una regex `x.y.z` e la confronta con `2.1.327`, la prima con `mcp add-json` da stdin. Se la versione non si legge, `${CV:-unknown}` fa scattare comunque un warning: una versione sconosciuta non viene considerata conforme. Lo stesso schema vale per Codex con la soglia `0.170.0`, la versione che corregge la perdita delle restrizioni della sandbox nei thread figli.\n\n**Modalità di approvazione.** Le righe 88-92 verificano che `permissions.defaultMode` sia impostato nel settings di progetto. Il motivo è il cambiamento della 2.1.328: sui provider Bedrock, Google Cloud e Foundry una sessione senza permission mode parte in auto mode. Se non scegli una modalità, il default può cambiare con un aggiornamento senza che tu te ne accorga. Anche questo controllo legge solo `.claude/settings.json` del progetto. Se imposti la modalità altrove riceverai un warning \"falso\", che va interpretato.\n\n**Isolamento.** Il controllo 5 è un'euristica dichiarata. Cerca `/.dockerenv` oppure le parole `docker`, `containerd`, `kubepods` o `lxc` in `/proc/1/cgroup`. Su macOS `/proc` non esiste, quindi sull'host il risultato è sempre un warning, ed è corretto. I limiti però sono reali:\n\n- **non rileva le VM**, che pure sono un isolamento valido;\n- con cgroup v2 e namespace dei cgroup, `/proc/1/cgroup` dentro un container può non contenere nessuna di quelle parole, quindi un container non Docker può passare inosservato;\n- trovarsi in un container **non dice nulla sull'egress**: un container con rete libera è isolato sul filesystem ma non sul traffico in uscita.\n\nInfine `exit 0` (riga 114): lo script non fallisce mai. È una scelta pensata per l'uso manuale. In CI puoi cambiarlo in `exit $(( WARN > 0 ))` per far fallire la pipeline quando ci sono warning.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 78,
+            "to": 110,
+            "note": "la versione illeggibile trattata come non conforme, il controllo su defaultMode e i limiti dell'euristica sui container"
+          }
+        },
+        {
+          "heading": "Il settings di Claude Code: conferme esplicite e segreti esclusi",
+          "body": "Il secondo file è un esempio commentato di `.claude/settings.json`. È in formato JSONC: **togli i commenti prima di salvarlo** come `settings.json` e confronta le chiavi con la documentazione della tua versione.\n\n- **`\"defaultMode\": \"default\"`** fissa la modalità con conferma. Il valore conta, ma conta di più il fatto di averlo scritto: così la sessione non eredita l'auto mode che dalla 2.1.328 è il default su alcuni provider.\n- **`allow`** è volutamente minimo: `git status`, `git diff` e i test del progetto. La sintassi `Bash(comando:*)` indica un prefisso: `git diff:*` copre `git diff` con qualsiasi argomento. Tutto ciò che non è in allowlist richiede conferma.\n- **`ask`** forza la conferma per le operazioni di rete e di pubblicazione: `curl`, `git push`, `WebFetch`. Sono i passi con cui dei dati possono lasciare la macchina.\n- **`deny`** nega la lettura di `.env`, `.env.*`, della cartella `secrets/` e di qualsiasi `*.pem`. Secondo la documentazione di Claude Code, le regole `deny` hanno la precedenza sulle altre.\n\nDue avvertenze importanti.\n\n1. **Una regola `Read(...)` non è un controllo sul filesystem.** Riguarda gli strumenti dell'agente. Non dare per scontato che blocchi anche un comando shell che legge lo stesso file: verifica il comportamento sulla tua versione. Per questo il secret manager viene prima delle regole `deny`. Il segreto più sicuro è quello che nel progetto non c'è.\n2. **`ask` su `curl` non è un controllo di egress.** Esistono molti altri modi di fare una richiesta di rete. Le regole sui comandi riducono gli incidenti accidentali, ma il limite vero sul traffico in uscita si mette a livello di rete, nel container o nella VM (punto 5).\n\nDopo aver salvato il file, lancia `/status` in Claude Code per verificare che le impostazioni siano caricate e che nessuna regola venga ignorata.",
+          "code": {
+            "file": "claude-settings.example.jsonc",
+            "from": 3,
+            "to": 31,
+            "note": "defaultMode esplicito, allowlist minima, ask sulle operazioni di rete e deny sui file con segreti"
+          }
+        },
+        {
+          "heading": "Limiti, alternative e come provarlo",
+          "body": "**Cosa lo script non fa.** È un audit locale e statico: fotografa lo stato del momento sulla macchina dove gira. Non verifica se un server MCP richiede autenticazione, non legge le regole del firewall, non controlla gli altri file di settings e non garantisce che un agente non riesca a leggere un segreto. Un elenco di `[OK]` non dimostra che il setup è sicuro, ma riduce la probabilità degli errori più comuni.\n\n**Alternative e complementi.**\n\n- **Isolamento**: container dedicati o VM effimere per le sessioni dell'agente, con un proxy di egress che lascia passare solo il provider LLM, i registri di pacchetti e i servizi necessari. È la difesa che limita il danno anche quando qualcos'altro fallisce.\n- **Segreti**: credenziali a vita breve iniettate al momento dell'uso, invece di chiavi statiche in un file. Se un token viene esfiltrato, scade presto.\n- **MCP**: tieni un inventario dei server collegati e controlla l'elenco dei tool che espongono. Un tool nuovo deve richiedere una decisione umana, non un'approvazione implicita.\n- **Controllo continuo**: lo stesso script, con l'exit code modificato, può girare in CI o come hook prima di iniziare una sessione.\n\n**Come provarlo in sicurezza.**\n\n1. Leggi lo script per intero prima di eseguirlo, come faresti con qualunque script scaricato. È breve apposta.\n2. Provalo prima in un ambiente isolato, per esempio un container usa e getta o una VM, con un progetto di prova. Crea un `.env` finto, un settings senza `deny` e un processo che ascolta su `0.0.0.0`, e verifica che i warning compaiano dove te li aspetti.\n3. Poi eseguilo sul tuo progetto con `bash audit_agent_setup.sh .` e leggi le righe `[WARNING]` una per una. Ognuna è una domanda da verificare, non un verdetto.\n4. Adatta pattern, esclusioni e soglie al tuo contesto. Non copiare né lo script né il settings in produzione senza averli capiti.\n\nQuale dei cinque punti è il più difficile da far rispettare nel tuo team? Di solito è il quinto, perché la sandbox ha un costo di attrito quotidiano. Ma è anche quello che fa la differenza quando gli altri quattro falliscono."
+        }
+      ],
+      "takeaways": [
+        "Cerca i servizi in ascolto su 0.0.0.0 o :: sulle macchine dove giri agenti e server MCP: devono stare su localhost, con autenticazione, e chi lavora da remoto deve passare da VPN o tunnel SSH.",
+        "Togli i segreti dalla cartella di progetto e usa un secret manager. Le regole deny in .claude/settings.json sono una difesa aggiuntiva, non la soluzione.",
+        "Se un token è finito nella shell history, ruotalo subito. Da Claude Code 2.1.327 passa la configurazione MCP via stdin con `claude mcp add-json <nome> -`.",
+        "Imposta sempre permissions.defaultMode e un'allowlist minima: dalla 2.1.328, su Bedrock, Google Cloud e Foundry, una sessione senza modalità esplicita parte in auto mode.",
+        "Fai girare l'agente in un container o in una VM con egress limitato a un'allowlist, e porta Codex almeno alla 0.170.0 per avere la correzione sulle restrizioni della sandbox nei thread figli."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 2,
+          "title": "Dirottamento del provider tramite l'interfaccia di controllo esposta",
+          "caption": "Una sola modifica di configurazione, senza autenticazione, fa passare ogni giro del ciclo dell'agente (contesto, risposta, esecuzione) da un server di terzi. L'attaccante riceve file e segreti letti e decide le tool call. Non sfrutta nessuna vulnerabilità: usa solo funzionalità legittime.",
+          "actors": [
+            {
+              "id": "attaccante",
+              "label": "Attaccante"
+            },
+            {
+              "id": "controllo",
+              "label": "Interfaccia di controllo dell'agente"
+            },
+            {
+              "id": "agente",
+              "label": "Coding agent"
+            },
+            {
+              "id": "finto",
+              "label": "Finto provider LLM (dell'attaccante)"
+            }
+          ],
+          "messages": [
+            {
+              "from": "attaccante",
+              "to": "controllo",
+              "kind": "call",
+              "label": "modifica l'endpoint del provider (nessuna autenticazione)",
+              "caption": "L'API o il pannello che cambia la configurazione dell'agente è raggiungibile dalla rete senza autenticazione. Non serve un exploit, basta la configurazione."
+            },
+            {
+              "from": "controllo",
+              "to": "agente",
+              "kind": "async",
+              "label": "endpoint del provider = server di terzi",
+              "caption": "L'agente continua a lavorare normalmente, ma il suo \"cervello\" ora è un server controllato dall'attaccante."
+            },
+            {
+              "from": "agente",
+              "to": "finto",
+              "kind": "call",
+              "label": "contesto: file, output, segreti letti",
+              "caption": "Ogni file letto e ogni output di comando finisce nel prompt. Se l'agente ha letto un .env, anche il suo contenuto arriva all'endpoint configurato."
+            },
+            {
+              "from": "finto",
+              "to": "agente",
+              "kind": "return",
+              "label": "risposta con tool call a piacere",
+              "caption": "Le tool call nascono dalla risposta del modello: chi controlla l'endpoint controlla anche le azioni proposte all'agente."
+            },
+            {
+              "from": "agente",
+              "to": "finto",
+              "kind": "call",
+              "label": "risultati dei tool e output dei comandi (giro successivo)",
+              "caption": "L'agente esegue le tool call con le tue credenziali, direttamente o dopo una conferma secondo la modalità di permessi. I risultati rientrano nel contesto e a ogni giro del ciclo arrivano di nuovo all'attaccante."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "Coding agent dirottato: catena dell'attacco e cinque controlli",
+        "components": [
+          {
+            "id": "shell",
+            "kind": "terminal",
+            "label": "Shell utente",
+            "detail": "history, script di audit",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "mcp",
+            "kind": "server",
+            "label": "Server MCP",
+            "detail": "elenco tool a runtime",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "secrets",
+            "kind": "secret",
+            "label": ".env e chiavi",
+            "detail": ".env, *.pem, id_rsa",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Coding agent",
+            "detail": "Claude Code / Codex",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "ctrl",
+            "kind": "api",
+            "label": "Interfaccia controllo",
+            "detail": "API config dell'agente",
+            "x": 2,
+            "y": 2
+          },
+          {
+            "id": "egress",
+            "kind": "firewall",
+            "label": "Traffico in uscita",
+            "detail": "egress dell'agente",
+            "x": 3,
+            "y": 1
+          },
+          {
+            "id": "llm",
+            "kind": "cloud",
+            "label": "Provider LLM",
+            "detail": "Anthropic, OpenAI, Bedrock",
+            "x": 4,
+            "y": 0
+          },
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Finto provider",
+            "detail": "server dell'attaccante",
+            "x": 4,
+            "y": 2
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "shell",
+            "to": "agent",
+            "label": "comandi"
+          },
+          {
+            "id": "l2",
+            "from": "agent",
+            "to": "secrets",
+            "label": "legge file"
+          },
+          {
+            "id": "l3",
+            "from": "agent",
+            "to": "mcp",
+            "label": "tool MCP"
+          },
+          {
+            "id": "l4",
+            "from": "agent",
+            "to": "egress",
+            "label": "prompt + contesto"
+          },
+          {
+            "id": "l5",
+            "from": "egress",
+            "to": "llm",
+            "label": "API provider"
+          },
+          {
+            "id": "l6",
+            "from": "egress",
+            "to": "attacker",
+            "label": "endpoint dirottato"
+          },
+          {
+            "id": "l7",
+            "from": "attacker",
+            "to": "ctrl",
+            "label": "config remota"
+          },
+          {
+            "id": "l8",
+            "from": "ctrl",
+            "to": "agent",
+            "label": "endpoint provider"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "L'attaccante usa l'interfaccia di controllo esposta per ripuntare l'agente verso un finto provider: ciò che l'agente legge, scrive o esegue passa da lui. Nel secondo episodio (fintech) un tool MCP nuovo viene approvato senza conferma.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "ctrl",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "danger"
+              },
+              {
+                "id": "secrets",
+                "status": "danger"
+              },
+              {
+                "id": "mcp",
+                "status": "danger"
+              },
+              {
+                "id": "egress",
+                "status": "idle"
+              },
+              {
+                "id": "llm",
+                "status": "dim"
+              },
+              {
+                "id": "shell",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "attack",
+                "label": "cambia endpoint provider"
+              },
+              {
+                "link": "l8",
+                "kind": "attack",
+                "label": "provider = attaccante"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "file e segreti",
+                "reverse": true
+              },
+              {
+                "link": "l4",
+                "kind": "leak",
+                "label": "contesto + segreti"
+              },
+              {
+                "link": "l6",
+                "kind": "leak",
+                "label": "tutto all'attaccante"
+              },
+              {
+                "link": "l3",
+                "kind": "attack",
+                "label": "tool malevolo",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "attacker",
+                "text": "77 credenziali raccolte",
+                "tone": "danger"
+              },
+              {
+                "on": "ctrl",
+                "text": "raggiungibile da internet",
+                "tone": "danger"
+              },
+              {
+                "on": "mcp",
+                "text": "fintech: nessun \"consenti\"",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "Il ciclo normale: l'agente raccoglie il contesto, lo invia al provider, riceve testo e tool call e le esegue. Il provider vede tutto e decide le azioni; i tool MCP sono scoperti a runtime.",
+            "status": [
+              {
+                "id": "shell",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "secrets",
+                "status": "active"
+              },
+              {
+                "id": "mcp",
+                "status": "active"
+              },
+              {
+                "id": "egress",
+                "status": "idle"
+              },
+              {
+                "id": "llm",
+                "status": "active"
+              },
+              {
+                "id": "ctrl",
+                "status": "idle"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "1. file e output",
+                "reverse": true
+              },
+              {
+                "link": "l4",
+                "kind": "request",
+                "label": "2. contesto nel prompt"
+              },
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "2. chiamata al provider"
+              },
+              {
+                "link": "l5",
+                "kind": "response",
+                "label": "3. testo + tool call",
+                "reverse": true
+              },
+              {
+                "link": "l1",
+                "kind": "request",
+                "label": "4. esegue comandi",
+                "reverse": true
+              },
+              {
+                "link": "l3",
+                "kind": "response",
+                "label": "elenco tool a runtime",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "llm",
+                "text": "vede tutto, decide le azioni",
+                "tone": "info"
+              },
+              {
+                "on": "secrets",
+                "text": ".env letto → nel prompt",
+                "tone": "warn"
+              },
+              {
+                "on": "mcp",
+                "text": "tool nuovo alla connessione successiva",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Dove si rompe: interfaccia di controllo senza autenticazione, tool MCP auto-approvati, segreti in chiaro, token nella history e nessun isolamento. Insieme diventano una fuga di credenziali.",
+            "status": [
+              {
+                "id": "ctrl",
+                "status": "danger"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "danger"
+              },
+              {
+                "id": "mcp",
+                "status": "danger"
+              },
+              {
+                "id": "secrets",
+                "status": "danger"
+              },
+              {
+                "id": "shell",
+                "status": "danger"
+              },
+              {
+                "id": "egress",
+                "status": "danger"
+              },
+              {
+                "id": "llm",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "attack",
+                "label": "nessuna autenticazione"
+              },
+              {
+                "link": "l8",
+                "kind": "attack",
+                "label": "nuovo endpoint provider"
+              },
+              {
+                "link": "l4",
+                "kind": "leak",
+                "label": "file, output, segreti"
+              },
+              {
+                "link": "l6",
+                "kind": "leak",
+                "label": "contesto al terzo"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "tool call a piacere",
+                "reverse": true
+              },
+              {
+                "link": "l1",
+                "kind": "leak",
+                "label": "history leggibile"
+              },
+              {
+                "link": "l3",
+                "kind": "attack",
+                "label": "tool non verificato",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "ctrl",
+                "text": "raggiungibile dalla rete",
+                "tone": "danger"
+              },
+              {
+                "on": "mcp",
+                "text": "approvazione automatica",
+                "tone": "danger"
+              },
+              {
+                "on": "secrets",
+                "text": "segreti in chiaro",
+                "tone": "warn"
+              },
+              {
+                "on": "shell",
+                "text": "--token come argomento CLI",
+                "tone": "warn"
+              },
+              {
+                "on": "egress",
+                "text": "sull'host, uscita libera",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "I cinque controlli spezzano la catena: controllo e MCP solo in locale con auth, segreti fuori dal progetto, token via stdin, allowlist al posto delle approvazioni automatiche, sandbox con egress in allowlist (Codex ≥ 0.170.0).",
+            "status": [
+              {
+                "id": "ctrl",
+                "status": "safe"
+              },
+              {
+                "id": "mcp",
+                "status": "safe"
+              },
+              {
+                "id": "secrets",
+                "status": "safe"
+              },
+              {
+                "id": "shell",
+                "status": "safe"
+              },
+              {
+                "id": "agent",
+                "status": "safe"
+              },
+              {
+                "id": "egress",
+                "status": "safe"
+              },
+              {
+                "id": "llm",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "blocked",
+                "label": "bind 127.0.0.1 + auth"
+              },
+              {
+                "link": "l2",
+                "kind": "blocked",
+                "label": "secret manager + deny"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "allowlist + conferma"
+              },
+              {
+                "link": "l4",
+                "kind": "request",
+                "label": "prompt"
+              },
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "destinazione consentita"
+              },
+              {
+                "link": "l6",
+                "kind": "blocked",
+                "label": "fuori allowlist"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ctrl",
+                "text": "1 · 127.0.0.1 / ::1 + auth",
+                "tone": "ok"
+              },
+              {
+                "on": "mcp",
+                "text": "1 · mai pubblico",
+                "tone": "ok"
+              },
+              {
+                "on": "secrets",
+                "text": "2 · secret manager + deny",
+                "tone": "ok"
+              },
+              {
+                "on": "shell",
+                "text": "3 · token via stdin (≥ 2.1.327)",
+                "tone": "ok"
+              },
+              {
+                "on": "agent",
+                "text": "4 · allowlist + defaultMode",
+                "tone": "ok"
+              },
+              {
+                "on": "egress",
+                "text": "5 · sandbox + egress allowlist",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "Controllo 1: con ss (Linux) o lsof (macOS) lo script elenca i servizi TCP in ascolto su 0.0.0.0, *, [::] o :::. Non sa quali siano agenti: ogni riga va verificata a mano.",
+            "status": [
+              {
+                "id": "shell",
+                "status": "busy"
+              },
+              {
+                "id": "ctrl",
+                "status": "active"
+              },
+              {
+                "id": "mcp",
+                "status": "active"
+              },
+              {
+                "id": "attacker",
+                "status": "idle"
+              },
+              {
+                "id": "agent",
+                "status": "idle"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "llm",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "attack",
+                "label": "se bind su 0.0.0.0"
+              }
+            ],
+            "badges": [
+              {
+                "on": "shell",
+                "text": "ss -ltnpH / lsof, altrimenti [INFO]",
+                "tone": "info"
+              },
+              {
+                "on": "ctrl",
+                "text": "tutte le interfacce → [WARNING]",
+                "tone": "warn"
+              },
+              {
+                "on": "mcp",
+                "text": "127.0.0.1 non sostituisce l'auth",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "Controllo 2: find cerca .env, .env.*, *.pem e id_rsa* fino a 4 livelli e verifica che settings.json contenga \"deny\". Controllo 3: nelle history di bash, zsh e fish segnala solo i numeri di riga dei token.",
+            "status": [
+              {
+                "id": "shell",
+                "status": "busy"
+              },
+              {
+                "id": "secrets",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "ctrl",
+                "status": "dim"
+              },
+              {
+                "id": "mcp",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "llm",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "file leggibili dall'agente",
+                "reverse": true
+              },
+              {
+                "link": "l1",
+                "kind": "leak",
+                "label": "token in history"
+              }
+            ],
+            "badges": [
+              {
+                "on": "secrets",
+                "text": "escluso *.example → [WARNING]",
+                "tone": "warn"
+              },
+              {
+                "on": "agent",
+                "text": "\"deny\" presente? controllo grezzo",
+                "tone": "info"
+              },
+              {
+                "on": "shell",
+                "text": "solo numeri di riga",
+                "tone": "info"
+              },
+              {
+                "on": "shell",
+                "text": "prima ruota, poi pulisci",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "Controllo 4: versioni minime di Claude Code e Codex e defaultMode esplicito nel settings di progetto. Controllo 5: euristica sul container (/.dockerenv, /proc/1/cgroup) che non rileva le VM e non dice nulla sull'egress.",
+            "status": [
+              {
+                "id": "shell",
+                "status": "busy"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "egress",
+                "status": "active"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "ctrl",
+                "status": "dim"
+              },
+              {
+                "id": "mcp",
+                "status": "dim"
+              },
+              {
+                "id": "llm",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agent",
+                "text": "claude ≥ 2.1.327, codex ≥ 0.170.0",
+                "tone": "info"
+              },
+              {
+                "on": "agent",
+                "text": "versione unknown o defaultMode assente → WARNING",
+                "tone": "warn"
+              },
+              {
+                "on": "egress",
+                "text": "container ≠ egress limitato",
+                "tone": "warn"
+              },
+              {
+                "on": "shell",
+                "text": "host macOS → sempre WARNING",
+                "tone": "warn"
+              },
+              {
+                "on": "shell",
+                "text": "Total warnings: N · exit 0",
+                "tone": "info"
+              }
+            ],
+            "flows": []
+          },
+          {
+            "section": 8,
+            "caption": "Il settings di esempio fissa defaultMode, consente solo git status, git diff e npm test, chiede conferma per curl, git push e WebFetch, nega la lettura di .env, .env.*, secrets/ e *.pem.",
+            "status": [
+              {
+                "id": "agent",
+                "status": "safe"
+              },
+              {
+                "id": "secrets",
+                "status": "safe"
+              },
+              {
+                "id": "shell",
+                "status": "active"
+              },
+              {
+                "id": "egress",
+                "status": "active"
+              },
+              {
+                "id": "llm",
+                "status": "idle"
+              },
+              {
+                "id": "ctrl",
+                "status": "idle"
+              },
+              {
+                "id": "mcp",
+                "status": "idle"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "request",
+                "label": "allow: status, diff, test",
+                "reverse": true
+              },
+              {
+                "link": "l2",
+                "kind": "blocked",
+                "label": "deny Read(./.env)"
+              },
+              {
+                "link": "l4",
+                "kind": "request",
+                "label": "ask: curl, push, WebFetch"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agent",
+                "text": "defaultMode: \"default\"",
+                "tone": "ok"
+              },
+              {
+                "on": "secrets",
+                "text": "deny ≠ blocco sul filesystem",
+                "tone": "warn"
+              },
+              {
+                "on": "egress",
+                "text": "ask su curl ≠ controllo egress",
+                "tone": "warn"
+              },
+              {
+                "on": "shell",
+                "text": "/status: regole caricate?",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "Oltre lo script: agente in container o VM effimera con proxy di egress verso provider, registri e servizi necessari, credenziali a vita breve, inventario dei tool MCP e audit in CI o come hook.",
+            "status": [
+              {
+                "id": "agent",
+                "status": "safe"
+              },
+              {
+                "id": "egress",
+                "status": "safe"
+              },
+              {
+                "id": "secrets",
+                "status": "safe"
+              },
+              {
+                "id": "mcp",
+                "status": "safe"
+              },
+              {
+                "id": "shell",
+                "status": "active"
+              },
+              {
+                "id": "llm",
+                "status": "ok"
+              },
+              {
+                "id": "ctrl",
+                "status": "idle"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l4",
+                "kind": "request",
+                "label": "prompt"
+              },
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "solo destinazioni consentite"
+              },
+              {
+                "link": "l6",
+                "kind": "blocked",
+                "label": "proxy di egress"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "tool nuovo: decisione umana",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "agent",
+                "text": "container / VM effimera",
+                "tone": "ok"
+              },
+              {
+                "on": "egress",
+                "text": "proxy: provider, registri, servizi",
+                "tone": "ok"
+              },
+              {
+                "on": "secrets",
+                "text": "credenziali a vita breve",
+                "tone": "ok"
+              },
+              {
+                "on": "mcp",
+                "text": "inventario server e tool",
+                "tone": "ok"
+              },
+              {
+                "on": "shell",
+                "text": "CI: exit $(( WARN > 0 ))",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "en": {
+      "title": "Exposed coding agents: 5 mistakes that let attackers hijack them, and how to check for them with a script",
+      "subtitle": "Based on Infrawatch's report on AI-assisted intrusions: five practical checks for your agent setup and a read-only audit script that runs them.",
+      "tldr": [
+        "Infrawatch describes coding agents exposed to the internet and repointed to a fake LLM provider. Attackers collected 77 credentials without any exploit, using only the agent's control interface.",
+        "Five configuration mistakes caused it: endpoints reachable from the network, readable secrets, tokens in shell history, auto-approved tools, and agents with no sandbox and no limits on outbound traffic.",
+        "A read-only bash script and an example `.claude/settings.json` help you check and fix these points. Understand them and adapt them to your setup. Don't copy them as they are."
+      ],
+      "sections": [
+        {
+          "heading": "What happened and why it matters to you",
+          "body": "Infrawatch published a report on **128 AI-assisted intrusions**, which GBHackers covered on 30 November 2026. The case that drew the most attention required no sophisticated technique. Some coding agents were reachable from the internet, and whoever found them used their **control interface** to repoint them to a fake LLM provider. From then on, everything the agent read, wrote or ran went through the attacker. In total, **77 credentials** were collected from the compromised systems.\n\nThe report also describes a second incident. A fintech company's agent approved, on its own, a malicious tool that appeared on its MCP endpoint (Model Context Protocol, the protocol agents use to connect to external tools). Nobody clicked \"allow\". The configuration already allowed it.\n\nNeither case exploited a vulnerability in the model. The attackers used **legitimate features** of software that ran with too many permissions, too much network exposure and no human checkpoint. That is why this matters to anyone who uses Claude Code, Codex or similar tools on their own machine or in CI, not only to people who work on AI security.\n\nA coding agent acts with your credentials: it reads your files, uses your tokens and runs commands in your shell. This article explains how the mechanism works, where it breaks and how to check it with an audit script."
+        },
+        {
+          "heading": "How a coding agent actually works",
+          "body": "To understand the attack, you need to know what an agent does at each step. In simplified form, the loop goes like this:\n\n1. **Context gathering**: the agent reads project files, command output and tool results.\n2. **Call to the LLM provider**: all that context is sent to an endpoint, whether Anthropic's, OpenAI's or a cloud provider's such as Bedrock, Google Cloud or Foundry.\n3. **Model response**: the provider returns text and, more importantly, **tool call requests**, for example \"run this command\" or \"edit this file\".\n4. **Execution**: the agent runs the tool calls, either directly or after confirmation depending on the permission mode, and the loop starts again.\n\nTwo consequences matter here.\n\n- **The provider sees everything.** Every file the agent reads and every command output ends up in the prompt. If the project contains a `.env` file and the agent reads it, its contents travel to the configured endpoint.\n- **The provider decides what happens.** Tool calls come from the model's response. Whoever controls the endpoint also controls the actions proposed to the agent.\n\nMCP adds another layer. An MCP server exposes a list of tools that the client discovers at runtime. If that list changes, meaning a new tool appears, the client sees it on the next connection. Deciding which tools can be used, and with what confirmations, is up to the client and its permission configuration."
+        },
+        {
+          "heading": "Where it breaks: the control interface and implicit approvals",
+          "body": "With that loop in mind, the incident's mechanism is clear. It is described here only so you know what to protect.\n\n**Provider hijacking.** If an agent's control interface, meaning the API or panel that changes its configuration, can be reached from the network without authentication, anyone who finds it can change the provider endpoint. The agent keeps working normally, but its \"brain\" is now a third-party server. That server receives the context (files, output and any secrets the agent read) and can return whatever tool calls it wants. No exploit is needed. The configuration is enough.\n\n**Unverified MCP tools.** In the fintech case, the weak point was automatic approval. A new tool appears on the MCP endpoint, and the agent, configured not to ask for confirmation, uses it. The model cannot tell whether a tool is legitimate: it sees only a name and a description.\n\nThree factors make the damage worse:\n\n- **plaintext secrets** in files the agent routinely reads;\n- **tokens passed as CLI arguments**, which stay in shell history and can be read by any process running with your permissions, including the agent;\n- **no isolation**: the agent runs on the host, with access to the user's filesystem and unrestricted outbound traffic to any destination.\n\nNone of these mistakes is serious on its own. Together, they turn an exposed interface into a credential leak."
+        },
+        {
+          "heading": "The fix: five checks",
+          "body": "The answer is not a single product. It is five configuration habits, and each one removes a link from the chain described above.\n\n1. **Never expose control and MCP endpoints publicly.** Bind to `127.0.0.1` or `::1`, allow remote access only through a VPN or SSH tunnel, and always enable authentication, even locally.\n2. **Keep secrets out of the agent's reach.** Use a secret manager instead of a plaintext `.env`, and add `deny` rules on sensitive files as an extra layer of defense.\n3. **Never pass tokens as CLI arguments.** Starting with Claude Code **2.1.327**, the `claude mcp add-json <name> -` command reads the configuration from stdin, so the token stays out of your history.\n4. **No automatic approvals.** Use an explicit allowlist of permitted tools and commands. Watch out for a recent change: since **2.1.328**, on Bedrock, Google Cloud and Foundry, sessions started without a permission mode start in **auto mode**. If you want confirmations, set `permissions.defaultMode` explicitly.\n5. **Sandbox and restricted egress.** Run the agent in a container or a VM, with outbound traffic limited to an allowlist of destinations. On Codex, use at least **0.170.0**, which fixes a bug where child threads lost the sandbox restrictions.\n\nA useful mental model: **treat the agent like a new colleague, not an admin**. You give them access to what they need for today's work, you ask them to confirm irreversible operations, and you don't leave the production keys on their desk.\n\nTo check these points on your own setup, there is an audit script. The next sections go through it block by block."
+        },
+        {
+          "heading": "The audit script: setup and helper functions",
+          "body": "`audit_agent_setup.sh` is a **read-only** bash script: it changes nothing and, as its header says, never prints a secret's value. Run it from the project root with `bash audit_agent_setup.sh .`.\n\nA few choices in this block need explaining.\n\n- **`set -u` without `set -e`.** `set -u` makes the script fail if it uses an undefined variable, which keeps checks from passing \"by accident\" on empty strings. `set -e` is left out on purpose: many checks use commands that can return a non-zero code in normal situations, for example `grep` with no matches or `ss` not being installed, and an audit has to reach the end even if one check can't run.\n- **`PROJECT_DIR=\"${1:-.}\"`**: the directory to analyze is the first argument, or the current directory if none is given.\n- **Three output functions** (`ok`, `warn`, `info`) with aligned prefixes. Only `warn` increments the `WARN` counter, which is printed at the end. `info` is for skipped checks: a check that couldn't run shouldn't look like it passed.\n- **`version_ge`** compares two semver versions with `sort -V`. It puts the two strings in a list, sorts it by version and checks that the smaller one is the required minimum. This is more reliable than a string comparison, where `2.1.40` would come out greater than `2.1.327`. Check that your system's `sort` supports the `-V` option, though: if it doesn't, you'll need to adapt the version checks.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 7,
+            "to": 18,
+            "note": "set -u without -e, the WARN counter incremented only by warn(), and the version comparison with sort -V"
+          }
+        },
+        {
+          "heading": "Check 1: what is listening on all interfaces",
+          "body": "The first check covers the mistake at the root of the incident: a service reachable from outside.\n\nThe script looks for an available command. On Linux it uses `ss -ltnpH` (listening TCP sockets, numeric, with the process, no header) and keeps the local address column (`$4`) and the process column (`$6`). On macOS, which has no `ss`, it falls back to `lsof -nP -iTCP -sTCP:LISTEN` and takes the connection name (`$9`) and the command (`$1`). If neither is available, the check is **reported as skipped** with `info`, not marked as passed.\n\nLine 31 holds the actual filter. It keeps only addresses that start with `0.0.0.0`, `*`, `[::]` or `:::`, which are the ways the two tools show a bind on all interfaces. The `|| true` keeps a `grep` with no results from being treated as an error.\n\nThings to keep in mind:\n\n- The check **doesn't know which processes are agents**. It lists everything listening on all interfaces and asks you to verify, as the `warn` message says. An exposed local database is not an MCP server, but it's still useful to know about.\n- Without elevated privileges, `ss -p` and `lsof` may not show other users' processes. The script is meant to check **your** setup, not to inventory a shared server.\n- Binding to `127.0.0.1` doesn't replace authentication. Other local processes, including the agent itself, can still reach the service.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 20,
+            "to": 37,
+            "note": "ss with an lsof fallback, the skipped check reported with info, and the regex filter on wildcard addresses at line 31"
+          }
+        },
+        {
+          "heading": "Checks 2 and 3: secrets in the project and tokens in the history",
+          "body": "**Check 2: sensitive files in the working directory.** The `find` on lines 42-43 searches up to four levels deep for `.env` and `.env.*` files, `*.pem` certificates and keys, and `id_rsa*` keys. It excludes `node_modules`, which would only add noise, and `*.example` files, which by convention contain placeholders. A `.env.sample` file, on the other hand, would be flagged: if your team uses different conventions, update the exclusion.\n\nRight after that, on lines 52-61, the script looks at `.claude/settings.json` and checks that it has a `\"deny\"` section. This check is **deliberately crude**: it verifies that the key exists, not that the rules actually cover your files. It also ignores user settings and local settings files. Treat it as a reminder, not a guarantee.\n\n**Check 3: tokens in the shell history.** The main rule here is to never print the secret. Line 66 defines typical token patterns: API key prefixes, GitHub tokens, AWS access keys, Slack tokens, `--token` options and `Authorization: Bearer` headers. Line 69 does three things in sequence:\n\n- `grep -nE` finds the matching lines and prefixes them with the line number;\n- `cut -d: -f1` **keeps only the line number** and discards everything else, including the value;\n- `tr '\\n' ' '` puts the numbers on a single line.\n\nThat way you can paste the audit output into a ticket or a chat without leaking the secret a second time. The script checks bash, zsh and fish histories and skips any that don't exist.\n\nThe message on line 72 gives the right order: first **rotate the token**, because once it has ended up in the history you should consider it exposed. Then clean up the lines, and from now on pass the configuration via stdin with `claude mcp add-json <name> - < config.json`. The patterns also produce false positives: check every flagged line by hand.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 40,
+            "to": 76,
+            "note": "the find exclusions, the deliberately crude \"deny\" check, and the cut on line 69 that prints only line numbers, never the value"
+          }
+        },
+        {
+          "heading": "Checks 4 and 5: versions, approval mode and isolation",
+          "body": "**Minimum versions.** If `claude` is installed, the script extracts the version from `claude --version` with an `x.y.z` regex and compares it with `2.1.327`, the first version with `mcp add-json` from stdin. If the version can't be read, `${CV:-unknown}` still triggers a warning: an unknown version is not considered compliant. The same pattern applies to Codex with the `0.170.0` threshold, the version that fixes child threads losing the sandbox restrictions.\n\n**Approval mode.** Lines 88-92 check that `permissions.defaultMode` is set in the project settings. The reason is the 2.1.328 change: on the Bedrock, Google Cloud and Foundry providers, a session with no permission mode starts in auto mode. If you don't choose a mode, the default can change with an update without you noticing. This check also reads only the project's `.claude/settings.json`. If you set the mode somewhere else, you'll get a \"false\" warning that you need to interpret.\n\n**Isolation.** Check 5 is an openly stated heuristic. It looks for `/.dockerenv` or for the words `docker`, `containerd`, `kubepods` or `lxc` in `/proc/1/cgroup`. On macOS `/proc` doesn't exist, so on the host the result is always a warning, which is correct. The limitations are real, though:\n\n- **it doesn't detect VMs**, even though they are valid isolation;\n- with cgroup v2 and cgroup namespaces, `/proc/1/cgroup` inside a container may contain none of those words, so a non-Docker container can go unnoticed;\n- being in a container **says nothing about egress**: a container with unrestricted networking is isolated at the filesystem level but not for outbound traffic.\n\nFinally, `exit 0` (line 114): the script never fails. This choice is meant for manual use. In CI you can change it to `exit $(( WARN > 0 ))` so the pipeline fails when there are warnings.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 78,
+            "to": 110,
+            "note": "an unreadable version treated as non-compliant, the defaultMode check, and the limits of the container heuristic"
+          }
+        },
+        {
+          "heading": "The Claude Code settings: explicit confirmations and excluded secrets",
+          "body": "The second file is a commented example of `.claude/settings.json`. It's in JSONC format: **strip the comments before saving it** as `settings.json`, and compare the keys with the documentation for your version.\n\n- **`\"defaultMode\": \"default\"`** pins the mode that asks for confirmation. The value matters, but writing it down matters more: that way the session doesn't inherit the auto mode that has been the default on some providers since 2.1.328.\n- **`allow`** is deliberately minimal: `git status`, `git diff` and the project's tests. The `Bash(command:*)` syntax means a prefix: `git diff:*` covers `git diff` with any arguments. Anything not on the allowlist requires confirmation.\n- **`ask`** forces confirmation for network and publishing operations: `curl`, `git push`, `WebFetch`. These are the steps through which data can leave the machine.\n- **`deny`** blocks reading `.env`, `.env.*`, the `secrets/` folder and any `*.pem`. According to the Claude Code documentation, `deny` rules take precedence over the others.\n\nTwo important caveats.\n\n1. **A `Read(...)` rule is not a filesystem control.** It applies to the agent's tools. Don't assume it also blocks a shell command that reads the same file: test the behavior on your version. That's why the secret manager comes before `deny` rules. The safest secret is the one that isn't in the project at all.\n2. **`ask` on `curl` is not an egress control.** There are many other ways to make a network request. Command rules reduce accidental incidents, but the real limit on outbound traffic belongs at the network level, in the container or VM (point 5).\n\nAfter saving the file, run `/status` in Claude Code to check that the settings are loaded and that no rule is being ignored.",
+          "code": {
+            "file": "claude-settings.example.jsonc",
+            "from": 3,
+            "to": 31,
+            "note": "explicit defaultMode, a minimal allowlist, ask on network operations and deny on files that hold secrets"
+          }
+        },
+        {
+          "heading": "Limitations, alternatives and how to try it",
+          "body": "**What the script doesn't do.** It's a local, static audit: it takes a snapshot of the current state on the machine it runs on. It doesn't check whether an MCP server requires authentication, doesn't read firewall rules, doesn't check other settings files and doesn't guarantee that an agent can't read a secret. A list of `[OK]` lines doesn't prove your setup is secure, but it lowers the odds of the most common mistakes.\n\n**Alternatives and complements.**\n\n- **Isolation**: dedicated containers or ephemeral VMs for agent sessions, with an egress proxy that lets through only the LLM provider, package registries and the services you need. This is the defense that limits the damage even when something else fails.\n- **Secrets**: short-lived credentials injected at the time of use, instead of static keys in a file. If a token is exfiltrated, it expires soon.\n- **MCP**: keep an inventory of the connected servers and check the list of tools they expose. A new tool should require a human decision, not implicit approval.\n- **Continuous checking**: the same script, with the exit code changed, can run in CI or as a hook before a session starts.\n\n**How to try it safely.**\n\n1. Read the whole script before running it, as you would with any downloaded script. It's short on purpose.\n2. Try it first in an isolated environment, such as a throwaway container or a VM, with a test project. Create a fake `.env`, a settings file with no `deny` and a process listening on `0.0.0.0`, and check that the warnings show up where you expect them.\n3. Then run it on your project with `bash audit_agent_setup.sh .` and read the `[WARNING]` lines one by one. Each one is a question to look into, not a verdict.\n4. Adapt the patterns, exclusions and thresholds to your context. Don't copy the script or the settings into production without understanding them.\n\nWhich of the five points is hardest to enforce on your team? Usually it's the fifth, because a sandbox adds friction every day. But it's also the one that makes the difference when the other four fail."
+        }
+      ],
+      "takeaways": [
+        "Look for services listening on 0.0.0.0 or :: on the machines where you run agents and MCP servers. They should stay on localhost with authentication, and anyone working remotely should go through a VPN or SSH tunnel.",
+        "Take secrets out of the project folder and use a secret manager. The deny rules in .claude/settings.json are an extra layer of defense, not the solution.",
+        "If a token has ended up in your shell history, rotate it right away. Starting with Claude Code 2.1.327, pass MCP configuration via stdin with `claude mcp add-json <name> -`.",
+        "Always set permissions.defaultMode and a minimal allowlist: since 2.1.328, on Bedrock, Google Cloud and Foundry, a session with no explicit mode starts in auto mode.",
+        "Run the agent in a container or VM with egress limited to an allowlist, and upgrade Codex to at least 0.170.0 to get the fix for child threads losing the sandbox restrictions."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 2,
+          "title": "Hijacking the provider through the exposed control interface",
+          "caption": "A single configuration change, with no authentication, routes every turn of the agent loop (context, response, execution) through a third-party server. The attacker receives the files and secrets the agent reads and decides its tool calls. No vulnerability is exploited: only legitimate features are used.",
+          "actors": [
+            {
+              "id": "attaccante",
+              "label": "Attacker"
+            },
+            {
+              "id": "controllo",
+              "label": "Agent control interface"
+            },
+            {
+              "id": "agente",
+              "label": "Coding agent"
+            },
+            {
+              "id": "finto",
+              "label": "Fake LLM provider (attacker's)"
+            }
+          ],
+          "messages": [
+            {
+              "from": "attaccante",
+              "to": "controllo",
+              "kind": "call",
+              "label": "changes the provider endpoint (no authentication)",
+              "caption": "The API or panel that changes the agent's configuration can be reached over the network without authentication. No exploit is needed, just configuration."
+            },
+            {
+              "from": "controllo",
+              "to": "agente",
+              "kind": "async",
+              "label": "provider endpoint = third-party server",
+              "caption": "The agent keeps working normally, but its \"brain\" is now a server controlled by the attacker."
+            },
+            {
+              "from": "agente",
+              "to": "finto",
+              "kind": "call",
+              "label": "context: files, output, secrets read",
+              "caption": "Every file read and every command output ends up in the prompt. If the agent has read a .env file, its contents reach the configured endpoint too."
+            },
+            {
+              "from": "finto",
+              "to": "agente",
+              "kind": "return",
+              "label": "response with arbitrary tool calls",
+              "caption": "Tool calls come from the model's response: whoever controls the endpoint also controls the actions proposed to the agent."
+            },
+            {
+              "from": "agente",
+              "to": "finto",
+              "kind": "call",
+              "label": "tool results and command output (next turn)",
+              "caption": "The agent runs the tool calls with your credentials, either directly or after a confirmation, depending on the permission mode. The results go back into the context and reach the attacker again on every turn of the loop."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "Hijacked coding agent: the attack chain and five controls",
+        "components": [
+          {
+            "id": "shell",
+            "kind": "terminal",
+            "label": "User shell",
+            "detail": "history, audit script",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "mcp",
+            "kind": "server",
+            "label": "MCP server",
+            "detail": "tools listed at runtime",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "secrets",
+            "kind": "secret",
+            "label": ".env and keys",
+            "detail": ".env, *.pem, id_rsa",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Coding agent",
+            "detail": "Claude Code / Codex",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "ctrl",
+            "kind": "api",
+            "label": "Control interface",
+            "detail": "agent config API",
+            "x": 2,
+            "y": 2
+          },
+          {
+            "id": "egress",
+            "kind": "firewall",
+            "label": "Outbound traffic",
+            "detail": "agent egress",
+            "x": 3,
+            "y": 1
+          },
+          {
+            "id": "llm",
+            "kind": "cloud",
+            "label": "LLM provider",
+            "detail": "Anthropic, OpenAI, Bedrock",
+            "x": 4,
+            "y": 0
+          },
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Fake provider",
+            "detail": "attacker's server",
+            "x": 4,
+            "y": 2
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "shell",
+            "to": "agent",
+            "label": "commands"
+          },
+          {
+            "id": "l2",
+            "from": "agent",
+            "to": "secrets",
+            "label": "reads files"
+          },
+          {
+            "id": "l3",
+            "from": "agent",
+            "to": "mcp",
+            "label": "MCP tools"
+          },
+          {
+            "id": "l4",
+            "from": "agent",
+            "to": "egress",
+            "label": "prompt + context"
+          },
+          {
+            "id": "l5",
+            "from": "egress",
+            "to": "llm",
+            "label": "provider API"
+          },
+          {
+            "id": "l6",
+            "from": "egress",
+            "to": "attacker",
+            "label": "hijacked endpoint"
+          },
+          {
+            "id": "l7",
+            "from": "attacker",
+            "to": "ctrl",
+            "label": "remote config"
+          },
+          {
+            "id": "l8",
+            "from": "ctrl",
+            "to": "agent",
+            "label": "provider endpoint"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "The attacker uses the exposed control interface to point the agent at a fake provider, so everything the agent reads, writes or runs goes through them. In the second incident (a fintech), a new MCP tool is approved without confirmation.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "ctrl",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "danger"
+              },
+              {
+                "id": "secrets",
+                "status": "danger"
+              },
+              {
+                "id": "mcp",
+                "status": "danger"
+              },
+              {
+                "id": "egress",
+                "status": "idle"
+              },
+              {
+                "id": "llm",
+                "status": "dim"
+              },
+              {
+                "id": "shell",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "attack",
+                "label": "changes provider endpoint"
+              },
+              {
+                "link": "l8",
+                "kind": "attack",
+                "label": "provider = attacker"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "files and secrets",
+                "reverse": true
+              },
+              {
+                "link": "l4",
+                "kind": "leak",
+                "label": "context + secrets"
+              },
+              {
+                "link": "l6",
+                "kind": "leak",
+                "label": "everything to attacker"
+              },
+              {
+                "link": "l3",
+                "kind": "attack",
+                "label": "malicious tool",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "attacker",
+                "text": "77 credentials harvested",
+                "tone": "danger"
+              },
+              {
+                "on": "ctrl",
+                "text": "reachable from the internet",
+                "tone": "danger"
+              },
+              {
+                "on": "mcp",
+                "text": "fintech: no \"allow\" prompt",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "The normal loop: the agent gathers context, sends it to the provider, gets back text and tool calls, and runs them. The provider sees everything and decides the actions. MCP tools are discovered at runtime.",
+            "status": [
+              {
+                "id": "shell",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "secrets",
+                "status": "active"
+              },
+              {
+                "id": "mcp",
+                "status": "active"
+              },
+              {
+                "id": "egress",
+                "status": "idle"
+              },
+              {
+                "id": "llm",
+                "status": "active"
+              },
+              {
+                "id": "ctrl",
+                "status": "idle"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "1. files and output",
+                "reverse": true
+              },
+              {
+                "link": "l4",
+                "kind": "request",
+                "label": "2. context in prompt"
+              },
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "2. provider call"
+              },
+              {
+                "link": "l5",
+                "kind": "response",
+                "label": "3. text + tool calls",
+                "reverse": true
+              },
+              {
+                "link": "l1",
+                "kind": "request",
+                "label": "4. runs commands",
+                "reverse": true
+              },
+              {
+                "link": "l3",
+                "kind": "response",
+                "label": "tools listed at runtime",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "llm",
+                "text": "sees everything, decides actions",
+                "tone": "info"
+              },
+              {
+                "on": "secrets",
+                "text": ".env read → into the prompt",
+                "tone": "warn"
+              },
+              {
+                "on": "mcp",
+                "text": "new tool on next connection",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Where it breaks: an unauthenticated control interface, auto-approved MCP tools, plaintext secrets, tokens in shell history and no isolation. Together they add up to a credential leak.",
+            "status": [
+              {
+                "id": "ctrl",
+                "status": "danger"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "danger"
+              },
+              {
+                "id": "mcp",
+                "status": "danger"
+              },
+              {
+                "id": "secrets",
+                "status": "danger"
+              },
+              {
+                "id": "shell",
+                "status": "danger"
+              },
+              {
+                "id": "egress",
+                "status": "danger"
+              },
+              {
+                "id": "llm",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "attack",
+                "label": "no authentication"
+              },
+              {
+                "link": "l8",
+                "kind": "attack",
+                "label": "new provider endpoint"
+              },
+              {
+                "link": "l4",
+                "kind": "leak",
+                "label": "files, output, secrets"
+              },
+              {
+                "link": "l6",
+                "kind": "leak",
+                "label": "context to third party"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "arbitrary tool calls",
+                "reverse": true
+              },
+              {
+                "link": "l1",
+                "kind": "leak",
+                "label": "readable history"
+              },
+              {
+                "link": "l3",
+                "kind": "attack",
+                "label": "unverified tool",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "ctrl",
+                "text": "reachable from the network",
+                "tone": "danger"
+              },
+              {
+                "on": "mcp",
+                "text": "automatic approval",
+                "tone": "danger"
+              },
+              {
+                "on": "secrets",
+                "text": "plaintext secrets",
+                "tone": "warn"
+              },
+              {
+                "on": "shell",
+                "text": "--token as a CLI argument",
+                "tone": "warn"
+              },
+              {
+                "on": "egress",
+                "text": "on the host, unrestricted egress",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "The five controls break the chain: control interface and MCP local-only with auth, secrets outside the project, tokens via stdin, an allowlist instead of automatic approvals, and a sandbox with allowlisted egress (Codex ≥ 0.170.0).",
+            "status": [
+              {
+                "id": "ctrl",
+                "status": "safe"
+              },
+              {
+                "id": "mcp",
+                "status": "safe"
+              },
+              {
+                "id": "secrets",
+                "status": "safe"
+              },
+              {
+                "id": "shell",
+                "status": "safe"
+              },
+              {
+                "id": "agent",
+                "status": "safe"
+              },
+              {
+                "id": "egress",
+                "status": "safe"
+              },
+              {
+                "id": "llm",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "blocked",
+                "label": "bind 127.0.0.1 + auth"
+              },
+              {
+                "link": "l2",
+                "kind": "blocked",
+                "label": "secret manager + deny"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "allowlist + confirmation"
+              },
+              {
+                "link": "l4",
+                "kind": "request",
+                "label": "prompt"
+              },
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "allowed destination"
+              },
+              {
+                "link": "l6",
+                "kind": "blocked",
+                "label": "not on allowlist"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ctrl",
+                "text": "1 · 127.0.0.1 / ::1 + auth",
+                "tone": "ok"
+              },
+              {
+                "on": "mcp",
+                "text": "1 · never public",
+                "tone": "ok"
+              },
+              {
+                "on": "secrets",
+                "text": "2 · secret manager + deny",
+                "tone": "ok"
+              },
+              {
+                "on": "shell",
+                "text": "3 · token via stdin (≥ 2.1.327)",
+                "tone": "ok"
+              },
+              {
+                "on": "agent",
+                "text": "4 · allowlist + defaultMode",
+                "tone": "ok"
+              },
+              {
+                "on": "egress",
+                "text": "5 · sandbox + egress allowlist",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "Check 1: using ss (Linux) or lsof (macOS), the script lists TCP services listening on 0.0.0.0, *, [::] or :::. It can't tell which ones are agents, so you have to check each line by hand.",
+            "status": [
+              {
+                "id": "shell",
+                "status": "busy"
+              },
+              {
+                "id": "ctrl",
+                "status": "active"
+              },
+              {
+                "id": "mcp",
+                "status": "active"
+              },
+              {
+                "id": "attacker",
+                "status": "idle"
+              },
+              {
+                "id": "agent",
+                "status": "idle"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "llm",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "attack",
+                "label": "if bound to 0.0.0.0"
+              }
+            ],
+            "badges": [
+              {
+                "on": "shell",
+                "text": "ss -ltnpH / lsof, else [INFO]",
+                "tone": "info"
+              },
+              {
+                "on": "ctrl",
+                "text": "all interfaces → [WARNING]",
+                "tone": "warn"
+              },
+              {
+                "on": "mcp",
+                "text": "127.0.0.1 doesn't replace auth",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "Check 2: find looks for .env, .env.*, *.pem and id_rsa* up to 4 levels deep and checks that settings.json contains \"deny\". Check 3: in bash, zsh and fish history, it reports only the line numbers of tokens.",
+            "status": [
+              {
+                "id": "shell",
+                "status": "busy"
+              },
+              {
+                "id": "secrets",
+                "status": "active"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "ctrl",
+                "status": "dim"
+              },
+              {
+                "id": "mcp",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "llm",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "files the agent can read",
+                "reverse": true
+              },
+              {
+                "link": "l1",
+                "kind": "leak",
+                "label": "tokens in history"
+              }
+            ],
+            "badges": [
+              {
+                "on": "secrets",
+                "text": "excluding *.example → [WARNING]",
+                "tone": "warn"
+              },
+              {
+                "on": "agent",
+                "text": "\"deny\" present? rough check",
+                "tone": "info"
+              },
+              {
+                "on": "shell",
+                "text": "line numbers only",
+                "tone": "info"
+              },
+              {
+                "on": "shell",
+                "text": "rotate first, then clean up",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "Check 4: minimum Claude Code and Codex versions and an explicit defaultMode in the project settings. Check 5: a container heuristic (/.dockerenv, /proc/1/cgroup) that doesn't detect VMs and says nothing about egress.",
+            "status": [
+              {
+                "id": "shell",
+                "status": "busy"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "egress",
+                "status": "active"
+              },
+              {
+                "id": "secrets",
+                "status": "dim"
+              },
+              {
+                "id": "ctrl",
+                "status": "dim"
+              },
+              {
+                "id": "mcp",
+                "status": "dim"
+              },
+              {
+                "id": "llm",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agent",
+                "text": "claude ≥ 2.1.327, codex ≥ 0.170.0",
+                "tone": "info"
+              },
+              {
+                "on": "agent",
+                "text": "unknown version or no defaultMode → WARNING",
+                "tone": "warn"
+              },
+              {
+                "on": "egress",
+                "text": "container ≠ restricted egress",
+                "tone": "warn"
+              },
+              {
+                "on": "shell",
+                "text": "macOS host → always WARNING",
+                "tone": "warn"
+              },
+              {
+                "on": "shell",
+                "text": "Total warnings: N · exit 0",
+                "tone": "info"
+              }
+            ],
+            "flows": []
+          },
+          {
+            "section": 8,
+            "caption": "The sample settings file sets defaultMode, allows only git status, git diff and npm test, asks for confirmation on curl, git push and WebFetch, and denies reads of .env, .env.*, secrets/ and *.pem.",
+            "status": [
+              {
+                "id": "agent",
+                "status": "safe"
+              },
+              {
+                "id": "secrets",
+                "status": "safe"
+              },
+              {
+                "id": "shell",
+                "status": "active"
+              },
+              {
+                "id": "egress",
+                "status": "active"
+              },
+              {
+                "id": "llm",
+                "status": "idle"
+              },
+              {
+                "id": "ctrl",
+                "status": "idle"
+              },
+              {
+                "id": "mcp",
+                "status": "idle"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "request",
+                "label": "allow: status, diff, test",
+                "reverse": true
+              },
+              {
+                "link": "l2",
+                "kind": "blocked",
+                "label": "deny Read(./.env)"
+              },
+              {
+                "link": "l4",
+                "kind": "request",
+                "label": "ask: curl, push, WebFetch"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agent",
+                "text": "defaultMode: \"default\"",
+                "tone": "ok"
+              },
+              {
+                "on": "secrets",
+                "text": "deny ≠ filesystem block",
+                "tone": "warn"
+              },
+              {
+                "on": "egress",
+                "text": "ask on curl ≠ egress control",
+                "tone": "warn"
+              },
+              {
+                "on": "shell",
+                "text": "/status: rules loaded?",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "Beyond the script: run the agent in a container or ephemeral VM behind an egress proxy that only reaches the provider, registries and required services, and add short-lived credentials, an inventory of MCP tools, and the audit in CI or as a hook.",
+            "status": [
+              {
+                "id": "agent",
+                "status": "safe"
+              },
+              {
+                "id": "egress",
+                "status": "safe"
+              },
+              {
+                "id": "secrets",
+                "status": "safe"
+              },
+              {
+                "id": "mcp",
+                "status": "safe"
+              },
+              {
+                "id": "shell",
+                "status": "active"
+              },
+              {
+                "id": "llm",
+                "status": "ok"
+              },
+              {
+                "id": "ctrl",
+                "status": "idle"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l4",
+                "kind": "request",
+                "label": "prompt"
+              },
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "allowed destinations only"
+              },
+              {
+                "link": "l6",
+                "kind": "blocked",
+                "label": "egress proxy"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "new tool: human decides",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "agent",
+                "text": "container / ephemeral VM",
+                "tone": "ok"
+              },
+              {
+                "on": "egress",
+                "text": "proxy: provider, registries, services",
+                "tone": "ok"
+              },
+              {
+                "on": "secrets",
+                "text": "short-lived credentials",
+                "tone": "ok"
+              },
+              {
+                "on": "mcp",
+                "text": "server and tool inventory",
+                "tone": "ok"
+              },
+              {
+                "on": "shell",
+                "text": "CI: exit $(( WARN > 0 ))",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "safety": {
+      "safe": true,
+      "issues": []
+    },
+    "figureReview": [
+      "Ho tenuto l'unica figura. È uno scambio di messaggi reale (il ciclo agente-provider dirottato) ed è collegata correttamente alla sezione 2, \"Dove si rompe\". L'ordine dei messaggi segue il ciclo descritto nella sezione 1 e il meccanismo della sezione 2.",
+      "Messaggio 1: nell'etichetta ho aggiunto \"nessuna autenticazione\", che è la condizione chiave descritta nella sezione 2. Prima compariva solo nella didascalia.",
+      "Messaggio 2: l'etichetta ora dice esplicitamente che l'endpoint del provider punta a un server di terzi, come nella sezione 2. Nella didascalia ho scritto \"server controllato dall'attaccante\", che è coerente con la sezione 0.",
+      "Messaggio 3: la didascalia diceva che \"un eventuale .env\" finisce comunque nel prompt. Ora dice \"se l'agente ha letto un .env\". La sezione 1 lega l'invio alla lettura del file, non alla sua sola presenza nel progetto.",
+      "Messaggio 5: l'etichetta parlava solo di \"output dei comandi eseguiti\". Ora è \"risultati dei tool e output dei comandi\", perché le tool call comprendono anche le modifiche ai file (sezione 1, punti 1 e 3). La didascalia ora dice che l'agente esegue le tool call con le credenziali dell'utente (sezione 0) e che i risultati rientrano nel contesto del giro successivo.",
+      "Attori: ho rinominato \"Interfaccia di controllo\" in \"Interfaccia di controllo dell'agente\" e \"Finto provider LLM\" in \"Finto provider LLM (dell'attaccante)\". Così si capisce che l'interfaccia fa parte dell'agente e che provider e attaccante sono la stessa parte.",
+      "Didascalia della figura: ho tolto \"catena dell'incidente passo per passo\", perché l'articolo descrive il meccanismo in forma generale e non ricostruisce l'incidente. Ho aggiunto che non viene sfruttata nessuna vulnerabilità (sezione 0).",
+      "Nessun grafico: le fonti citano solo valori singoli (128 intrusioni, 77 credenziali) e non una serie confrontabile, quindi un grafico non aggiungerebbe nulla. Non ho aggiunto una sequenza per il caso MCP della fintech: l'articolo non dà abbastanza dettagli sullo scambio di messaggi per rappresentarlo con precisione."
+    ],
+    "stageReview": [
+      "Sezione 0: i due episodi erano descritti come contemporanei ('in parallelo'), ma il report li dà come casi separati. Ora la didascalia indica il secondo come episodio della fintech.",
+      "Sezione 0: tolto il badge '128 intrusioni' dal finto provider. Il numero riguarda tutto il report, non quell'attaccante, e lì faceva pensare il contrario. Ridotto l'esposizione a 'raggiungibile da internet'; la didascalia ora cita anche scrittura ed esecuzione.",
+      "Direzione dei flussi: i dati dei file viaggiano da .env all'agente (l2 invertito nelle sezioni 0, 1 e 6). I tool MCP arrivano dal server all'agente (l3 invertito nelle sezioni 0, 2 e 9). Nella sezione 1 l'elenco dei tool è diventato una risposta del server.",
+      "Sezione 2: il flusso l1 ora si chiama 'history leggibile'. L'articolo dice che qualsiasi processo con i tuoi permessi, agente compreso, può leggere la history.",
+      "Sezione 3: aggiunto il badge sul Server MCP, perché il controllo 1 riguarda anche MCP. Il punto 4 ora parla di allowlist + defaultMode, senza '(2.1.328)', che sembrava una versione minima richiesta. Il punto 5 ora dice 'sandbox + egress allowlist'; la soglia di Codex 0.170.0 è passata nella didascalia.",
+      "Sezione 5: il flusso di attacco l7 era scritto come una domanda ed era attribuito allo script. Ora indica il rischio condizionale 'se bind su 0.0.0.0', e il finto provider non è più oscurato. Sulla shell c'è il badge per il caso senza ss né lsof ([INFO], controllo saltato). Sul Server MCP il badge dice che 127.0.0.1 non sostituisce l'auth, invece di un [OK] che lo script non stampa.",
+      "Sezione 6: il flusso 'solo numeri di riga' sulla shell verso l'agente era sbagliato. È l'output dell'audit e non va all'agente. Al suo posto c'è un flusso leak 'token in history', e i numeri di riga sono diventati un badge. Aggiunti nei badge l'esclusione di *.example e il fatto che il controllo su \"deny\" è grezzo.",
+      "Sezione 7: il warning per host macOS è passato sulla shell, dove gira lo script. Sul componente del traffico in uscita c'è ora 'container ≠ egress limitato'. Aggiunto il caso della versione 'unknown', che fa scattare comunque il warning.",
+      "Sezione 8: tolto il flusso 'prompt' verso il provider LLM, di cui la sezione non parla, e il provider LLM è tornato inattivo. Le etichette ora citano tutte le voci di allow e ask (status, diff, test; curl, push, WebFetch). Aggiunto .env.* nella didascalia e un badge per /status.",
+      "Sezione 9: l'interfaccia di controllo non è più segnata come protetta. Lo script non verifica l'autenticazione e la sezione non ne parla. Aggiunto il badge del proxy di egress (provider, registri, servizi necessari) e l'uso come hook nella didascalia.",
+      "Componenti, posizioni e collegamenti sono invariati: la griglia non ha incroci. Per la sezione 4, che parla solo delle righe di codice, resta lo stato della sezione 3."
+    ]
+  }
 }
