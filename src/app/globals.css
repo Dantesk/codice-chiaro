@@ -1845,6 +1845,28 @@ html[data-scrolled] .site-header {
   border-radius: 22px;
   box-shadow: 0 0 0 200vmax var(--bg);
 }
+/* Solid bands on the top and bottom edges of the screen, outside the frame. Safari on iOS 26 shows the page
+   that lies beyond the viewport under its status bar and floating toolbar, where no fixed element can paint:
+   it tints those areas with the background of fixed elements touching the edges, so these bands make them
+   the page color instead of showing the text scrolling behind. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 49;
+  background: var(--bg);
+  pointer-events: none;
+}
+body::before {
+  top: 0;
+  height: var(--ft);
+}
+body::after {
+  bottom: 0;
+  height: var(--fb);
+}
 .window-frame i {
   position: absolute;
   top: 14px;
