@@ -25,6 +25,7 @@ if (!ids.length) {
 }
 
 const db = new DatabaseSync(DB, { readOnly: true });
+const hasView = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'posts_v'").get());
 const plain = (s) => (s ?? "").replace(/\*\*/g, "");
 const slugify = (s) =>
   plain(s)
@@ -118,7 +119,9 @@ function publishedFiles(gh, examples) {
 const hash = (v) => crypto.createHash("sha1").update(JSON.stringify(v)).digest("hex").slice(0, 12);
 
 for (const id of ids) {
-  const r = db.prepare("SELECT * FROM posts WHERE id = ?").get(id);
+  // posts_v: the post with the data shared by every version of its content (sources, examples, GitHub, series);
+  // older SMCreator databases only have the posts table
+  const r = db.prepare(`SELECT * FROM ${hasView ? "posts_v" : "posts"} WHERE id = ?`).get(id);
   if (!r) {
     console.warn(`#${id}: not found, skipped`);
     continue;
