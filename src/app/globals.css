@@ -952,6 +952,23 @@ main {
   border-color: #34d399;
 }
 
+/* phones: the figure number above the title, so the title gets the whole width */
+@media (max-width: 760px) {
+  .fig-head {
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 14px;
+  }
+  .fig-title {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .fig[data-kind="sequence"] .fig-body,
+  .fig[data-kind="chart"] .fig-body {
+    padding: 10px 8px;
+  }
+}
+
 /* sequence diagram */
 .seq {
   width: 100%;
@@ -982,6 +999,11 @@ main {
 .seq-msg text {
   font-size: 13px;
   transition: fill 0.4s;
+  /* a halo in the background colour keeps labels readable over the lifelines */
+  paint-order: stroke;
+  stroke: #080a14;
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 .seq-msg.todo line,
 .seq-msg.todo path {
