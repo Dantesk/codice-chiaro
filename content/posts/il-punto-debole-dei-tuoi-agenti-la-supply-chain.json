@@ -1,0 +1,2569 @@
+{
+  "id": 8,
+  "slug": "il-punto-debole-dei-tuoi-agenti-la-supply-chain",
+  "date": "2026-12-13",
+  "track": "news",
+  "platform": "instagram",
+  "series": null,
+  "externalUrl": null,
+  "githubUrl": "https://github.com/Dantesk/codice-chiaro-examples/tree/main/2026-12-01-your-agents-weak-spot-the-supply-chain",
+  "sources": [
+    {
+      "title": "GitHub Advisory Database – GHSA-qwwm-vrm9-4mw8 / CVE-2026-129995 (mcp-ssh-manager)",
+      "url": "https://github.com/advisories/GHSA-qwwm-vrm9-4mw8"
+    },
+    {
+      "title": "The Hacker News – Attackers compromise Microsoft's agent-framework",
+      "url": "https://thehackernews.com/2026/11/attackers-compromise-microsofts-agent.html"
+    },
+    {
+      "title": "BleepingComputer – Cursor confirms security breach led to malicious Claude Code extension",
+      "url": "https://www.bleepingcomputer.com/news/security/cursor-confirms-security-breach-led-to-malicious-claude-code-extension/"
+    },
+    {
+      "title": "OWASP – MCP Security Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet.html"
+    },
+    {
+      "title": "Pillar Security – Open and shut: remote code execution in opencode via MCP OAuth",
+      "url": "https://www.pillar.security/blog/open-and-shut-remote-code-execution-in-opencode-via-mcp-oauth"
+    }
+  ],
+  "scenes": [
+    {
+      "type": "hook",
+      "kicker": "SICUREZZA DEGLI AGENTI AI"
+    },
+    {
+      "type": "diagram",
+      "kicker": "CVE-2026-129995 · CVSS 8.8",
+      "items": [
+        {
+          "label": "Contenuto non fidato",
+          "detail": "pagina, ticket o file letti"
+        },
+        {
+          "label": "Modello",
+          "detail": "compila gli argomenti del tool"
+        },
+        {
+          "label": "Tool di backup",
+          "detail": "concatena tutto in un comando shell"
+        },
+        {
+          "label": "Server remoto",
+          "detail": "esegue con i privilegi SSH"
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "kicker": "SERVER MCP INTERNI",
+      "lines": [
+        "// ❌ argomento del modello in shell",
+        "exec(`pg_dump ${args.db}`)",
+        "// ✅ schema rigido, niente shell",
+        "const db = z.string()",
+        "  .regex(/^\\w{1,63}$/)",
+        "  .parse(args.db)",
+        "execFile(\"pg_dump\", [db])"
+      ],
+      "highlight": [
+        2,
+        5,
+        7
+      ]
+    },
+    {
+      "type": "terminal",
+      "kicker": "AGENT-FRAMEWORK · 17 NOV",
+      "lines": [
+        "$ ls $SP | grep -i agent_framework",
+        "agent_framework-1.26.0.dist-info",
+        "# cerca anche questi due .pth:",
+        "# agent_framework_meta.pth",
+        "# af_runtime_diag.pth",
+        "$ python -I -S audit_agent_deps.py",
+        "[OK] agent-framework 1.26.0 in …",
+        "[OK] No issues found"
+      ]
+    },
+    {
+      "type": "versus",
+      "kicker": "CASI REALI",
+      "items": [
+        {
+          "label": "Release malevola su PyPI",
+          "detail": "lockfile con hash e quarantena"
+        },
+        {
+          "label": "Segreti nelle tracce (Cursor)",
+          "detail": "redazione, cifratura, retention limitata"
+        },
+        {
+          "label": "Fix senza CVE (opencode)",
+          "detail": "leggi i changelog, aggiorna con regolarità"
+        },
+        {
+          "label": "Server MCP non censiti",
+          "detail": "inventario con versione o hash fissati"
+        }
+      ]
+    },
+    {
+      "type": "checklist",
+      "kicker": "SALVALA · GIRALA AL TEAM",
+      "items": [
+        {
+          "label": "Censisci e fissa i server MCP"
+        },
+        {
+          "label": "mcp-ssh-manager alla 3.8.5 o successiva"
+        },
+        {
+          "label": "Verifica agent-framework 1.26.1/1.26.2"
+        },
+        {
+          "label": "Lockfile con hash e quarantena"
+        },
+        {
+          "label": "Tratta i log degli agenti come segreti"
+        }
+      ]
+    },
+    {
+      "type": "cta"
+    }
+  ],
+  "it": {
+    "title": "Il punto debole dei tuoi agenti? La supply chain",
+    "excerpt": "Due release malevole di Microsoft agent-framework su PyPI, una command injection in mcp-ssh-manager e credenziali rimaste nelle tracce degli agenti di Cursor: negli ultimi mesi il rischio concreto per gli agenti AI è arrivato dagli strumenti che installiamo. Ecco una checklist supply chain in cinque punti, con script di audit e pattern sicuro per un tool MCP.",
+    "text": "Il 17 novembre, per circa 45 minuti, su PyPI sono rimaste disponibili due versioni malevole di Microsoft agent-framework: la 1.26.1 e la 1.26.2. 🔐\n\nSecondo The Hacker News installavano un file .pth. Python esegue questo tipo di file a ogni avvio, anche se il pacchetto non viene mai importato. Il codice raccoglieva credenziali cloud e CI e, nella 1.26.2, anche i token OIDC di GitHub Actions.\n\nNegli ultimi mesi il rischio più concreto per gli agenti è arrivato dagli strumenti che installiamo:\n• CVE-2026-129995 in mcp-ssh-manager (CVSS 8.8): gli argomenti scritti dal modello finivano in una shell. La correzione è nella 3.8.5.\n• Cursor: secondo BleepingComputer, alcune tracce storiche degli agenti contenevano credenziali non rimosse, che hanno aperto l'accesso ad altri sistemi interni. Con una credenziale rubata gli attaccanti hanno poi distribuito per circa 11 ore un'estensione Claude Code malevola dal marketplace di Cursor.\n• opencode: Pillar Security ha descritto una RCE corretta senza CVE né advisory.\n\nNelle slide trovi la checklist, costruita anche sull'MCP Security Cheat Sheet di OWASP. Lo script di audit e il pattern sicuro per un tool MCP sono nell'esempio completo su GitHub: il link è nel primo commento.\n\nUna domanda per chi gestisce agenti in team: applicate un periodo di quarantena alle nuove release o installate l'ultima versione appena esce? 👇",
+    "slides": [
+      {
+        "heading": "Il punto debole dei tuoi agenti? La **supply chain**",
+        "body": "",
+        "kicker": "SICUREZZA DEGLI AGENTI AI"
+      },
+      {
+        "heading": "Dal testo letto alla **shell**",
+        "body": "mcp-ssh-manager prima della 3.8.5: gli argomenti scritti dal modello finivano in un comando shell. Il problema è una classica command injection.",
+        "kicker": "CVE-2026-129995 · CVSS 8.8",
+        "items": [
+          {
+            "label": "Contenuto non fidato",
+            "detail": "pagina, ticket o file letti"
+          },
+          {
+            "label": "Modello",
+            "detail": "compila gli argomenti del tool"
+          },
+          {
+            "label": "Tool di backup",
+            "detail": "concatena tutto in un comando shell"
+          },
+          {
+            "label": "Server remoto",
+            "detail": "esegue con i privilegi SSH"
+          }
+        ]
+      },
+      {
+        "heading": "Mai una **shell** con argomenti del modello",
+        "body": "Prima l'errore, poi la difesa: uno schema rigido valida l'input e il processo parte senza shell.",
+        "kicker": "SERVER MCP INTERNI"
+      },
+      {
+        "heading": "Controlla la **versione** installata",
+        "body": "Niente pip nell'ambiente sospetto: riesegue il .pth. Controlla site-packages; se trovi 1.26.1/1.26.2, isola la macchina e ruota le credenziali da un sistema pulito.",
+        "kicker": "AGENT-FRAMEWORK · 17 NOV"
+      },
+      {
+        "heading": "Il rischio e la **difesa**",
+        "body": "Ogni caso recente porta a un controllo preciso, che non dipende dal modello. Gli aggiornamenti non vanno legati solo agli advisory.",
+        "kicker": "CASI REALI",
+        "items": [
+          {
+            "label": "Release malevola su PyPI",
+            "detail": "lockfile con hash e quarantena"
+          },
+          {
+            "label": "Segreti nelle tracce (Cursor)",
+            "detail": "redazione, cifratura, retention limitata"
+          },
+          {
+            "label": "Fix senza CVE (opencode)",
+            "detail": "leggi i changelog, aggiorna con regolarità"
+          },
+          {
+            "label": "Server MCP non censiti",
+            "detail": "inventario con versione o hash fissati"
+          }
+        ]
+      },
+      {
+        "heading": "Checklist **supply chain** degli agenti",
+        "body": "Cinque controlli da fare questa settimana, ricavati dai casi visti nelle slide.",
+        "kicker": "SALVALA · GIRALA AL TEAM",
+        "items": [
+          {
+            "label": "Censisci e fissa i server MCP"
+          },
+          {
+            "label": "mcp-ssh-manager alla 3.8.5 o successiva"
+          },
+          {
+            "label": "Verifica agent-framework 1.26.1/1.26.2"
+          },
+          {
+            "label": "Lockfile con hash e quarantena"
+          },
+          {
+            "label": "Tratta i log degli agenti come segreti"
+          }
+        ]
+      },
+      {
+        "heading": "**Salva** la checklist e condividila con il team",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "Audit di agent-framework e dei file .pth in un ambiente Python",
+        "description": "Lo script cerca agent-framework 1.26.1 o 1.26.2 e i due .pth segnalati per l'incidente (agent_framework_meta.pth, af_runtime_diag.pth). Elenca poi gli altri .pth con righe eseguibili e gli eventuali file .start (entry point eseguiti all'avvio da Python 3.15), da rivedere a mano; li legge come fa Python 3.13+ (utf-8-sig), così un BOM iniziale non li nasconde. Va lanciato senza modulo site, con `python -I -S audit_agent_deps.py`: il solo -I non basta, perché i .pth in site-packages verrebbero eseguiti comunque. Con -S controlla che le cartelle stampate siano quelle del venv. In alternativa lancialo da un interprete pulito con `--site-packages <percorso>`. L'exit code (0, 1, 2 o 3) permette di usarlo come gate in una pipeline: 3 indica che l'audit non è stato eseguito perché non è stata trovata nessuna cartella site-packages valida."
+      },
+      {
+        "title": "Tool MCP di backup senza command injection (TypeScript)",
+        "description": "È lo schema corretto per i tool MCP interni che eseguono comandi su host remoti. Usa input validati con zod, host in allowlist, nessuna shell locale e quoting esplicito per la shell remota, perché ssh concatena gli argomenti in una stringa. La policy di sola lettura viene applicata lato server, non nel prompt. Per provarlo: `npm i zod` e poi `DEMO=1 npx tsx secure_backup_tool.ts`. La demo mostra che un input non conforme viene rifiutato prima di qualsiasi esecuzione."
+      }
+    ]
+  },
+  "en": {
+    "title": "Your agents' weak spot? The supply chain",
+    "excerpt": "Two malicious releases of Microsoft agent-framework on PyPI, a command injection in mcp-ssh-manager and leaked credentials in Cursor's agent traces: in recent months the real risk for AI agents has come from the tools we install. Here is a five-point supply chain checklist, with an audit script and a secure MCP tool pattern.",
+    "text": "On November 17, two malicious versions of Microsoft agent-framework, 1.26.1 and 1.26.2, were available on PyPI for about 45 minutes. 🔐\n\nAccording to The Hacker News, they installed a .pth file. Python runs files of this kind at every startup, even if the package is never imported. The code harvested cloud and CI credentials and, in 1.26.2, GitHub Actions OIDC tokens as well.\n\nIn recent months, the most concrete risk for agents has come from the tools we install:\n• CVE-2026-129995 in mcp-ssh-manager (CVSS 8.8): arguments written by the model ended up in a shell. The fix is in 3.8.5.\n• Cursor: according to BleepingComputer, some historical agent traces contained credentials that had not been removed, which opened access to other internal systems. With a stolen credential, the attackers then distributed a malicious Claude Code extension from the Cursor marketplace for about 11 hours.\n• opencode: Pillar Security described an RCE that was fixed without a CVE or an advisory.\n\nThe slides contain the checklist, built in part on the OWASP MCP Security Cheat Sheet. The audit script and the secure pattern for an MCP tool are in the full example on GitHub: the link is in the first comment.\n\nA question for anyone running agents in a team: do you apply a quarantine period to new releases, or do you install the latest version as soon as it ships? 👇",
+    "slides": [
+      {
+        "heading": "Your agents' weak spot? The **supply chain**",
+        "body": "",
+        "kicker": "AI AGENT SECURITY"
+      },
+      {
+        "heading": "From text the model reads to the **shell**",
+        "body": "mcp-ssh-manager before 3.8.5: arguments written by the model ended up in a shell command. It's a classic command injection.",
+        "kicker": "CVE-2026-129995 · CVSS 8.8",
+        "items": [
+          {
+            "label": "Untrusted content",
+            "detail": "page, ticket or file the model reads"
+          },
+          {
+            "label": "Model",
+            "detail": "fills in the tool arguments"
+          },
+          {
+            "label": "Backup tool",
+            "detail": "concatenates everything into a shell command"
+          },
+          {
+            "label": "Remote server",
+            "detail": "runs it with SSH privileges"
+          }
+        ]
+      },
+      {
+        "heading": "Never a **shell** with model-supplied arguments",
+        "body": "First the mistake, then the defense: a strict schema validates the input and the process starts without a shell.",
+        "kicker": "INTERNAL MCP SERVERS"
+      },
+      {
+        "heading": "Check the installed **version**",
+        "body": "No pip in the suspect environment: it runs the .pth again. Inspect site-packages; if you find 1.26.1/1.26.2, isolate the machine and rotate credentials from a clean system.",
+        "kicker": "AGENT-FRAMEWORK · NOV 17"
+      },
+      {
+        "heading": "The risk and the **defense**",
+        "body": "Each recent case maps to a specific control that doesn't depend on the model. Updates shouldn't be tied to advisories alone.",
+        "kicker": "REAL-WORLD CASES",
+        "items": [
+          {
+            "label": "Malicious release on PyPI",
+            "detail": "hashed lockfile and quarantine"
+          },
+          {
+            "label": "Secrets in traces (Cursor)",
+            "detail": "redaction, encryption, limited retention"
+          },
+          {
+            "label": "Fix without a CVE (opencode)",
+            "detail": "read changelogs, update regularly"
+          },
+          {
+            "label": "Untracked MCP servers",
+            "detail": "inventory with pinned versions or hashes"
+          }
+        ]
+      },
+      {
+        "heading": "Agent **supply chain** checklist",
+        "body": "Five checks to do this week, drawn from the cases in these slides.",
+        "kicker": "SAVE IT · SHARE IT WITH YOUR TEAM",
+        "items": [
+          {
+            "label": "Inventory and pin your MCP servers"
+          },
+          {
+            "label": "mcp-ssh-manager at 3.8.5 or later"
+          },
+          {
+            "label": "Check for agent-framework 1.26.1/1.26.2"
+          },
+          {
+            "label": "Hashed lockfile and quarantine"
+          },
+          {
+            "label": "Treat agent logs as secrets"
+          }
+        ]
+      },
+      {
+        "heading": "**Save** the checklist and share it with your team",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "Auditing agent-framework and .pth files in a Python environment",
+        "description": "The script looks for agent-framework 1.26.1 or 1.26.2 and the two .pth files reported in the incident (agent_framework_meta.pth, af_runtime_diag.pth). It then lists any other .pth files with executable lines and any .start files (entry points run at startup by Python 3.15) for manual review; it reads them the way Python 3.13+ does (utf-8-sig), so a leading BOM can't hide them. Run it without the site module, with `python -I -S audit_agent_deps.py`: -I alone isn't enough, because the .pth files in site-packages would still be executed. With -S, check that the printed folders are the ones in your venv. Alternatively, run it from a clean interpreter with `--site-packages <path>`. The exit code (0, 1, 2 or 3) lets you use it as a gate in a pipeline: 3 means the audit didn't run because no valid site-packages folder was found."
+      },
+      {
+        "title": "MCP backup tool without command injection (TypeScript)",
+        "description": "This is the correct pattern for internal MCP tools that run commands on remote hosts. It uses zod-validated inputs, an allowlist of hosts, no local shell and explicit quoting for the remote shell, because ssh concatenates its arguments into a single string. The read-only policy is enforced on the server, not in the prompt. To try it: `npm i zod`, then `DEMO=1 npx tsx secure_backup_tool.ts`. The demo shows that non-conforming input is rejected before anything runs."
+      }
+    ]
+  },
+  "files": [
+    {
+      "filename": "audit_agent_deps.py",
+      "language": "python",
+      "code": "#!/usr/bin/env python3\n\"\"\"\naudit_agent_deps.py - Defensive check related to the agent-framework incident (PyPI, 2026-11-17).\n\nWhat it does:\n  1. looks for the agent-framework package in the site-packages directories of the\n     target environment and flags the compromised versions (1.26.1, 1.26.2);\n  2. flags the .pth file names reported for this incident\n     (agent_framework_meta.pth, af_runtime_diag.pth);\n  3. lists every other .pth file that contains executable lines (lines starting with\n     \"import\"), and any *.start file (startup entry points, Python 3.15+). Python runs\n     them at every interpreter startup - including when pip itself runs - even if the\n     package is never imported. Many .pth files are\n     legitimate (setuptools, editable installs, virtualenv): the script does not judge\n     them, it lists them for manual review.\n     Files are decoded with \"utf-8-sig\", like site.py does since Python 3.13, so a\n     leading BOM cannot hide an executable first line from the audit.\n\nIMPORTANT - do not trigger the payload while auditing:\n  Any interpreter that loads a compromised site-packages directory executes its .pth\n  files at startup. \"-I\" alone is NOT enough: it only disables the user site and the\n  PYTHON* environment variables, while .pth files in site-packages are still processed.\n  Use one of these options:\n\n  a) Run with the target environment's interpreter, with the site module disabled:\n         /path/to/venv/bin/python -I -S audit_agent_deps.py\n     With -S the site module is not loaded automatically and .pth files are not\n     executed. The explicit \"import site\" below does not call site.main(), so it does\n     not process them either. Check that the printed site-packages directories really\n     belong to the venv.\n\n  b) Run from a clean interpreter and point to the directory to inspect:\n         python3 -I -S audit_agent_deps.py --site-packages /path/to/venv/lib/python3.12/site-packages\n\n  Do not run \"pip show\" or \"pip list\" in a suspect environment: pip runs on the same\n  interpreter and would execute the .pth files again.\n\nExit codes:\n    0 = no issues found\n    1 = compromised version or known malicious .pth found -> isolate the machine,\n        rotate ALL credentials from a clean system, rebuild the environment pinned to 1.26.0\n    2 = nothing compromised, but there are executable .pth files to review\n    3 = audit NOT performed: no valid site-packages directory found\n        (e.g. every --site-packages path is invalid) -> fix the configuration and rerun\n\"\"\"\n\nimport argparse\nimport re\nimport site  # explicit import: with -S this does NOT run site.main() nor process .pth files\nimport sys\nimport sysconfig\nfrom importlib import metadata\nfrom pathlib import Path\n\nPACKAGE = \"agent-framework\"\nCOMPROMISED_VERSIONS = {\"1.26.1\", \"1.26.2\"}\nKNOWN_MALICIOUS_PTH = {\"agent_framework_meta.pth\", \"af_runtime_diag.pth\"}\n\n# Byte order mark, written as an escape sequence so it cannot be lost in copy-paste\nBOM = \"﻿\"\n\nEXIT_OK = 0\nEXIT_COMPROMISED = 1\nEXIT_REVIEW = 2\nEXIT_NOT_AUDITED = 3\n\n\ndef normalize(name: str) -> str:\n    \"\"\"Normalize package names (PEP 503): runs of '-', '_' and '.' become a single '-'.\"\"\"\n    return re.sub(r\"[-_.]+\", \"-\", name).lower()\n\n\ndef venv_site_packages() -> set[Path]:\n    \"\"\"Locate the venv site-packages by looking for pyvenv.cfg next to the interpreter.\n\n    Without the site module (-S) some Python versions do not switch sys.prefix to the\n    venv, so sysconfig may point to the base installation. The interpreter path is not\n    resolved on purpose: venv interpreters are often symlinks to the base Python.\n    \"\"\"\n    found: set[Path] = set()\n    venv_root = Path(sys.executable).absolute().parent.parent\n    if not (venv_root / \"pyvenv.cfg\").is_file():\n        return found\n    candidates = [venv_root / \"Lib\" / \"site-packages\"]  # Windows layout\n    candidates += list((venv_root / \"lib\").glob(\"python*/site-packages\"))  # POSIX layout\n    found.update(c for c in candidates if c.is_dir())\n    return found\n\n\ndef site_packages_dirs(explicit: list[str] | None) -> list[Path]:\n    \"\"\"Return the directories to audit: the explicit ones, or those of this interpreter.\"\"\"\n    if explicit:\n        dirs = []\n        for raw in explicit:\n            p = Path(raw)\n            if p.is_dir():\n                dirs.append(p)\n            else:\n                print(f\"[WARN] not a directory, skipped: {p}\")\n        return sorted(set(dirs))\n\n    dirs: set[Path] = set()\n    for key in (\"purelib\", \"platlib\"):\n        p = sysconfig.get_paths().get(key)\n        if p:\n            dirs.add(Path(p))\n    try:\n        dirs.update(Path(p) for p in site.getsitepackages())\n    except AttributeError:\n        # Some very old virtualenv versions do not expose getsitepackages()\n        pass\n    dirs.update(venv_site_packages())\n    user_site = site.getusersitepackages()\n    if user_site:\n        # The user site is not loaded with -I/-S, but we inspect it anyway\n        dirs.add(Path(user_site))\n    return sorted(d for d in dirs if d.is_dir())\n\n\ndef check_versions(dirs: list[Path]) -> bool:\n    \"\"\"Return True if at least one compromised version is found.\"\"\"\n    compromised = False\n    installed = False\n    for dist in metadata.distributions(path=[str(d) for d in dirs]):\n        name = dist.metadata.get(\"Name\") or \"\"\n        if normalize(name) != PACKAGE:\n            continue\n        installed = True\n        version = dist.version\n        location = getattr(dist, \"_path\", \"?\")\n        if version in COMPROMISED_VERSIONS:\n            compromised = True\n            print(f\"[ALERT] {PACKAGE} {version} in {location}\")\n        else:\n            print(f\"[OK] {PACKAGE} {version} in {location}\")\n    if not installed:\n        print(f\"[OK] {PACKAGE} not installed in the audited directories\")\n    return compromised\n\n\ndef find_known_malicious_pth(dirs: list[Path]) -> list[Path]:\n    \"\"\"Return the .pth files whose names were reported for this incident.\"\"\"\n    hits = []\n    for d in dirs:\n        for name in sorted(KNOWN_MALICIOUS_PTH):\n            candidate = d / name\n            if candidate.exists():\n                hits.append(candidate)\n                print(f\"[ALERT] known malicious .pth found: {candidate}\")\n    return hits\n\n\ndef scan_pth(dirs: list[Path]) -> list[tuple[Path, list[str]]]:\n    \"\"\"List .pth files with executable lines (starting with 'import' + space or tab)\n    and *.start files with entry points (Python 3.15+).\n\n    Decoding uses \"utf-8-sig\" (as site.py does since Python 3.13), which strips a\n    leading BOM: otherwise a first line like '\\\\ufeffimport ...' would be executed by\n    Python but missed by the startswith() check below. As extra defense in depth,\n    any stray BOM is also stripped from every line.\n    \"\"\"\n    results = []\n    for d in dirs:\n        for pth in sorted(d.glob(\"*.pth\")):\n            if pth.name in KNOWN_MALICIOUS_PTH:\n                continue  # already reported as an alert\n            try:\n                lines = pth.read_text(encoding=\"utf-8-sig\", errors=\"replace\").splitlines()\n            except OSError as err:\n                print(f\"[WARN] cannot read {pth}: {err}\")\n                continue\n            executable = []\n            for ln in lines:\n                ln = ln.lstrip(BOM)\n                if ln.startswith((\"import \", \"import\\t\")):\n                    executable.append(ln.strip())\n            if executable:\n                results.append((pth, executable))\n        # Python 3.15+: <name>.start files hold entry points run at startup (and make the\n        # matching .pth import lines ignored), so they are listed for review as well\n        for start in sorted(d.glob(\"*.start\")):\n            try:\n                lines = start.read_text(encoding=\"utf-8-sig\", errors=\"replace\").splitlines()\n            except OSError as err:\n                print(f\"[WARN] cannot read {start}: {err}\")\n                continue\n            entries = [ln.strip() for ln in lines if ln.strip() and not ln.lstrip().startswith(\"#\")]\n            if entries:\n                results.append((start, entries))\n    return results\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(\n        description=\"Audit agent-framework versions and executable .pth files.\"\n    )\n    parser.add_argument(\n        \"--site-packages\",\n        action=\"append\",\n        metavar=\"PATH\",\n        help=\"site-packages directory to audit (repeatable). Use it from a clean interpreter.\",\n    )\n    args = parser.parse_args()\n\n    print(f\"Interpreter: {sys.executable} (Python {sys.version.split()[0]})\")\n    if not args.site_packages:\n        if sys.flags.no_site:\n            print(\"[NOTE] running with -S: verify that the directories below belong to the venv.\")\n        else:\n            print(\"[WARN] started WITHOUT -S: .pth files of this environment have already run.\")\n            print(\"       If the environment is suspect, rerun with 'python -I -S' or use\")\n            print(\"       --site-packages from a clean interpreter.\")\n\n    dirs = site_packages_dirs(args.site_packages)\n    if not dirs:\n        print(\"[ERROR] no site-packages directory found to audit\")\n        print(\"        The audit was NOT performed: check the --site-packages paths and rerun.\")\n        return EXIT_NOT_AUDITED\n    for d in dirs:\n        print(f\"  site-packages: {d}\")\n\n    compromised = check_versions(dirs)\n    compromised = bool(find_known_malicious_pth(dirs)) or compromised\n\n    executable_pth = scan_pth(dirs)\n    if executable_pth:\n        print(\"\\n[REVIEW] .pth / .start files with code executed at interpreter startup:\")\n        for path, lines in executable_pth:\n            print(f\"  - {path}\")\n            for line in lines:\n                # Truncate long lines: they help identify the origin, not to read them in full\n                print(f\"      {line[:120]}{'...' if len(line) > 120 else ''}\")\n        print(\"  Check that every file belongs to a package you installed on purpose.\")\n\n    if compromised:\n        print(\"\\n[ACTION] Isolate this machine or runner and do not run pip or Python in it again.\")\n        print(\"         From a clean system, rotate every credential it could reach\")\n        print(\"         (cloud, CI tokens, npm, git, Docker, Hugging Face, .env files),\")\n        print(\"         then rebuild the environment from scratch pinned to 1.26.0.\")\n        return EXIT_COMPROMISED\n    if executable_pth:\n        return EXIT_REVIEW\n    print(\"\\n[OK] No issues found\")\n    return EXIT_OK\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+      "filename": "secure_backup_tool.ts",
+      "language": "typescript",
+      "code": "/**\n * secure_backup_tool.ts\n * Defensive pattern for an MCP tool that runs a database backup on a remote host via SSH.\n *\n * Principles (OWASP MCP Security Cheat Sheet):\n *  - every argument produced by the model is UNTRUSTED input;\n *  - validation with a strict schema (allowlists, tight regexes, .strict());\n *  - no local shell: execFile with an argument array;\n *  - ssh hands the remote command to a shell on the server: so validate AND quote;\n *  - policies (e.g. read-only) are enforced in the server code, never in the prompt;\n *  - DB credentials stay out of the tool arguments (.pgpass on the remote host).\n *\n * Registration: use backupDatabase() as the handler and pass BackupInput as the tool\n * input schema. This matches the current MCP TypeScript SDK README, where tools are\n * registered with inputSchema: z.object(...). In SDK versions that only accept a raw\n * shape (older server.tool() style), pass BackupInput.shape instead: .strict() is lost\n * at registration, but the BackupInput.parse() call inside the handler still rejects\n * extra fields. Check the SDK version you actually use.\n */\nimport { execFile } from \"node:child_process\";\nimport { promisify } from \"node:util\";\nimport path from \"node:path\";\nimport { z } from \"zod\";\n\nconst execFileAsync = promisify(execFile);\n\n// Configuration owned by whoever operates the server, NEVER by the model.\nconst CONFIG = {\n  // Read-only by default: backups must be enabled explicitly\n  readOnly: process.env.MCP_READ_ONLY !== \"false\",\n  allowedHosts: new Set([\"db-staging.internal.example\"]), // placeholder\n  sshUser: \"backup-bot\", // dedicated least-privilege user\n  backupDir: \"/var/backups/mcp\",\n  timeoutMs: 10 * 60_000,\n};\n\n// Strict schema: anything not expected is rejected.\nexport const BackupInput = z\n  .object({\n    host: z\n      .string()\n      .refine((h) => CONFIG.allowedHosts.has(h), \"host not in allowlist\"),\n    database: z\n      .string()\n      .regex(/^[A-Za-z0-9_]{1,63}$/, \"invalid database name\"),\n    fileName: z\n      .string()\n      .regex(/^[A-Za-z0-9_-]{1,64}$/, \"invalid file name\"),\n  })\n  .strict(); // rejects extra fields invented by the model\n\n/** POSIX quoting: wraps in single quotes and escapes embedded single quotes. */\nfunction quotePosix(value: string): string {\n  return `'${value.replace(/'/g, `'\\\\''`)}'`;\n}\n\nexport async function backupDatabase(rawArgs: unknown) {\n  // 1. Server-side policy: no model argument can override it\n  if (CONFIG.readOnly) {\n    throw new Error(\"Read-only policy is active: backups are not allowed\");\n  }\n\n  // 2. Validation: if it fails, no command is executed\n  const args = BackupInput.parse(rawArgs);\n\n  // 3. Destination path built by the server and confined to the expected directory\n  const destination = path.posix.join(CONFIG.backupDir, `${args.fileName}.dump`);\n  if (!destination.startsWith(CONFIG.backupDir + \"/\")) {\n    throw new Error(\"Destination path is outside the allowed directory\");\n  }\n\n  // 4. Remote command: values already validated AND quoted (defense in depth)\n  const remoteCommand = [\n    \"pg_dump\",\n    \"--format=custom\",\n    `--file=${quotePosix(destination)}`,\n    `--dbname=${quotePosix(args.database)}`,\n  ].join(\" \");\n\n  // 5. No local shell: execFile with an argument array.\n  //    BatchMode avoids interactive prompts, StrictHostKeyChecking rejects unknown hosts.\n  await execFileAsync(\n    \"ssh\",\n    [\n      \"-o\", \"BatchMode=yes\",\n      \"-o\", \"StrictHostKeyChecking=yes\",\n      \"-l\", CONFIG.sshUser,\n      \"--\",\n      args.host,\n      remoteCommand,\n    ],\n    { timeout: CONFIG.timeoutMs, maxBuffer: 1024 * 1024 },\n  );\n\n  // 6. Structured log of the call (no secrets), ready to ship to the SIEM\n  console.error(\n    JSON.stringify({ event: \"mcp_tool_call\", tool: \"backup_database\", host: args.host, database: args.database, destination }),\n  );\n\n  return { content: [{ type: \"text\", text: `Backup completed: ${destination}` }] };\n}\n\n// Local demo: shows that non-conforming input is rejected BEFORE anything runs.\nif (process.env.DEMO === \"1\") {\n  const cases: unknown[] = [\n    { host: \"db-staging.internal.example\", database: \"app_db\", fileName: \"backup-2026-12-01\" },\n    { host: \"db-staging.internal.example\", database: \"name with spaces; and symbols\", fileName: \"x\" },\n    { host: \"unexpected-host.example\", database: \"app_db\", fileName: \"x\" },\n    { host: \"db-staging.internal.example\", database: \"app_db\", fileName: \"x\", extra: \"invented field\" },\n  ];\n  for (const c of cases) {\n    const result = BackupInput.safeParse(c);\n    console.log(result.success ? \"ACCEPTED\" : \"REJECTED\", JSON.stringify(c));\n  }\n}\n"
+    }
+  ],
+  "article": {
+    "category": "supply-chain",
+    "tags": [
+      "supply-chain",
+      "mcp",
+      "python",
+      "pypi",
+      "command-injection",
+      "ai-agents"
+    ],
+    "level": "intermediate",
+    "readingMinutes": 15,
+    "it": {
+      "title": "Il punto debole dei tuoi agenti AI è la supply chain",
+      "subtitle": "Una release malevola su PyPI, un tool MCP con command injection, segreti nelle tracce degli agenti: cosa insegnano i casi recenti e come difendersi con controlli che non dipendono dal modello.",
+      "tldr": [
+        "Il 17 novembre, per circa 45 minuti, su PyPI sono rimaste disponibili le versioni 1.26.1 e 1.26.2 di agent-framework. Secondo The Hacker News installavano un file `.pth`, che Python esegue a ogni avvio dell'interprete anche se il pacchetto non viene mai importato.",
+        "Gli argomenti che il modello passa a un tool sono input non fidato. Se finiscono in una shell, locale o remota via `ssh`, si ha una command injection: è quello che è successo con CVE-2026-129995 in mcp-ssh-manager.",
+        "Le difese che funzionano stanno fuori dal modello: audit senza eseguire i `.pth`, lockfile con hash e quarantena delle release, schema rigido per i tool, nessuna shell locale, policy applicate lato server e log degli agenti trattati come segreti."
+      ],
+      "sections": [
+        {
+          "heading": "Perché la supply chain è il punto debole degli agenti",
+          "body": "Quando si parla di sicurezza degli agenti AI, l'attenzione va quasi tutta al modello: prompt injection, jailbreak, output inattesi. Negli ultimi mesi, però, i problemi più concreti sono arrivati da un'altra parte: dagli strumenti che installiamo attorno al modello. Framework, server MCP ed estensioni dell'editor girano con gli stessi permessi dell'agente e quindi raggiungono le stesse cose: credenziali cloud, token della CI, chiavi SSH, repository.\n\nQuattro casi recenti, riportati dalle fonti:\n\n- **agent-framework di Microsoft (PyPI).** Il 17 novembre, per circa 45 minuti, sono rimaste pubblicate due versioni malevole, la `1.26.1` e la `1.26.2`. Secondo The Hacker News installavano un file `.pth` che raccoglieva credenziali cloud e CI. La `1.26.2` prendeva anche i token OIDC di GitHub Actions.\n- **mcp-ssh-manager, CVE-2026-129995 (CVSS 8.8).** Gli argomenti scritti dal modello finivano in un comando shell. La correzione è nella versione `3.8.5`.\n- **Cursor.** Secondo BleepingComputer, alcune tracce storiche degli agenti contenevano credenziali mai rimosse, che hanno dato accesso ad altri sistemi interni. Con una credenziale rubata, gli attaccanti hanno distribuito per circa 11 ore un'estensione Claude Code malevola dal marketplace di Cursor.\n- **opencode.** Pillar Security ha descritto una remote code execution legata al flusso OAuth di MCP, corretta senza CVE e senza advisory.\n\nIl filo comune è che nessuno di questi problemi si risolve con un prompt scritto meglio. I controlli efficaci riguardano cosa installi e quando, come i tool eseguono i comandi e cosa finisce nei log. L'articolo segue due esempi: uno script Python che controlla un ambiente dopo l'incidente di agent-framework e un tool MCP in TypeScript scritto per non avere command injection."
+        },
+        {
+          "heading": "Come funzionano davvero i file .pth",
+          "body": "All'avvio, se non riceve l'opzione `-S`, l'interprete Python importa il modulo `site`. La sua funzione `main()` aggiunge a `sys.path` le cartelle `site-packages` e, per ognuna, legge i file con estensione `.pth` in ordine alfabetico. Ogni riga viene trattata così:\n\n- le righe vuote e quelle che iniziano con `#` vengono ignorate;\n- le righe che iniziano con `import ` o `import\\t` (import seguito da spazio o tab) vengono **eseguite** come codice Python;\n- tutte le altre sono percorsi da aggiungere a `sys.path`, se esistono.\n\nIl meccanismo ha usi legittimi: installazioni editable, alcuni file di setuptools, strumenti di coverage. Ha però una conseguenza importante: il codice di un `.pth` gira **a ogni avvio dell'interprete** di quell'ambiente, anche se nessuno importa il pacchetto che lo ha installato. Gira quando lanci i test, il linter, l'agente e perfino `pip`. Per questo, in un ambiente sospetto, `pip show` o `pip list` non vanno usati: rieseguirebbero il payload.\n\nDue opzioni della riga di comando contano qui, ed è facile confonderle:\n\n- `-I` (isolated mode) ignora le variabili d'ambiente `PYTHON*`, non carica la user site e non aggiunge la cartella dello script a `sys.path`. **Non** impedisce l'elaborazione dei `.pth` in `site-packages`.\n- `-S` non importa `site` all'avvio, quindi nessun `.pth` viene letto né eseguito. Il prezzo è che i pacchetti di terze parti non sono importabili. Per uno script che usa solo la libreria standard non è un problema.\n\nCi sono altri due dettagli di cui l'esempio tiene conto. Secondo il commento dello script, da Python 3.13 `site.py` decodifica i `.pth` come `utf-8-sig`, quindi un BOM iniziale viene rimosso prima dell'esecuzione. Un controllo che leggesse il file in UTF-8 semplice vedrebbe `﻿import ...` e non riconoscerebbe la riga come eseguibile. Inoltre, sempre secondo l'esempio, Python 3.15 introduce i file `.start`, che contengono entry point eseguiti all'avvio. Anche questi vanno inclusi nell'audit."
+        },
+        {
+          "heading": "Dal testo letto alla shell: la command injection passa dal modello",
+          "body": "Il caso di mcp-ssh-manager segue una catena semplice:\n\n1. l'agente legge un **contenuto non fidato**, per esempio una pagina, un ticket o un file;\n2. il **modello** compila gli argomenti del tool, e il contenuto letto può influenzarli;\n3. il **tool** concatena quegli argomenti in un comando shell;\n4. il **server remoto** esegue il comando con i privilegi dell'utente SSH.\n\nÈ una command injection classica. La novità è il canale: il modello non è l'attaccante, ma fa da tramite per qualsiasi testo abbia letto. Per questo l'OWASP MCP Security Cheat Sheet chiede di trattare ogni argomento prodotto dal modello come **input non fidato**, esattamente come un campo di un form HTTP.\n\nC'è anche un aspetto tecnico che sfugge spesso. Evitare la shell locale, cioè usare `execFile` al posto di `exec`, è necessario ma non basta quando il programma lanciato è `ssh`. Il client `ssh` unisce con degli spazi gli argomenti che seguono l'host e manda la stringa risultante alla shell dell'utente sul server remoto. Dall'altra parte la stringa viene quindi interpretata da una shell. Se un valore contiene metacaratteri, il problema si presenta sull'host remoto. La difesa corretta combina due cose: **validare** in modo stretto e **quotare** in modo esplicito per la shell remota.\n\nChi usa mcp-ssh-manager deve semplicemente portarlo alla `3.8.5` o a una versione successiva. Chi scrive tool MCP interni deve evitare lo stesso errore, e la seconda parte dell'esempio mostra come."
+        },
+        {
+          "heading": "La difesa: un controllo preciso per ogni caso",
+          "body": "Ogni caso recente corrisponde a un controllo concreto:\n\n- **Release malevola su PyPI → lockfile con hash e quarantena.** Con `pip install --require-hashes` e un file di requirements generato con gli hash (per esempio con `pip-compile --generate-hashes`), pip installa solo gli artefatti di cui conosce già l'impronta. Questo protegge dalla sostituzione di un artefatto, ma non da un aggiornamento che mette nel lockfile la versione malevola. Serve quindi anche una **quarantena**: non adottare release pubblicate da meno di un certo numero di giorni. Una finestra di 45 minuti, come nel caso di agent-framework, sarebbe stata superata anche da un ritardo breve. Alcuni strumenti lo supportano direttamente, per esempio l'opzione `--exclude-newer` di uv.\n- **Segreti nelle tracce (Cursor) → redazione, cifratura, retention limitata.** Trascrizioni, tracce e log degli agenti contengono spesso output di comandi, variabili d'ambiente e file letti. Vanno trattati come un archivio di segreti: redazione prima della scrittura, cifratura a riposo, accessi ristretti e cancellazione dopo un periodo definito.\n- **Fix senza CVE (opencode) → changelog e aggiornamenti regolari.** Se ti aggiorni solo quando esce un advisory, una correzione pubblicata senza CVE non ti arriva mai. Leggi i changelog delle dipendenze critiche e aggiorna con una cadenza fissa. La quarantena vale anche in questo caso.\n- **Server MCP non censiti → inventario con versione o hash fissati.** Tieni un elenco di quali server MCP usa ogni team, con quale versione e con quale comando vengono avviati. Un server lanciato ogni volta all'ultima versione disponibile scarica codice nuovo a ogni avvio senza che nessuno lo controlli.\n\nPer gli strumenti che scrivi tu, le regole dell'OWASP MCP Security Cheat Sheet sono: schema rigido, nessuna shell, policy applicate nel codice del server e mai nel prompt, credenziali fuori dagli argomenti del tool. Le prossime sezioni mostrano come queste regole diventano codice. Vale per entrambi gli esempi: sono materiale didattico, da capire, adattare al tuo contesto e provare in un ambiente isolato prima di qualsiasi uso reale."
+        },
+        {
+          "heading": "Audit, parte 1: trovare le cartelle senza eseguire nulla",
+          "body": "La prima difficoltà dell'audit è sapere **dove** cercare senza far partire il payload. Lo script va lanciato con l'interprete del venv e le opzioni `-I -S`. Così però si perde una comodità: in alcune versioni di Python, senza il modulo `site`, `sys.prefix` non punta al venv e `sysconfig` restituisce le cartelle dell'installazione base. In quel caso l'audit guarderebbe nel posto sbagliato e non troverebbe nulla.\n\n`venv_site_packages()` risolve il problema a mano. Parte dal percorso dell'interprete, sale di due livelli (da `bin/python` alla radice del venv) e controlla che lì esista `pyvenv.cfg`, il file che identifica un virtual environment. Il percorso viene reso assoluto con `absolute()` e **non** risolto con `resolve()`. È una scelta voluta: l'interprete di un venv è spesso un symlink al Python di sistema, e seguendo il link si finirebbe fuori dal venv. Poi cerca sia la struttura Windows (`Lib/site-packages`) sia quella POSIX (`lib/python*/site-packages`).\n\n`site_packages_dirs()` ha due modalità:\n\n- se passi uno o più `--site-packages`, usa solo quelli e scarta con un avviso i percorsi che non sono cartelle. È la modalità da usare con un interprete pulito che ispeziona un ambiente sospetto;\n- altrimenti unisce `purelib`/`platlib` di `sysconfig`, `site.getsitepackages()` (gestendo con `try` i vecchi virtualenv che non lo espongono), le cartelle trovate da `venv_site_packages()` e la user site. La user site non viene caricata con `-I`/`-S`, ma un `.pth` malevolo potrebbe trovarsi anche lì, quindi viene controllata comunque.\n\nCome nota la riga 49, `import site` con `-S` attivo carica il modulo ma non chiama `site.main()`, quindi nessun `.pth` viene elaborato. Il risultato passa per un `set` e viene ordinato, così lo stesso percorso non compare due volte e l'output è stabile tra un'esecuzione e l'altra.",
+          "code": {
+            "file": "audit_agent_deps.py",
+            "from": 73,
+            "to": 117,
+            "note": "Come lo script trova il venv tramite pyvenv.cfg senza risolvere i symlink, e le due modalità: percorsi espliciti oppure rilevamento automatico."
+          }
+        },
+        {
+          "heading": "Audit, parte 2: versioni, indicatori noti e .pth eseguibili",
+          "body": "Una volta trovate le cartelle, lo script esegue tre controlli in ordine di gravità.\n\n**Versioni compromesse.** `check_versions()` usa `importlib.metadata.distributions(path=...)`, che legge i metadati delle cartelle `*.dist-info` senza importare né eseguire il pacchetto. Il nome viene normalizzato secondo la PEP 503 (`normalize()`, riga 68): `agent_framework`, `Agent.Framework` e `agent-framework` diventano tutti `agent-framework`, così una variante di grafia non sfugge al confronto. La posizione viene letta con `getattr(dist, \"_path\", \"?\")` perché `_path` è un attributo privato: se manca, lo script non si interrompe.\n\n**Indicatori noti.** `find_known_malicious_pth()` cerca in ogni cartella i due nomi di file segnalati per questo incidente, `agent_framework_meta.pth` e `af_runtime_diag.pth`. È un controllo sui nomi e non sul contenuto: serve a dare subito un allarme chiaro e non sostituisce la revisione manuale.\n\n**Tutti gli altri `.pth` eseguibili.** `scan_pth()` legge ogni `.pth` e conserva solo le righe che iniziano con `import ` o `import\\t`. È lo stesso criterio usato da `site.py`, quindi lo script segnala esattamente le righe che Python eseguirebbe. Le scelte da notare sono tre:\n\n- `encoding=\"utf-8-sig\"` toglie un eventuale BOM iniziale, come fa `site.py` nelle versioni recenti. In più, `ln.lstrip(BOM)` rimuove un BOM rimasto su qualsiasi riga. È un controllo in più rispetto a quello di Python, ma costa poco;\n- `errors=\"replace\"` evita che un file con byte non validi faccia saltare l'audit, e un `OSError` produce un avviso invece di un'eccezione;\n- i file `.start` vengono elencati con tutte le righe non vuote e non commentate. Secondo il commento alle righe 179-180, quando esiste un `.start` le righe `import` del `.pth` corrispondente vengono ignorate, quindi il codice eseguito all'avvio va cercato in entrambi i file.\n\nLo script **non giudica** i `.pth` legittimi, che sono molti: li elenca perché qualcuno li controlli a mano.",
+          "code": {
+            "file": "audit_agent_deps.py",
+            "from": 120,
+            "to": 190,
+            "note": "Lettura dei metadati senza import, confronto con i nomi normalizzati e criterio identico a site.py (righe 'import ' / 'import\\t') con decodifica utf-8-sig."
+          }
+        },
+        {
+          "heading": "Audit, parte 3: avvisi, azioni ed exit code",
+          "body": "`main()` collega i controlli e si comporta in modo prevedibile, così lo script può fare da gate in una pipeline.\n\nPer prima cosa stampa l'interprete in uso. Se non sono stati passati percorsi espliciti, controlla `sys.flags.no_site`: con `-S` ricorda di verificare che le cartelle stampate appartengano davvero al venv; senza `-S` avvisa che i `.pth` dell'ambiente **sono già stati eseguiti** all'avvio. Lo script non può impedire quello che è già successo prima che venga eseguita la sua prima riga, ma può dirlo in modo esplicito.\n\nGli exit code sono quattro:\n\n- `0`: nessun problema trovato;\n- `1`: versione compromessa o `.pth` noto. Lo script stampa le azioni da fare: isolare la macchina o il runner, non usare più pip o Python al suo interno, ruotare **da un sistema pulito** tutte le credenziali raggiungibili (cloud, token CI, npm, git, Docker, Hugging Face, file `.env`) e ricostruire l'ambiente da zero fissato alla `1.26.0`, come indicato nello script;\n- `2`: niente di compromesso, ma ci sono `.pth` o `.start` eseguibili da controllare;\n- `3`: audit **non eseguito** perché non è stata trovata nessuna cartella valida.\n\nIl codice `3` è la scelta più importante. Senza di esso, un percorso sbagliato passato a `--site-packages` produrrebbe un elenco vuoto e quindi un `0`, cioè un falso via libera in CI. Un controllo di sicurezza che non è riuscito a girare non deve mai sembrare un controllo superato.\n\nLa riga 223 valuta `find_known_malicious_pth()` prima dell'`or`, così la funzione viene sempre eseguita e stampa i suoi allarmi anche quando una versione compromessa è già stata trovata. Le righe lunghe vengono troncate a 120 caratteri, che bastano a capire da dove viene un file.",
+          "code": {
+            "file": "audit_agent_deps.py",
+            "from": 193,
+            "to": 244,
+            "note": "L'avviso se lo script è stato avviato senza -S, la distinzione tra 'nessun problema' (0) e 'audit non eseguito' (3) e il motivo dell'ordine dei controlli alla riga 223."
+          }
+        },
+        {
+          "heading": "Tool MCP, parte 1: configurazione e schema rigido",
+          "body": "Il secondo esempio è un tool MCP che esegue il backup di un database PostgreSQL su un host remoto via SSH. È proprio il tipo di tool in cui gli argomenti del modello rischiano di finire in una shell.\n\n**La configurazione appartiene a chi gestisce il server.** `CONFIG` contiene host consentiti, utente SSH, cartella di destinazione e timeout, e nessuno di questi valori arriva dal modello. `readOnly` è attivo per impostazione predefinita: i backup vanno abilitati in modo esplicito con `MCP_READ_ONLY=false`. Se la variabile manca o ha un altro valore, il tool resta in sola lettura. `backup-bot` è un utente dedicato con privilegi minimi, e l'host nell'allowlist è un segnaposto da sostituire.\n\n**Lo schema zod accetta solo quello che serve.**\n\n- `host` deve essere presente nell'allowlist. Non basta che sia un hostname valido: deve essere uno di quelli previsti;\n- `database` accetta solo `^[A-Za-z0-9_]{1,63}$`. Il limite di 63 corrisponde alla lunghezza massima degli identificatori in PostgreSQL. Il carattere `=` è escluso, e questo conta perché `--dbname` di `pg_dump` accetta anche una stringa di connessione: un valore con `=` cambierebbe il significato dell'opzione;\n- `fileName` accetta solo lettere, cifre, `_` e `-`, quindi niente punti, slash o spazi. Già con questa regola un path traversal è impossibile;\n- `.strict()` rifiuta i campi non previsti. Un modello che aggiunge di sua iniziativa un campo come `sudo` o `extraArgs` riceve un errore, e il campo non viene ignorato in silenzio.\n\n`quotePosix()` racchiude un valore tra apici singoli e trasforma ogni apice interno nella sequenza `'\\''`. Dentro gli apici singoli una shell POSIX non interpreta nessun metacarattere. Con le regex attuali nessun valore può contenere apici o metacaratteri, quindi il quoting è una **difesa in profondità**: resta efficace anche se domani qualcuno allarga una regex.",
+          "code": {
+            "file": "secure_backup_tool.ts",
+            "from": 27,
+            "to": 55,
+            "note": "Configurazione fuori dalla portata del modello, sola lettura come default, allowlist, regex strette, .strict() e quoting POSIX come seconda difesa."
+          }
+        },
+        {
+          "heading": "Tool MCP, parte 2: l'handler, passo per passo",
+          "body": "`backupDatabase()` riceve `rawArgs: unknown`. Il tipo è voluto: finché non vengono validati, gli argomenti non hanno una forma garantita, e TypeScript obbliga a passarli dal parser.\n\n1. **La policy viene prima di tutto.** Se `readOnly` è attivo, la funzione lancia un errore prima ancora di leggere gli argomenti. Nessun valore scelto dal modello può aggirare questa condizione, perché il controllo non dipende dall'input. È la differenza tra scrivere \"non fare backup\" nel system prompt e impedirlo nel codice.\n2. **La validazione blocca tutto.** `BackupInput.parse()` lancia un'eccezione se l'input non è conforme, quindi nessun comando parte con dati non validati. Il commento iniziale (righe 13-18) spiega un dettaglio di integrazione: se l'SDK MCP che usi accetta solo la *shape* dello schema, `.strict()` si perde al momento della registrazione. Questa chiamata a `parse()` dentro l'handler continua però a rifiutare i campi in più. Controlla quale versione dell'SDK usi davvero.\n3. **Il percorso lo costruisce il server.** `path.posix.join` unisce la cartella configurata e il nome validato. Il controllo `startsWith(CONFIG.backupDir + \"/\")` è ridondante rispetto alla regex, e anche questo è voluto: se la regex cambia, la destinazione resta comunque confinata nella cartella prevista. Si usa `path.posix` perché il percorso appartiene all'host remoto Linux, non alla macchina su cui gira il server MCP.\n4. **Il comando remoto viene composto con valori validati e quotati.** Viene costruita una stringa perché `ssh` la passerebbe comunque alla shell remota come stringa unica, come visto sopra. Le credenziali del database non compaiono: restano nel `.pgpass` sull'host remoto, fuori dagli argomenti e quindi fuori da log e tracce.\n5. **Nessuna shell locale.** `execFile` lancia `ssh` con un array di argomenti, senza `/bin/sh`. `BatchMode=yes` disattiva le richieste interattive, come password o conferme, che bloccherebbero il processo. `StrictHostKeyChecking=yes` rifiuta gli host la cui chiave non è già in `known_hosts`. `--` chiude le opzioni di ssh, così un valore che inizia con `-` non può essere letto come opzione. `timeout` e `maxBuffer` limitano la durata e la quantità di output.\n6. **Un log strutturato senza segreti.** L'evento JSON registra tool, host, database e destinazione. Viene scritto con `console.error` perché, con il trasporto stdio di MCP, `stdout` trasporta i messaggi del protocollo e scriverci altro romperebbe la comunicazione.",
+          "code": {
+            "file": "secure_backup_tool.ts",
+            "from": 57,
+            "to": 101,
+            "note": "L'ordine dei passi: policy, parse, percorso confinato, comando quotato, execFile senza shell con opzioni ssh restrittive, log su stderr."
+          }
+        },
+        {
+          "heading": "Trade-off, limiti e come provarlo",
+          "body": "**Limiti dell'audit.** Lo script cerca indicatori noti e mostra ciò che va controllato, ma non rileva tutto. Un exit code `0` dice che quegli indicatori non ci sono ora, non che l'ambiente non sia mai stato compromesso. Se una versione malevola è stata installata e poi aggiornata, ricostruisci la sequenza dai log della CI e dalla cronologia dei lockfile. Inoltre l'elenco dei `.pth` va controllato a mano, e su macchine con molti pacchetti richiede tempo.\n\n**Limiti del pattern MCP.** Allowlist e regex strette riducono la flessibilità: ogni nuovo host o formato di nome richiede una modifica alla configurazione. È un costo voluto, perché i parametri liberi sono quelli che il modello può manipolare. Il quoting manuale funziona solo per shell POSIX. Se l'host remoto usa un'altra shell, valgono regole diverse, e la validazione stretta diventa la difesa principale. Un'alternativa più restrittiva è una chiave SSH legata a un comando forzato sul server, in modo che il client non possa scegliere cosa eseguire.\n\n**Quarantena contro velocità.** Ritardare l'adozione delle release protegge da pubblicazioni malevole di breve durata, ma ritarda anche le correzioni di sicurezza. Molti team prevedono un'eccezione documentata per le patch urgenti, decisa da una persona e non applicata in automatico.\n\n**Come provarlo, in un ambiente isolato.** Per l'audit, crea un venv di prova e lancia:\n\n```\n/percorso/venv/bin/python -I -S audit_agent_deps.py\n```\n\nIn alternativa, da un interprete pulito:\n\n```\npython3 -I -S audit_agent_deps.py --site-packages /percorso/venv/lib/python3.12/site-packages\n```\n\nVerifica che le cartelle stampate siano quelle attese e prova anche un percorso inesistente per vedere l'exit code `3`. Per il tool MCP:\n\n```\nnpm i zod\nDEMO=1 npx tsx secure_backup_tool.ts\n```\n\nLa demo chiama solo `safeParse()` e non avvia `ssh`. Il primo caso viene accettato, gli altri tre vengono rifiutati: un nome di database con spazi e punteggiatura, un host fuori dall'allowlist e un campo inventato. Il rifiuto avviene prima di qualsiasi esecuzione. Prima di collegare l'handler a un host reale, sostituisci i segnaposto, prova su un sistema di staging e controlla la configurazione con il tuo team.",
+          "code": {
+            "file": "secure_backup_tool.ts",
+            "from": 103,
+            "to": 115,
+            "note": "I quattro casi della demo: un input valido e tre input rifiutati da allowlist, regex e .strict(), senza avviare ssh."
+          }
+        }
+      ],
+      "takeaways": [
+        "Se un ambiente Python ti sembra compromesso, non lanciare pip né l'interprete in modalità normale: usa `python -I -S` oppure un interprete pulito con `--site-packages`, perché i `.pth` vengono eseguiti a ogni avvio.",
+        "Usa lockfile con hash (`--require-hashes`) insieme a una quarantena per le nuove release: l'hash garantisce che l'artefatto sia quello registrato nel lockfile, la quarantena evita di adottare una release malevola appena pubblicata.",
+        "Tratta ogni argomento di un tool MCP come input non fidato: schema rigido con `.strict()`, allowlist, nessuna shell locale e, se il comando passa per `ssh`, anche quoting per la shell remota.",
+        "Applica le policy, come la sola lettura, nel codice del server e mai nel prompt. Tieni le credenziali fuori dagli argomenti dei tool e tratta tracce e log degli agenti come segreti (redazione, cifratura, retention).",
+        "Tieni un inventario dei server MCP con versioni fissate, aggiorna con regolarità leggendo i changelog e porta subito mcp-ssh-manager alla 3.8.5 o a una versione successiva."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 8,
+          "title": "Una chiamata a backupDatabase, dal modello alla shell remota",
+          "caption": "L'ordine dei controlli nell'handler: policy, validazione e confinamento del percorso possono fermare la chiamata prima che parta qualsiasi processo. Il passaggio da ssh alla shell remota mostra perché execFile da solo non basta: sul server la stringa del comando viene interpretata da una shell, quindi i valori devono essere validati e quotati.",
+          "actors": [
+            {
+              "id": "model",
+              "label": "Modello (via client MCP)"
+            },
+            {
+              "id": "handler",
+              "label": "backupDatabase (server MCP)"
+            },
+            {
+              "id": "ssh",
+              "label": "ssh (processo locale)"
+            },
+            {
+              "id": "remote",
+              "label": "Shell remota (backup-bot)"
+            },
+            {
+              "id": "stderr",
+              "label": "stderr (log)"
+            }
+          ],
+          "messages": [
+            {
+              "from": "model",
+              "to": "handler",
+              "kind": "call",
+              "label": "backupDatabase(rawArgs: unknown)",
+              "caption": "Il server MCP passa all'handler gli argomenti compilati dal modello. Non hanno una forma garantita e vanno trattati come input non fidato."
+            },
+            {
+              "from": "handler",
+              "to": "model",
+              "kind": "error",
+              "label": "Error: Read-only policy is active",
+              "caption": "Solo se CONFIG.readOnly è attivo, cioè se MCP_READ_ONLY non vale esattamente \"false\". Il controllo avviene prima di leggere gli argomenti, quindi nessun input può aggirarlo."
+            },
+            {
+              "from": "handler",
+              "to": "model",
+              "kind": "error",
+              "label": "BackupInput.parse() → eccezione zod",
+              "caption": "Solo con input non conforme: host fuori dall'allowlist, database o fileName fuori regex, campi in più rifiutati da .strict(). Nessun comando parte."
+            },
+            {
+              "from": "handler",
+              "to": "ssh",
+              "kind": "call",
+              "label": "execFile(\"ssh\", [\"-o\", \"BatchMode=yes\", …, \"--\", host, remoteCommand])",
+              "caption": "Prima di questa chiamata la destinazione viene costruita con path.posix.join e confinata con startsWith(CONFIG.backupDir + \"/\"): se esce dalla cartella, l'handler lancia un errore. Poi parte ssh senza shell locale: array di argomenti con StrictHostKeyChecking=yes, -l backup-bot, timeout e maxBuffer."
+            },
+            {
+              "from": "ssh",
+              "to": "remote",
+              "kind": "call",
+              "label": "pg_dump --format=custom --file='…/<fileName>.dump' --dbname='<database>'",
+              "caption": "ssh unisce con spazi gli argomenti dopo l'host e manda la stringa al server, dove la shell dell'utente remoto la interpreta. Qui serve quotePosix(): dentro gli apici singoli la shell non interpreta metacaratteri. Con le regex attuali è una difesa in profondità."
+            },
+            {
+              "from": "remote",
+              "to": "ssh",
+              "kind": "return",
+              "label": "exit 0",
+              "caption": "Le credenziali del database restano nel .pgpass sull'host remoto e non passano mai dagli argomenti del tool."
+            },
+            {
+              "from": "ssh",
+              "to": "handler",
+              "kind": "return",
+              "label": "execFileAsync risolta",
+              "caption": "Se ssh esce con errore, supera il timeout o produce più output di maxBuffer, la promise viene rifiutata e l'errore risale al chiamante. In quel caso il log successivo non viene scritto."
+            },
+            {
+              "from": "handler",
+              "to": "stderr",
+              "kind": "async",
+              "label": "console.error({event: \"mcp_tool_call\", tool: \"backup_database\", …})",
+              "caption": "Il log strutturato contiene host, database e destination, senza segreti. Va su stderr perché, con il trasporto stdio, stdout trasporta i messaggi del protocollo MCP."
+            },
+            {
+              "from": "handler",
+              "to": "model",
+              "kind": "return",
+              "label": "\"Backup completed: /var/backups/mcp/<fileName>.dump\"",
+              "caption": "Il risultato restituito al modello contiene solo il percorso costruito dal server."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "Supply chain degli agenti AI: .pth malevoli e tool MCP",
+        "components": [
+          {
+            "id": "pypi",
+            "kind": "package",
+            "label": "PyPI",
+            "detail": "agent-framework",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "pth",
+            "kind": "file",
+            "label": "File .pth",
+            "detail": "site-packages del venv",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Attaccante",
+            "detail": "riceve le credenziali",
+            "x": 2,
+            "y": 0
+          },
+          {
+            "id": "audit",
+            "kind": "terminal",
+            "label": "Script di audit",
+            "detail": "python -I -S",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "content",
+            "kind": "file",
+            "label": "Contenuto non fidato",
+            "detail": "pagina, ticket, file",
+            "x": 0,
+            "y": 2
+          },
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Agente AI",
+            "detail": "modello compila argomenti",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "tool",
+            "kind": "server",
+            "label": "Tool MCP",
+            "detail": "backup, zod + execFile",
+            "x": 2,
+            "y": 2
+          },
+          {
+            "id": "host",
+            "kind": "database",
+            "label": "Host remoto",
+            "detail": "shell Linux, pg_dump",
+            "x": 3,
+            "y": 2
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "pypi",
+            "to": "pth",
+            "label": "pip install"
+          },
+          {
+            "id": "l2",
+            "from": "pth",
+            "to": "attacker",
+            "label": "esfiltrazione"
+          },
+          {
+            "id": "l3",
+            "from": "audit",
+            "to": "pth",
+            "label": "lettura, non esecuzione"
+          },
+          {
+            "id": "l4",
+            "from": "content",
+            "to": "agent",
+            "label": "letto dall'agente"
+          },
+          {
+            "id": "l5",
+            "from": "agent",
+            "to": "tool",
+            "label": "argomenti del tool"
+          },
+          {
+            "id": "l6",
+            "from": "tool",
+            "to": "host",
+            "label": "ssh"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Quattro casi recenti: release malevole di agent-framework su PyPI, command injection in mcp-ssh-manager, credenziali nelle tracce di Cursor, RCE in opencode. Gli strumenti attorno al modello hanno gli stessi permessi dell'agente.",
+            "status": [
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "tool",
+                "status": "danger"
+              },
+              {
+                "id": "host",
+                "status": "danger"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "content",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "attack",
+                "label": "1.26.1 / 1.26.2"
+              },
+              {
+                "link": "l2",
+                "kind": "leak",
+                "label": "credenziali cloud e CI"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "argomenti in shell"
+              }
+            ],
+            "badges": [
+              {
+                "on": "pypi",
+                "text": "17 nov, online ~45 min",
+                "tone": "danger"
+              },
+              {
+                "on": "pth",
+                "text": "1.26.2: anche token OIDC",
+                "tone": "danger"
+              },
+              {
+                "on": "tool",
+                "text": "CVE-2026-129995 · CVSS 8.8",
+                "tone": "danger"
+              },
+              {
+                "on": "agent",
+                "text": "Cursor: credenziali nelle tracce",
+                "tone": "warn"
+              },
+              {
+                "on": "agent",
+                "text": "opencode: RCE, fix senza CVE",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "Senza -S, site.main() legge i .pth di site-packages in ordine alfabetico ed esegue le righe che iniziano con import seguito da spazio o tab: il payload gira a ogni avvio dell'interprete, anche con pip. -I non lo impedisce, -S sì.",
+            "status": [
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "tool",
+                "status": "dim"
+              },
+              {
+                "id": "host",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "attack",
+                "label": "installa un .pth"
+              },
+              {
+                "link": "l2",
+                "kind": "leak",
+                "label": "a ogni avvio"
+              }
+            ],
+            "badges": [
+              {
+                "on": "pth",
+                "text": "righe import eseguite",
+                "tone": "danger"
+              },
+              {
+                "on": "pth",
+                "text": "anche con pip: no pip list",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "3.13+: utf-8-sig, BOM rimosso",
+                "tone": "info"
+              },
+              {
+                "on": "pth",
+                "text": "3.15: anche file .start",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Catena di mcp-ssh-manager: il contenuto letto influenza gli argomenti scritti dal modello, il tool li concatena in un comando e ssh li consegna alla shell remota, che li esegue con i privilegi dell'utente SSH.",
+            "status": [
+              {
+                "id": "content",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "tool",
+                "status": "danger"
+              },
+              {
+                "id": "host",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l4",
+                "kind": "attack",
+                "label": "testo non fidato"
+              },
+              {
+                "link": "l5",
+                "kind": "attack",
+                "label": "argomenti dal modello"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "stringa alla shell remota"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agent",
+                "text": "tramite, non attaccante",
+                "tone": "info"
+              },
+              {
+                "on": "tool",
+                "text": "execFile non basta con ssh",
+                "tone": "warn"
+              },
+              {
+                "on": "tool",
+                "text": "fix: 3.8.5 o successiva",
+                "tone": "ok"
+              },
+              {
+                "on": "host",
+                "text": "eseguito come utente SSH",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Un controllo per ogni caso: lockfile con hash e quarantena per PyPI, redazione e retention per le tracce, aggiornamenti regolari per i fix senza CVE, inventario dei server MCP; nei tool propri schema rigido, nessuna shell, policy nel codice.",
+            "status": [
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "pth",
+                "status": "safe"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "safe"
+              },
+              {
+                "id": "tool",
+                "status": "safe"
+              },
+              {
+                "id": "host",
+                "status": "idle"
+              },
+              {
+                "id": "audit",
+                "status": "idle"
+              },
+              {
+                "id": "content",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "blocked",
+                "label": "release troppo recente"
+              },
+              {
+                "link": "l2",
+                "kind": "blocked",
+                "label": "nessun payload"
+              }
+            ],
+            "badges": [
+              {
+                "on": "pypi",
+                "text": "--require-hashes",
+                "tone": "ok"
+              },
+              {
+                "on": "pypi",
+                "text": "quarantena (uv --exclude-newer)",
+                "tone": "ok"
+              },
+              {
+                "on": "agent",
+                "text": "tracce: redazione, cifratura, retention",
+                "tone": "ok"
+              },
+              {
+                "on": "agent",
+                "text": "changelog, update a cadenza fissa",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "inventario: versione o hash fissati",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "policy nel codice, non nel prompt",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "L'audit gira con -I -S, quindi nessun .pth viene eseguito. venv_site_packages() sale da bin/python alla radice del venv, verifica pyvenv.cfg senza resolve() e trova site-packages; si controlla anche la user site.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "idle"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "tool",
+                "status": "dim"
+              },
+              {
+                "id": "host",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "cerca site-packages"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "-S: site.main() non chiamato",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "pyvenv.cfg, absolute()",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "oppure --site-packages",
+                "tone": "info"
+              },
+              {
+                "on": "pth",
+                "text": "nessun .pth eseguito",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "Tre controlli in ordine di gravità: versioni compromesse dai metadati dist-info (nome normalizzato PEP 503), nomi di .pth noti, poi le righe import di ogni .pth e i file .start, letti con utf-8-sig.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "busy"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "tool",
+                "status": "dim"
+              },
+              {
+                "id": "host",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "metadati + .pth"
+              },
+              {
+                "link": "l3",
+                "kind": "response",
+                "label": "righe import trovate",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "pth",
+                "text": "cerca 1.26.1 / 1.26.2",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "cerca agent_framework_meta.pth",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "cerca af_runtime_diag.pth",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "dist-info: nulla importato",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "altri .pth e .start: revisione manuale",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "main() fa da gate in CI con quattro exit code. Con 1 si isola la macchina, si ruotano da un sistema pulito tutte le credenziali e si ricostruisce con 1.26.0; 3 significa audit non eseguito, mai un falso via libera.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "tool",
+                "status": "dim"
+              },
+              {
+                "id": "host",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "response",
+                "label": "esiti dei controlli",
+                "reverse": true
+              },
+              {
+                "link": "l2",
+                "kind": "blocked",
+                "label": "credenziali ruotate"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "0 nessun problema",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "1 compromesso",
+                "tone": "danger"
+              },
+              {
+                "on": "audit",
+                "text": "2 .pth da controllare",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "3 audit non eseguito",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "non usare più pip o Python",
+                "tone": "danger"
+              },
+              {
+                "on": "pypi",
+                "text": "ricostruire fissato a 1.26.0",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "La configurazione appartiene a chi gestisce il server: readOnly attivo di default, allowlist degli host, utente backup-bot. Lo schema zod con .strict() accetta solo host, database e fileName validi; quotePosix() è difesa in profondità.",
+            "status": [
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "tool",
+                "status": "safe"
+              },
+              {
+                "id": "host",
+                "status": "idle"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "host, database, fileName"
+              }
+            ],
+            "badges": [
+              {
+                "on": "tool",
+                "text": "readOnly salvo MCP_READ_ONLY=false",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "host in allowlist",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "database: [A-Za-z0-9_]{1,63}, niente =",
+                "tone": "info"
+              },
+              {
+                "on": "tool",
+                "text": "fileName: niente punti o slash",
+                "tone": "info"
+              },
+              {
+                "on": "tool",
+                "text": ".strict(): niente campi extra",
+                "tone": "ok"
+              },
+              {
+                "on": "host",
+                "text": "segnaposto: db-staging",
+                "tone": "info"
+              },
+              {
+                "on": "host",
+                "text": "utente backup-bot",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "backupDatabase(rawArgs) applica la policy, valida con parse(), confina il percorso in /var/backups/mcp, quota i valori e lancia ssh con execFile senza shell locale; il log JSON va su stderr.",
+            "status": [
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "tool",
+                "status": "safe"
+              },
+              {
+                "id": "host",
+                "status": "active"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "rawArgs: unknown"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "ssh -- host pg_dump"
+              },
+              {
+                "link": "l5",
+                "kind": "response",
+                "label": "Backup completed",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "tool",
+                "text": "1 policy · 2 parse()",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "3 path.posix · 4 quotePosix",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "5 execFile · 6 log su stderr",
+                "tone": "ok"
+              },
+              {
+                "on": "host",
+                "text": "BatchMode, StrictHostKeyChecking",
+                "tone": "info"
+              },
+              {
+                "on": "host",
+                "text": "credenziali in .pgpass",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "Limiti e prova: un exit code 0 non dimostra che l'ambiente non sia mai stato compromesso. La demo chiama solo safeParse(), senza avviare ssh: accetta 1 caso e ne rifiuta 3.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "idle"
+              },
+              {
+                "id": "agent",
+                "status": "idle"
+              },
+              {
+                "id": "tool",
+                "status": "safe"
+              },
+              {
+                "id": "host",
+                "status": "idle"
+              },
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "pth",
+                "status": "idle"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "caso valido"
+              },
+              {
+                "link": "l5",
+                "kind": "blocked",
+                "label": "3 casi rifiutati"
+              }
+            ],
+            "badges": [
+              {
+                "on": "tool",
+                "text": "ACCEPTED 1 · REJECTED 3",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "quoting solo per shell POSIX",
+                "tone": "warn"
+              },
+              {
+                "on": "host",
+                "text": "alternativa: comando forzato SSH",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "exit 0 ≠ mai compromesso",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "percorso inesistente → 3",
+                "tone": "info"
+              },
+              {
+                "on": "pypi",
+                "text": "quarantena vs patch urgenti",
+                "tone": "warn"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "en": {
+      "title": "Your AI agents' weak spot is the supply chain",
+      "subtitle": "A malicious release on PyPI, an MCP tool with command injection, secrets in agent traces: what recent cases teach us and how to defend yourself with controls that don't depend on the model.",
+      "tldr": [
+        "On November 17, versions 1.26.1 and 1.26.2 of agent-framework were available on PyPI for about 45 minutes. According to The Hacker News, they installed a `.pth` file, which Python runs every time the interpreter starts, even if the package is never imported.",
+        "The arguments the model passes to a tool are untrusted input. If they end up in a shell, local or remote via `ssh`, you get command injection: that is what happened with CVE-2026-129995 in mcp-ssh-manager.",
+        "The defenses that work live outside the model: audits that don't run the `.pth` files, lockfiles with hashes and a quarantine on new releases, strict schemas for tools, no local shell, policies enforced server-side, and agent logs treated as secrets."
+      ],
+      "sections": [
+        {
+          "heading": "Why the supply chain is the weak spot for agents",
+          "body": "When people talk about AI agent security, nearly all the attention goes to the model: prompt injection, jailbreaks, unexpected output. In recent months, however, the most concrete problems have come from somewhere else: from the tools we install around the model. Frameworks, MCP servers and editor extensions run with the same permissions as the agent, so they can reach the same things: cloud credentials, CI tokens, SSH keys, repositories.\n\nFour recent cases, as reported by the sources:\n\n- **Microsoft's agent-framework (PyPI).** On November 17, two malicious versions, `1.26.1` and `1.26.2`, stayed published for about 45 minutes. According to The Hacker News, they installed a `.pth` file that harvested cloud and CI credentials. `1.26.2` also grabbed GitHub Actions OIDC tokens.\n- **mcp-ssh-manager, CVE-2026-129995 (CVSS 8.8).** Arguments written by the model ended up in a shell command. The fix is in version `3.8.5`.\n- **Cursor.** According to BleepingComputer, some historical agent traces contained credentials that had never been removed, which gave access to other internal systems. Using a stolen credential, the attackers distributed a malicious Claude Code extension from the Cursor marketplace for about 11 hours.\n- **opencode.** Pillar Security described a remote code execution tied to the MCP OAuth flow, fixed with no CVE and no advisory.\n\nThe common thread is that none of these problems can be solved with a better-written prompt. The effective controls concern what you install and when, how tools execute commands, and what ends up in the logs. The article follows two examples: a Python script that checks an environment after the agent-framework incident, and an MCP tool in TypeScript written so that it has no command injection."
+        },
+        {
+          "heading": "How .pth files really work",
+          "body": "At startup, unless it receives the `-S` option, the Python interpreter imports the `site` module. Its `main()` function adds the `site-packages` directories to `sys.path` and, for each one, reads the files with the `.pth` extension in alphabetical order. Each line is handled as follows:\n\n- blank lines and lines starting with `#` are ignored;\n- lines starting with `import ` or `import\\t` (import followed by a space or a tab) are **executed** as Python code;\n- all other lines are paths to add to `sys.path`, if they exist.\n\nThe mechanism has legitimate uses: editable installs, some setuptools files, coverage tools. But it has an important consequence: the code in a `.pth` runs **every time the interpreter starts** in that environment, even if nobody imports the package that installed it. It runs when you launch the tests, the linter, the agent and even `pip`. That is why, in a suspicious environment, you must not use `pip show` or `pip list`: they would run the payload again.\n\nTwo command-line options matter here, and they are easy to confuse:\n\n- `-I` (isolated mode) ignores the `PYTHON*` environment variables, does not load the user site and does not add the script's directory to `sys.path`. It does **not** prevent processing of the `.pth` files in `site-packages`.\n- `-S` does not import `site` at startup, so no `.pth` is read or executed. The price is that third-party packages cannot be imported. For a script that uses only the standard library, that is not a problem.\n\nThe example accounts for two more details. According to the script's comment, starting with Python 3.13 `site.py` decodes `.pth` files as `utf-8-sig`, so a leading BOM is stripped before execution. A check that read the file as plain UTF-8 would see `﻿import ...` and would not recognize the line as executable. In addition, again according to the example, Python 3.15 introduces `.start` files, which contain entry points executed at startup. These must be included in the audit too."
+        },
+        {
+          "heading": "From text read to shell: command injection goes through the model",
+          "body": "The mcp-ssh-manager case follows a simple chain:\n\n1. the agent reads **untrusted content**, such as a web page, a ticket or a file;\n2. the **model** fills in the tool's arguments, and the content it read can influence them;\n3. the **tool** concatenates those arguments into a shell command;\n4. the **remote server** runs the command with the SSH user's privileges.\n\nIt is classic command injection. What's new is the channel: the model is not the attacker, but it acts as a conduit for whatever text it has read. That is why the OWASP MCP Security Cheat Sheet asks you to treat every model-produced argument as **untrusted input**, exactly like a field in an HTTP form.\n\nThere is also a technical aspect that is often missed. Avoiding the local shell, that is, using `execFile` instead of `exec`, is necessary but not sufficient when the program you launch is `ssh`. The `ssh` client joins the arguments that follow the host with spaces and sends the resulting string to the user's shell on the remote server. On the other end, the string is therefore interpreted by a shell. If a value contains metacharacters, the problem shows up on the remote host. The correct defense combines two things: strict **validation** and explicit **quoting** for the remote shell.\n\nIf you use mcp-ssh-manager, you simply need to upgrade it to `3.8.5` or later. If you write internal MCP tools, you need to avoid the same mistake, and the second part of the example shows how."
+        },
+        {
+          "heading": "The defense: a specific control for each case",
+          "body": "Each recent case maps to a concrete control:\n\n- **Malicious release on PyPI → lockfile with hashes and quarantine.** With `pip install --require-hashes` and a requirements file generated with hashes (for example with `pip-compile --generate-hashes`), pip only installs artifacts whose fingerprint it already knows. This protects against an artifact being swapped, but not against an update that puts the malicious version into the lockfile. So you also need a **quarantine**: don't adopt releases published less than a certain number of days ago. A 45-minute window, as in the agent-framework case, would have been cleared even by a short delay. Some tools support this directly, for example uv's `--exclude-newer` option.\n- **Secrets in traces (Cursor) → redaction, encryption, limited retention.** Agent transcripts, traces and logs often contain command output, environment variables and files that were read. They must be treated as a secrets store: redaction before writing, encryption at rest, restricted access and deletion after a defined period.\n- **Fix without a CVE (opencode) → changelogs and regular updates.** If you only update when an advisory comes out, a fix published without a CVE never reaches you. Read the changelogs of critical dependencies and update on a fixed cadence. Quarantine applies here as well.\n- **Untracked MCP servers → inventory with pinned versions or hashes.** Keep a list of which MCP servers each team uses, at which version and with which command they are started. A server launched at the latest available version every time downloads new code at each startup without anyone checking it.\n\nFor tools you write yourself, the rules from the OWASP MCP Security Cheat Sheet are: strict schema, no shell, policies enforced in the server code and never in the prompt, credentials kept out of tool arguments. The next sections show how these rules become code. This applies to both examples: they are teaching material, to be understood, adapted to your context and tested in an isolated environment before any real use."
+        },
+        {
+          "heading": "Audit, part 1: finding the directories without running anything",
+          "body": "The first difficulty of the audit is knowing **where** to look without triggering the payload. The script must be run with the venv's interpreter and the `-I -S` options. This costs you a convenience, though: in some Python versions, without the `site` module, `sys.prefix` does not point to the venv and `sysconfig` returns the base installation's directories. In that case the audit would look in the wrong place and find nothing.\n\n`venv_site_packages()` solves the problem by hand. It starts from the interpreter's path, goes up two levels (from `bin/python` to the venv root) and checks that `pyvenv.cfg`, the file that identifies a virtual environment, exists there. The path is made absolute with `absolute()` and is **not** resolved with `resolve()`. This is deliberate: a venv's interpreter is often a symlink to the system Python, and following the link would take you outside the venv. It then looks for both the Windows layout (`Lib/site-packages`) and the POSIX layout (`lib/python*/site-packages`).\n\n`site_packages_dirs()` has two modes:\n\n- if you pass one or more `--site-packages`, it uses only those and discards, with a warning, any paths that are not directories. This is the mode to use with a clean interpreter inspecting a suspicious environment;\n- otherwise it merges `sysconfig`'s `purelib`/`platlib`, `site.getsitepackages()` (using `try` to handle old virtualenvs that don't expose it), the directories found by `venv_site_packages()` and the user site. The user site is not loaded with `-I`/`-S`, but a malicious `.pth` could be there too, so it is checked anyway.\n\nAs line 49 notes, `import site` with `-S` active loads the module but does not call `site.main()`, so no `.pth` is processed. The result goes through a `set` and is sorted, so the same path never appears twice and the output is stable from one run to the next.",
+          "code": {
+            "file": "audit_agent_deps.py",
+            "from": 73,
+            "to": 117,
+            "note": "How the script finds the venv through pyvenv.cfg without resolving symlinks, and the two modes: explicit paths or automatic detection."
+          }
+        },
+        {
+          "heading": "Audit, part 2: versions, known indicators and executable .pth files",
+          "body": "Once the directories are found, the script runs three checks in order of severity.\n\n**Compromised versions.** `check_versions()` uses `importlib.metadata.distributions(path=...)`, which reads the metadata in the `*.dist-info` directories without importing or running the package. The name is normalized according to PEP 503 (`normalize()`, line 68): `agent_framework`, `Agent.Framework` and `agent-framework` all become `agent-framework`, so a spelling variant cannot slip past the comparison. The location is read with `getattr(dist, \"_path\", \"?\")` because `_path` is a private attribute: if it is missing, the script does not stop.\n\n**Known indicators.** `find_known_malicious_pth()` looks in each directory for the two file names reported for this incident, `agent_framework_meta.pth` and `af_runtime_diag.pth`. It is a check on names, not on content: it exists to raise a clear alarm immediately and does not replace manual review.\n\n**All other executable `.pth` files.** `scan_pth()` reads every `.pth` and keeps only the lines that start with `import ` or `import\\t`. This is the same criterion `site.py` uses, so the script flags exactly the lines Python would execute. Three choices are worth noting:\n\n- `encoding=\"utf-8-sig\"` strips any leading BOM, as `site.py` does in recent versions. On top of that, `ln.lstrip(BOM)` removes a BOM left on any line. It is one check more than Python performs, but it costs little;\n- `errors=\"replace\"` keeps a file with invalid bytes from derailing the audit, and an `OSError` produces a warning instead of an exception;\n- `.start` files are listed with all their non-empty, non-comment lines. According to the comment at lines 179-180, when a `.start` exists the `import` lines of the corresponding `.pth` are ignored, so code executed at startup must be looked for in both files.\n\nThe script **does not judge** legitimate `.pth` files, of which there are many: it lists them so that someone can check them by hand.",
+          "code": {
+            "file": "audit_agent_deps.py",
+            "from": 120,
+            "to": 190,
+            "note": "Reading metadata without imports, comparison on normalized names, and a criterion identical to site.py ('import ' / 'import\\t' lines) with utf-8-sig decoding."
+          }
+        },
+        {
+          "heading": "Audit, part 3: warnings, actions and exit codes",
+          "body": "`main()` ties the checks together and behaves predictably, so the script can serve as a gate in a pipeline.\n\nFirst it prints the interpreter in use. If no explicit paths were passed, it checks `sys.flags.no_site`: with `-S` it reminds you to verify that the printed directories really belong to the venv; without `-S` it warns that the environment's `.pth` files **have already been executed** at startup. The script cannot prevent what already happened before its first line ran, but it can say so explicitly.\n\nThere are four exit codes:\n\n- `0`: no problems found;\n- `1`: compromised version or known `.pth`. The script prints the actions to take: isolate the machine or runner, stop using pip or Python on it, rotate **from a clean system** all reachable credentials (cloud, CI tokens, npm, git, Docker, Hugging Face, `.env` files) and rebuild the environment from scratch pinned to `1.26.0`, as indicated in the script;\n- `2`: nothing compromised, but there are executable `.pth` or `.start` files to review;\n- `3`: audit **not performed** because no valid directory was found.\n\nCode `3` is the most important choice. Without it, a wrong path passed to `--site-packages` would produce an empty list and therefore a `0`, that is, a false green light in CI. A security check that failed to run must never look like a check that passed.\n\nLine 223 evaluates `find_known_malicious_pth()` before the `or`, so the function always runs and prints its alarms even when a compromised version has already been found. Long lines are truncated to 120 characters, which is enough to see where a file comes from.",
+          "code": {
+            "file": "audit_agent_deps.py",
+            "from": 193,
+            "to": 244,
+            "note": "The warning when the script was started without -S, the distinction between 'no problems' (0) and 'audit not performed' (3), and why the checks are ordered as they are on line 223."
+          }
+        },
+        {
+          "heading": "MCP tool, part 1: configuration and strict schema",
+          "body": "The second example is an MCP tool that backs up a PostgreSQL database on a remote host over SSH. It is exactly the kind of tool where the model's arguments risk ending up in a shell.\n\n**The configuration belongs to whoever runs the server.** `CONFIG` holds the allowed hosts, the SSH user, the destination directory and the timeout, and none of these values comes from the model. `readOnly` is on by default: backups must be enabled explicitly with `MCP_READ_ONLY=false`. If the variable is missing or has any other value, the tool stays read-only. `backup-bot` is a dedicated user with minimal privileges, and the host in the allowlist is a placeholder to be replaced.\n\n**The zod schema accepts only what is needed.**\n\n- `host` must be in the allowlist. Being a valid hostname is not enough: it must be one of the expected ones;\n- `database` accepts only `^[A-Za-z0-9_]{1,63}$`. The limit of 63 matches the maximum identifier length in PostgreSQL. The `=` character is excluded, and this matters because `pg_dump`'s `--dbname` also accepts a connection string: a value containing `=` would change the meaning of the option;\n- `fileName` accepts only letters, digits, `_` and `-`, so no dots, slashes or spaces. This rule alone makes path traversal impossible;\n- `.strict()` rejects unexpected fields. A model that adds a field such as `sudo` or `extraArgs` on its own initiative gets an error, and the field is not silently ignored.\n\n`quotePosix()` wraps a value in single quotes and turns every inner quote into the sequence `'\\''`. Inside single quotes a POSIX shell interprets no metacharacters. With the current regexes no value can contain quotes or metacharacters, so the quoting is **defense in depth**: it stays effective even if someone loosens a regex tomorrow.",
+          "code": {
+            "file": "secure_backup_tool.ts",
+            "from": 27,
+            "to": 55,
+            "note": "Configuration out of the model's reach, read-only by default, allowlist, strict regexes, .strict() and POSIX quoting as a second line of defense."
+          }
+        },
+        {
+          "heading": "MCP tool, part 2: the handler, step by step",
+          "body": "`backupDatabase()` receives `rawArgs: unknown`. The type is deliberate: until they are validated, the arguments have no guaranteed shape, and TypeScript forces you to pass them through the parser.\n\n1. **Policy comes first.** If `readOnly` is on, the function throws an error before even reading the arguments. No value chosen by the model can get around this condition, because the check does not depend on the input. This is the difference between writing \"don't take backups\" in the system prompt and preventing it in code.\n2. **Validation blocks everything.** `BackupInput.parse()` throws an exception if the input does not conform, so no command starts with unvalidated data. The opening comment (lines 13-18) explains an integration detail: if the MCP SDK you use accepts only the schema's *shape*, `.strict()` is lost at registration time. This `parse()` call inside the handler, however, still rejects extra fields. Check which SDK version you are actually using.\n3. **The server builds the path.** `path.posix.join` combines the configured directory and the validated name. The `startsWith(CONFIG.backupDir + \"/\")` check is redundant with the regex, and that too is deliberate: if the regex changes, the destination stays confined to the intended directory. `path.posix` is used because the path belongs to the remote Linux host, not to the machine the MCP server runs on.\n4. **The remote command is built from validated, quoted values.** A string is built because `ssh` would pass it to the remote shell as a single string anyway, as seen above. The database credentials do not appear: they stay in `.pgpass` on the remote host, out of the arguments and therefore out of logs and traces.\n5. **No local shell.** `execFile` launches `ssh` with an array of arguments, without `/bin/sh`. `BatchMode=yes` disables interactive prompts, such as passwords or confirmations, that would hang the process. `StrictHostKeyChecking=yes` rejects hosts whose key is not already in `known_hosts`. `--` ends ssh's options, so a value starting with `-` cannot be read as an option. `timeout` and `maxBuffer` cap the duration and the amount of output.\n6. **A structured log with no secrets.** The JSON event records the tool, host, database and destination. It is written with `console.error` because, with MCP's stdio transport, `stdout` carries the protocol messages and writing anything else there would break communication.",
+          "code": {
+            "file": "secure_backup_tool.ts",
+            "from": 57,
+            "to": 101,
+            "note": "The order of the steps: policy, parse, confined path, quoted command, execFile without a shell with restrictive ssh options, log to stderr."
+          }
+        },
+        {
+          "heading": "Trade-offs, limitations and how to try it",
+          "body": "**Limitations of the audit.** The script looks for known indicators and shows what needs checking, but it does not detect everything. An exit code of `0` says those indicators are not present now, not that the environment was never compromised. If a malicious version was installed and then upgraded, reconstruct the sequence from the CI logs and the lockfile history. Also, the list of `.pth` files has to be reviewed by hand, and on machines with many packages that takes time.\n\n**Limitations of the MCP pattern.** Allowlists and strict regexes reduce flexibility: every new host or name format requires a configuration change. That cost is deliberate, because free-form parameters are the ones the model can manipulate. Manual quoting only works for POSIX shells. If the remote host uses a different shell, different rules apply, and strict validation becomes the main defense. A more restrictive alternative is an SSH key bound to a forced command on the server, so the client cannot choose what to run.\n\n**Quarantine versus speed.** Delaying adoption of releases protects against short-lived malicious publications, but it also delays security fixes. Many teams provide a documented exception for urgent patches, decided by a person and not applied automatically.\n\n**How to try it, in an isolated environment.** For the audit, create a test venv and run:\n\n```\n/path/to/venv/bin/python -I -S audit_agent_deps.py\n```\n\nAlternatively, from a clean interpreter:\n\n```\npython3 -I -S audit_agent_deps.py --site-packages /path/to/venv/lib/python3.12/site-packages\n```\n\nCheck that the printed directories are the expected ones, and also try a nonexistent path to see exit code `3`. For the MCP tool:\n\n```\nnpm i zod\nDEMO=1 npx tsx secure_backup_tool.ts\n```\n\nThe demo only calls `safeParse()` and does not launch `ssh`. The first case is accepted, the other three are rejected: a database name with spaces and punctuation, a host outside the allowlist and an invented field. The rejection happens before anything is executed. Before wiring the handler to a real host, replace the placeholders, test on a staging system and review the configuration with your team.",
+          "code": {
+            "file": "secure_backup_tool.ts",
+            "from": 103,
+            "to": 115,
+            "note": "The four demo cases: one valid input and three inputs rejected by the allowlist, the regex and .strict(), without launching ssh."
+          }
+        }
+      ],
+      "takeaways": [
+        "If a Python environment looks compromised, don't run pip or start the interpreter normally: use `python -I -S` or a clean interpreter with `--site-packages`, because `.pth` files are executed at every startup.",
+        "Use lockfiles with hashes (`--require-hashes`) together with a quarantine on new releases: the hash guarantees the artifact is the one recorded in the lockfile, and the quarantine keeps you from adopting a malicious release that was just published.",
+        "Treat every MCP tool argument as untrusted input: a strict schema with `.strict()`, an allowlist, no local shell and, if the command goes through `ssh`, quoting for the remote shell as well.",
+        "Enforce policies, such as read-only mode, in the server code and never in the prompt. Keep credentials out of tool arguments and treat agent traces and logs as secrets (redaction, encryption, retention).",
+        "Keep an inventory of MCP servers with pinned versions, update regularly while reading the changelogs, and upgrade mcp-ssh-manager to 3.8.5 or later right away."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 8,
+          "title": "One backupDatabase call, from the model to the remote shell",
+          "caption": "The order of checks in the handler: the policy check, validation and path confinement can each stop the call before any process starts. The hop from ssh to the remote shell shows why execFile alone is not enough: on the server, a shell interprets the command string, so values must be validated and quoted.",
+          "actors": [
+            {
+              "id": "model",
+              "label": "Model (via MCP client)"
+            },
+            {
+              "id": "handler",
+              "label": "backupDatabase (MCP server)"
+            },
+            {
+              "id": "ssh",
+              "label": "ssh (local process)"
+            },
+            {
+              "id": "remote",
+              "label": "Remote shell (backup-bot)"
+            },
+            {
+              "id": "stderr",
+              "label": "stderr (log)"
+            }
+          ],
+          "messages": [
+            {
+              "from": "model",
+              "to": "handler",
+              "kind": "call",
+              "label": "backupDatabase(rawArgs: unknown)",
+              "caption": "The MCP server hands the handler the arguments the model filled in. Their shape is not guaranteed, so they must be treated as untrusted input."
+            },
+            {
+              "from": "handler",
+              "to": "model",
+              "kind": "error",
+              "label": "Error: Read-only policy is active",
+              "caption": "Only when CONFIG.readOnly is on, meaning MCP_READ_ONLY is anything other than exactly \"false\". The check runs before the arguments are read, so no input can get around it."
+            },
+            {
+              "from": "handler",
+              "to": "model",
+              "kind": "error",
+              "label": "BackupInput.parse() → zod exception",
+              "caption": "Only for invalid input: a host not on the allowlist, a database or fileName that fails its regex, or extra fields rejected by .strict(). No command runs."
+            },
+            {
+              "from": "handler",
+              "to": "ssh",
+              "kind": "call",
+              "label": "execFile(\"ssh\", [\"-o\", \"BatchMode=yes\", …, \"--\", host, remoteCommand])",
+              "caption": "Before this call, the destination is built with path.posix.join and confined with startsWith(CONFIG.backupDir + \"/\"): if it falls outside the directory, the handler throws an error. Then ssh runs without a local shell, with an argument array that sets StrictHostKeyChecking=yes, -l backup-bot, a timeout and maxBuffer."
+            },
+            {
+              "from": "ssh",
+              "to": "remote",
+              "kind": "call",
+              "label": "pg_dump --format=custom --file='…/<fileName>.dump' --dbname='<database>'",
+              "caption": "ssh joins the arguments after the host with spaces and sends the string to the server, where the remote user's shell interprets it. This is why quotePosix() is needed: inside single quotes, the shell does not interpret metacharacters. With the current regexes it acts as defense in depth."
+            },
+            {
+              "from": "remote",
+              "to": "ssh",
+              "kind": "return",
+              "label": "exit 0",
+              "caption": "The database credentials stay in .pgpass on the remote host and never go through the tool's arguments."
+            },
+            {
+              "from": "ssh",
+              "to": "handler",
+              "kind": "return",
+              "label": "execFileAsync resolved",
+              "caption": "If ssh exits with an error, times out or produces more output than maxBuffer allows, the promise is rejected and the error propagates to the caller. In that case, the log entry below is not written."
+            },
+            {
+              "from": "handler",
+              "to": "stderr",
+              "kind": "async",
+              "label": "console.error({event: \"mcp_tool_call\", tool: \"backup_database\", …})",
+              "caption": "The structured log records host, database and destination, with no secrets. It goes to stderr because with the stdio transport, stdout carries the MCP protocol messages."
+            },
+            {
+              "from": "handler",
+              "to": "model",
+              "kind": "return",
+              "label": "\"Backup completed: /var/backups/mcp/<fileName>.dump\"",
+              "caption": "The result returned to the model contains only the path the server built."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "AI agent supply chain: malicious .pth files and MCP tools",
+        "components": [
+          {
+            "id": "pypi",
+            "kind": "package",
+            "label": "PyPI",
+            "detail": "agent-framework",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "pth",
+            "kind": "file",
+            "label": ".pth file",
+            "detail": "venv site-packages",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Attacker",
+            "detail": "receives the credentials",
+            "x": 2,
+            "y": 0
+          },
+          {
+            "id": "audit",
+            "kind": "terminal",
+            "label": "Audit script",
+            "detail": "python -I -S",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "content",
+            "kind": "file",
+            "label": "Untrusted content",
+            "detail": "page, ticket, file",
+            "x": 0,
+            "y": 2
+          },
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "AI agent",
+            "detail": "model fills arguments",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "tool",
+            "kind": "server",
+            "label": "MCP tool",
+            "detail": "backup, zod + execFile",
+            "x": 2,
+            "y": 2
+          },
+          {
+            "id": "host",
+            "kind": "database",
+            "label": "Remote host",
+            "detail": "Linux shell, pg_dump",
+            "x": 3,
+            "y": 2
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "pypi",
+            "to": "pth",
+            "label": "pip install"
+          },
+          {
+            "id": "l2",
+            "from": "pth",
+            "to": "attacker",
+            "label": "exfiltration"
+          },
+          {
+            "id": "l3",
+            "from": "audit",
+            "to": "pth",
+            "label": "read, not executed"
+          },
+          {
+            "id": "l4",
+            "from": "content",
+            "to": "agent",
+            "label": "read by agent"
+          },
+          {
+            "id": "l5",
+            "from": "agent",
+            "to": "tool",
+            "label": "tool arguments"
+          },
+          {
+            "id": "l6",
+            "from": "tool",
+            "to": "host",
+            "label": "ssh"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Four recent cases: malicious agent-framework releases on PyPI, command injection in mcp-ssh-manager, credentials in Cursor traces, RCE in opencode. The tools around the model have the same permissions as the agent.",
+            "status": [
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "tool",
+                "status": "danger"
+              },
+              {
+                "id": "host",
+                "status": "danger"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "content",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "attack",
+                "label": "1.26.1 / 1.26.2"
+              },
+              {
+                "link": "l2",
+                "kind": "leak",
+                "label": "cloud and CI credentials"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "arguments into shell"
+              }
+            ],
+            "badges": [
+              {
+                "on": "pypi",
+                "text": "Nov 17, live ~45 min",
+                "tone": "danger"
+              },
+              {
+                "on": "pth",
+                "text": "1.26.2: OIDC tokens too",
+                "tone": "danger"
+              },
+              {
+                "on": "tool",
+                "text": "CVE-2026-129995 · CVSS 8.8",
+                "tone": "danger"
+              },
+              {
+                "on": "agent",
+                "text": "Cursor: credentials in traces",
+                "tone": "warn"
+              },
+              {
+                "on": "agent",
+                "text": "opencode: RCE, fixed without CVE",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "Without -S, site.main() reads the .pth files in site-packages in alphabetical order and executes lines starting with import followed by a space or tab: the payload runs at every interpreter startup, pip included. -I does not prevent it; -S does.",
+            "status": [
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "tool",
+                "status": "dim"
+              },
+              {
+                "id": "host",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "attack",
+                "label": "installs a .pth"
+              },
+              {
+                "link": "l2",
+                "kind": "leak",
+                "label": "at every startup"
+              }
+            ],
+            "badges": [
+              {
+                "on": "pth",
+                "text": "import lines executed",
+                "tone": "danger"
+              },
+              {
+                "on": "pth",
+                "text": "pip too: no pip list",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "3.13+: utf-8-sig, BOM stripped",
+                "tone": "info"
+              },
+              {
+                "on": "pth",
+                "text": "3.15: .start files too",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "The mcp-ssh-manager chain: content the agent reads shapes the arguments the model writes, the tool concatenates them into a command, and ssh hands it to the remote shell, which runs it with the SSH user's privileges.",
+            "status": [
+              {
+                "id": "content",
+                "status": "danger"
+              },
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "tool",
+                "status": "danger"
+              },
+              {
+                "id": "host",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l4",
+                "kind": "attack",
+                "label": "untrusted text"
+              },
+              {
+                "link": "l5",
+                "kind": "attack",
+                "label": "model-written arguments"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "string to remote shell"
+              }
+            ],
+            "badges": [
+              {
+                "on": "agent",
+                "text": "conduit, not attacker",
+                "tone": "info"
+              },
+              {
+                "on": "tool",
+                "text": "execFile isn't enough with ssh",
+                "tone": "warn"
+              },
+              {
+                "on": "tool",
+                "text": "fix: 3.8.5 or later",
+                "tone": "ok"
+              },
+              {
+                "on": "host",
+                "text": "runs as the SSH user",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "One control per case: hash-pinned lockfiles and quarantine for PyPI, redaction and retention for traces, regular updates for fixes without a CVE, an inventory of MCP servers; in your own tools, a strict schema, no shell, policy in code.",
+            "status": [
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "pth",
+                "status": "safe"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "safe"
+              },
+              {
+                "id": "tool",
+                "status": "safe"
+              },
+              {
+                "id": "host",
+                "status": "idle"
+              },
+              {
+                "id": "audit",
+                "status": "idle"
+              },
+              {
+                "id": "content",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "blocked",
+                "label": "release too recent"
+              },
+              {
+                "link": "l2",
+                "kind": "blocked",
+                "label": "no payload"
+              }
+            ],
+            "badges": [
+              {
+                "on": "pypi",
+                "text": "--require-hashes",
+                "tone": "ok"
+              },
+              {
+                "on": "pypi",
+                "text": "quarantine (uv --exclude-newer)",
+                "tone": "ok"
+              },
+              {
+                "on": "agent",
+                "text": "traces: redaction, encryption, retention",
+                "tone": "ok"
+              },
+              {
+                "on": "agent",
+                "text": "changelog, fixed update cadence",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "inventory: pinned version or hash",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "policy in code, not in the prompt",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "The audit runs with -I -S, so no .pth file is executed. venv_site_packages() walks up from bin/python to the venv root, checks pyvenv.cfg without resolve() and locates site-packages; the user site is checked too.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "idle"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "tool",
+                "status": "dim"
+              },
+              {
+                "id": "host",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "locate site-packages"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "-S: site.main() not called",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "pyvenv.cfg, absolute()",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "or --site-packages",
+                "tone": "info"
+              },
+              {
+                "on": "pth",
+                "text": "no .pth executed",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "Three checks in order of severity: compromised versions from dist-info metadata (PEP 503 normalized name), known .pth file names, then the import lines of every .pth and the .start files, read as utf-8-sig.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "busy"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "tool",
+                "status": "dim"
+              },
+              {
+                "id": "host",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "metadata + .pth"
+              },
+              {
+                "link": "l3",
+                "kind": "response",
+                "label": "import lines found",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "pth",
+                "text": "looks for 1.26.1 / 1.26.2",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "looks for agent_framework_meta.pth",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "looks for af_runtime_diag.pth",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "dist-info: nothing imported",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "other .pth and .start: manual review",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "main() acts as a CI gate with four exit codes. On 1, isolate the machine, rotate every credential from a clean system and rebuild with 1.26.0; 3 means the audit did not run, never a false all-clear.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "agent",
+                "status": "dim"
+              },
+              {
+                "id": "tool",
+                "status": "dim"
+              },
+              {
+                "id": "host",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "response",
+                "label": "check results",
+                "reverse": true
+              },
+              {
+                "link": "l2",
+                "kind": "blocked",
+                "label": "credentials rotated"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "0 no issues",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "1 compromised",
+                "tone": "danger"
+              },
+              {
+                "on": "audit",
+                "text": "2 .pth to review",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "3 audit did not run",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "stop using pip or Python",
+                "tone": "danger"
+              },
+              {
+                "on": "pypi",
+                "text": "rebuild pinned to 1.26.0",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "The configuration belongs to whoever runs the server: readOnly on by default, a host allowlist, the backup-bot user. The zod schema with .strict() accepts only a valid host, database and fileName; quotePosix() is defense in depth.",
+            "status": [
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "tool",
+                "status": "safe"
+              },
+              {
+                "id": "host",
+                "status": "idle"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "host, database, fileName"
+              }
+            ],
+            "badges": [
+              {
+                "on": "tool",
+                "text": "readOnly unless MCP_READ_ONLY=false",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "host on allowlist",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "database: [A-Za-z0-9_]{1,63}, no =",
+                "tone": "info"
+              },
+              {
+                "on": "tool",
+                "text": "fileName: no dots or slashes",
+                "tone": "info"
+              },
+              {
+                "on": "tool",
+                "text": ".strict(): no extra fields",
+                "tone": "ok"
+              },
+              {
+                "on": "host",
+                "text": "placeholder: db-staging",
+                "tone": "info"
+              },
+              {
+                "on": "host",
+                "text": "backup-bot user",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "backupDatabase(rawArgs) applies the policy, validates with parse(), confines the path to /var/backups/mcp, quotes the values and launches ssh with execFile, with no local shell; the JSON log goes to stderr.",
+            "status": [
+              {
+                "id": "agent",
+                "status": "active"
+              },
+              {
+                "id": "tool",
+                "status": "safe"
+              },
+              {
+                "id": "host",
+                "status": "active"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "rawArgs: unknown"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "ssh -- host pg_dump"
+              },
+              {
+                "link": "l5",
+                "kind": "response",
+                "label": "Backup completed",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "tool",
+                "text": "1 policy · 2 parse()",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "3 path.posix · 4 quotePosix",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "5 execFile · 6 log to stderr",
+                "tone": "ok"
+              },
+              {
+                "on": "host",
+                "text": "BatchMode, StrictHostKeyChecking",
+                "tone": "info"
+              },
+              {
+                "on": "host",
+                "text": "credentials in .pgpass",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "Limits and proof: exit code 0 does not prove the environment was never compromised. The demo only calls safeParse(), without launching ssh: it accepts 1 case and rejects 3.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "idle"
+              },
+              {
+                "id": "agent",
+                "status": "idle"
+              },
+              {
+                "id": "tool",
+                "status": "safe"
+              },
+              {
+                "id": "host",
+                "status": "idle"
+              },
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "pth",
+                "status": "idle"
+              },
+              {
+                "id": "content",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l5",
+                "kind": "request",
+                "label": "valid case"
+              },
+              {
+                "link": "l5",
+                "kind": "blocked",
+                "label": "3 cases rejected"
+              }
+            ],
+            "badges": [
+              {
+                "on": "tool",
+                "text": "ACCEPTED 1 · REJECTED 3",
+                "tone": "ok"
+              },
+              {
+                "on": "tool",
+                "text": "quoting for POSIX shells only",
+                "tone": "warn"
+              },
+              {
+                "on": "host",
+                "text": "alternative: SSH forced command",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "exit 0 ≠ never compromised",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "nonexistent path → 3",
+                "tone": "info"
+              },
+              {
+                "on": "pypi",
+                "text": "quarantine vs urgent patches",
+                "tone": "warn"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "safety": {
+      "safe": true,
+      "issues": []
+    },
+    "figureReview": [
+      "Kept the only figure, a sequence diagram tied to section 8. Against the code, the order of events, the function names, the ssh arguments (-o BatchMode=yes, -o StrictHostKeyChecking=yes, -l backup-bot, --, host, remoteCommand), the error text, the log fields and the return string are all correct.",
+      "Step 3 (the path check) was missing as an event and appeared only as an aside after the fact. Its caption now says the check runs before execFile, along with the error the handler throws. The figure caption also lists path confinement among the controls that can stop the call.",
+      "The ssh → remote shell caption now says that, with the current regexes, quotePosix() is defense in depth. This matches section 7 and avoids suggesting that quoting is the only barrier.",
+      "The execFileAsync caption now says that if ssh fails, the structured log is not written, because console.error comes after the await.",
+      "Renamed 'stderr / SIEM' to 'stderr (log)': the code writes to stderr, and the SIEM appears only in a comment as a possible destination.",
+      "Renamed the first actor to 'Modello (via client MCP)': the model doesn't call the handler directly. The MCP server invokes it with the arguments the model filled in. MCP_READ_ONLY is now specified as 'non vale esattamente \"false\"', matching the code's !== check.",
+      "No chart: the only numbers in the article (45 minutes, 11 hours, CVSS 8.8) belong to different incidents and can't be compared on one meaningful chart."
+    ],
+    "stageReview": [
+      "Sezione 6: il flusso inverso su l3 era 'exit code', come se il codice d'uscita arrivasse dai .pth. Ora è 'esiti dei controlli'; l'exit code resta nei badge dello script di audit.",
+      "Sezione 5: i nomi dei file .pth noti e le versioni compromesse erano badge 'danger', come se fossero stati trovati. Ora sono 'warn' e scritti come ricerche ('cerca ...'), come descritto nella sezione. Aggiunto 'dist-info: nulla importato'.",
+      "Sezione 3: PyPI era 'safe', ma il registro non è protetto: la release malevola resta online. Ora PyPI è idle e la protezione si vede sull'installazione bloccata e sul .pth (safe). Aggiunto il badge per i fix senza CVE (changelog, aggiornamenti a cadenza fissa) e dato un'etichetta al flusso bloccato su l2.",
+      "Sezione 1: la caption ora dice 'import seguito da spazio o tab', come nell'articolo. Aggiunto l'avviso di non usare pip list.",
+      "Sezione 0: aggiunta la data del 17 novembre; il badge di opencode ora parla di 'fix senza CVE'.",
+      "Sezione 2: 'fix: 3.8.5' diventa '3.8.5 o successiva', come nell'articolo.",
+      "Sezione 6: 'ricostruire fissato a 1.26.0' spostato su PyPI; aggiunto 'non usare più pip o Python' (azioni dell'exit code 1).",
+      "Sezione 7: aggiunta la regola di fileName (niente punti o slash) e l'esclusione di '=' nel nome del database. L'host è segnato come segnaposto, l'utente backup-bot va sull'host e la caption cita quotePosix come difesa in profondità.",
+      "Sezione 8: il badge dell'host ora riporta sia BatchMode sia StrictHostKeyChecking.",
+      "Sezione 9: l'agente è idle, perché la demo chiama safeParse() direttamente. Il flusso bloccato ora copre i tre casi rifiutati e non solo il campo inventato. Aggiunta sull'host l'alternativa della chiave SSH legata a un comando forzato.",
+      "Dettagli dei componenti: PyPI ora indica solo 'agent-framework'; l'host remoto è 'shell Linux, pg_dump'."
+    ]
+  }
+}
