@@ -99,7 +99,7 @@
   ],
   "it": {
     "title": "Agenti AI: mai tutti e tre insieme",
-    "excerpt": "Tutte le difese pubblicate contro la prompt injection sono state aggirate da attacchi adattivi, quindi la vera protezione deve venire dall'architettura. La Agents Rule of Two di Meta dice che un agente non deve mai combinare nella stessa sessione input non fidati, accesso a dati sensibili e azioni verso l'esterno. L'articolo mostra come togliere una delle tre proprietà.",
+    "excerpt": "Tutte le difese pubblicate contro la prompt injection sono state aggirate da attacchi adattivi, quindi la vera protezione deve stare nell'architettura. La Agents Rule of Two di Meta dice che un agente non dovrebbe mai unire nella stessa sessione input non fidati, accesso a dati sensibili e azioni verso l'esterno.",
     "text": "12 difese contro la prompt injection, quasi tutte con un tasso di attacco dichiarato vicino a zero. Con attacchi adattivi, ricercatori di OpenAI, Anthropic e Google DeepMind le hanno aggirate tutte.\n\nIl 17 novembre Google ha descritto le difese a più livelli di Gemini e ammette che nessun rilevatore intercetta tutto. Tassi di efficacia: nessuno pubblicato.\n\nSe il filtro non basta, serve un limite nell'architettura. Il più solido è la \"Agents Rule of Two\" di Meta: in una sessione un agente non dovrebbe avere più di due di queste tre proprietà.\n\n• A: elabora input non fidati (email, pagine web, ticket)\n• B: accede a dati o sistemi sensibili\n• C: cambia stato o comunica verso l'esterno\n\nEsempio: un agente legge le email (A), consulta il CRM (B) e invia messaggi (C). Una mail con istruzioni nascoste può fargli spedire all'esterno i dati dei clienti.\n\nIl \"lethal trifecta\" di Simon Willison copre l'esfiltrazione. La Rule of Two copre anche le azioni che cambiano lo stato: cancellare, pagare, fare deploy.\n\nCome togliere una proprietà:\n• dividere il compito: un agente legge e riassume, un altro agisce senza vedere input esterni\n• limitare l'egress (il traffico in uscita) a un'allowlist di destinazioni\n• chiedere conferma umana solo per le azioni irreversibili, così le persone non si abituano ad approvare tutto\n\nUn esercizio da fare: metti i tuoi agenti in una tabella con A, B e C come colonne. Ogni riga con tre spunte va riprogettata.\n\nNei vostri agenti, quale delle tre proprietà è più difficile da togliere?",
     "slides": [
       {
@@ -181,32 +181,32 @@
     "examples": [
       {
         "title": "Inventario degli agenti secondo la Rule of Two",
-        "description": "File YAML che descrive ogni agente con le sue tre proprietà (A, B, C) e le mitigazioni presenti. È l'input dello script di audit. Copialo, sostituisci gli agenti di esempio con i tuoi e tienilo versionato nel repository, così che ogni modifica passi da una PR."
+        "description": "File YAML che descrive ogni agente con le sue tre proprietà (A, B, C) e le mitigazioni presenti. È l'input dello script di audit. Copialo, sostituisci gli agenti di esempio con i tuoi e tienilo versionato nel repository, così ogni modifica passa da una PR. L'agente email-triage è volutamente il caso 3 su 3 da riprogettare. crm-responder risulta senza input non fidati solo perché riceve campi strutturati validati da uno schema (categoria da un elenco chiuso, ID cliente, intent), mai testo libero: se gli passi un riassunto in testo libero scritto dal modello, imposta untrusted_input: true e lo script lo segnalerà."
       },
       {
         "title": "Script di audit: trova gli agenti con tutte e tre le proprietà",
-        "description": "Legge l'inventario YAML e segnala gli agenti che violano la Rule of Two, distinguendo quelli senza mitigazioni. Restituisce codice di uscita 1 se trova violazioni senza mitigazioni, quindi si può usare come controllo in CI. Per provarlo: `pip install pyyaml` e poi `python rule_of_two_audit.py agents-inventory.yaml`."
+        "description": "Legge l'inventario YAML e segnala gli agenti che violano la Rule of Two. Se un agente ha A+B+C con mitigazioni incomplete, indica quale manca (conferma umana, allowlist in uscita) ed esce con codice 1: si può usare come controllo bloccante in CI. Un file malformato (radice non mappa, agenti non mappe, lista 'agents' assente) esce con codice 2, non con un traceback. Per provarlo: `pip install pyyaml` e `python rule_of_two_audit.py agents-inventory.yaml` (con l'inventario di esempio esce con 1 per via di email-triage)."
       }
     ]
   },
   "en": {
-    "title": "AI Agents: Never All Three at Once",
-    "excerpt": "Every published prompt injection defense has been bypassed by adaptive attacks, so the real protection has to come from the architecture. Meta's Agents Rule of Two says an agent should never combine untrusted input, access to sensitive data and external actions in the same session. This post shows how to drop one of the three.",
-    "text": "12 defenses against prompt injection, almost all of them claiming an attack success rate close to zero. Using adaptive attacks, researchers from OpenAI, Anthropic and Google DeepMind got around every one of them.\n\nOn November 17, Google described Gemini's layered defenses and admitted that no detector catches everything. Effectiveness rates: none published.\n\nIf filtering isn't enough, you need a limit built into the architecture. The strongest one is Meta's \"Agents Rule of Two\": within a single session, an agent should have no more than two of these three properties.\n\n• A: processes untrusted input (emails, web pages, tickets)\n• B: has access to sensitive data or systems\n• C: changes state or communicates externally\n\nExample: an agent reads emails (A), queries the CRM (B) and sends messages (C). An email with hidden instructions can make it send customer data to an outside party.\n\nSimon Willison's \"lethal trifecta\" covers data exfiltration. The Rule of Two also covers actions that change state: deleting, paying, deploying.\n\nHow to remove a property:\n• split the task: one agent reads and summarizes, another one acts without ever seeing external input\n• restrict egress (outbound traffic) to an allowlist of destinations\n• require human confirmation only for irreversible actions, so people don't get used to approving everything\n\nAn exercise to try: put your agents in a table with A, B and C as columns. Any row with three checkmarks needs to be redesigned.\n\nIn your agents, which of the three properties is hardest to remove?",
+    "title": "AI agents: never all three at once",
+    "excerpt": "Every published prompt injection defense has been bypassed by adaptive attacks, so the real safeguard has to be architectural. Meta's Agents Rule of Two says an agent should never combine untrusted input, access to sensitive data and outward actions in the same session.",
+    "text": "12 defenses against prompt injection, nearly all of them claiming an attack success rate close to zero. Using adaptive attacks, researchers from OpenAI, Anthropic and Google DeepMind bypassed every one of them.\n\nOn November 17, Google described Gemini's layered defenses and admitted that no detector catches everything. Effectiveness rates: none published.\n\nIf filtering isn't enough, you need a limit built into the architecture. The strongest one is Meta's \"Agents Rule of Two\": within a single session, an agent should have no more than two of these three properties.\n\n• A: processes untrusted input (emails, web pages, tickets)\n• B: has access to sensitive data or systems\n• C: changes state or communicates externally\n\nExample: an agent reads emails (A), queries the CRM (B) and sends messages (C). One email with hidden instructions can make it send customer data to an outside party.\n\nSimon Willison's \"lethal trifecta\" covers exfiltration. The Rule of Two also covers state-changing actions: deleting, paying, deploying.\n\nHow to remove a property:\n• split the task: one agent reads and summarizes, another acts without ever seeing external input\n• restrict egress (outbound traffic) to an allowlist of destinations\n• require human confirmation only for irreversible actions, so people don't get used to approving everything\n\nAn exercise to try: put your agents in a table with A, B and C as columns. Any row with three checkmarks needs to be redesigned.\n\nIn your agents, which of the three properties is hardest to remove?",
     "slides": [
       {
-        "heading": "AI Agents: **never all three** at once",
+        "heading": "AI agents: **never all three** at once",
         "body": "",
         "kicker": "AI AGENT SECURITY"
       },
       {
         "heading": "Meta's **Rule of Two**",
-        "body": "Untrusted input, sensitive data, external actions: within a single session, an agent can have at most two of them.",
+        "body": "Untrusted input, sensitive data, outward actions: within a session, an agent can have at most two of them.",
         "kicker": "Meta AI, via Simon Willison"
       },
       {
-        "heading": "How an email becomes a **data leak**",
-        "body": "When all three properties are active together, an attacker needs just one piece of content that the agent reads.",
+        "heading": "How an email turns into a **data leak**",
+        "body": "When all three properties are active together, an attacker needs just one piece of content read by the agent.",
         "items": [
           {
             "label": "Incoming email",
@@ -228,10 +228,10 @@
       },
       {
         "heading": "Remove **one** property",
-        "body": "You don't need to detect the injection. You just need to make sure that, even if it succeeds, the agent can't do damage.",
+        "body": "You don't need to detect the injection: you just need to make sure that, even if it succeeds, the agent can't do any damage.",
         "items": [
           {
-            "label": "A single agent does everything",
+            "label": "One agent does everything",
             "detail": "Split it: whoever reads doesn't act"
           },
           {
@@ -258,7 +258,7 @@
             "label": "Three checks: redesign it"
           },
           {
-            "label": "Deny egress by default"
+            "label": "Egress denied by default"
           },
           {
             "label": "Review every new tool"
@@ -273,11 +273,11 @@
     "examples": [
       {
         "title": "Agent inventory based on the Rule of Two",
-        "description": "A YAML file that describes each agent with its three properties (A, B, C) and the mitigations in place. It's the input for the audit script. Copy it, replace the sample agents with your own and keep it under version control in your repository, so every change goes through a PR."
+        "description": "A YAML file that describes each agent with its three properties (A, B, C) and the mitigations in place. It is the input for the audit script. Copy it, replace the sample agents with your own and keep it versioned in the repository, so every change goes through a PR. The email-triage agent is deliberately the 3-out-of-3 case that needs redesigning. crm-responder shows no untrusted input only because it receives structured fields validated by a schema (a category from a closed list, a customer ID, an intent), never free text: if you pass it a free-text summary written by the model, set untrusted_input: true and the script will flag it."
       },
       {
-        "title": "Audit script: find agents with all three properties",
-        "description": "Reads the YAML inventory and flags agents that violate the Rule of Two, separating out the ones without mitigations. It exits with code 1 if it finds unmitigated violations, so you can use it as a CI check. To try it: `pip install pyyaml` and then `python rule_of_two_audit.py agents-inventory.yaml`."
+        "title": "Audit script: find the agents with all three properties",
+        "description": "Reads the YAML inventory and flags agents that violate the Rule of Two. If an agent has A+B+C with incomplete mitigations, it reports which one is missing (human confirmation, outbound allowlist) and exits with code 1, so it can be used as a blocking check in CI. A malformed file (root not a mapping, agents not mappings, missing 'agents' list) exits with code 2 rather than a traceback. To try it: `pip install pyyaml` and `python rule_of_two_audit.py agents-inventory.yaml` (with the sample inventory it exits with 1 because of email-triage)."
       }
     ]
   },
@@ -285,12 +285,2062 @@
     {
       "filename": "agents-inventory.yaml",
       "language": "yaml",
-      "code": "# AI agent inventory based on Meta's \"Agents Rule of Two\"\n# A = untrusted_input   -> processes untrusted content (emails, web pages, tickets, external files)\n# B = sensitive_access  -> accesses private data or sensitive systems (CRM, DB, secrets)\n# C = external_action   -> changes state or communicates externally (sends emails, calls APIs, deploys)\n#\n# Rule: within a single session, an agent should not have A, B and C at the same time.\n# If all three are needed, document the mitigations and require human confirmation.\n\nagents:\n  - name: email-triage\n    owner: team-sales            # who is responsible for the agent\n    untrusted_input: true        # reads incoming emails from anyone\n    sensitive_access: true       # queries the CRM\n    external_action: true        # can send messages\n    mitigations:\n      human_approval_for_irreversible: false\n      egress_allowlist: false\n    notes: \"Typical case that needs a redesign: separate reading from sending\"\n\n  - name: email-summarizer\n    owner: team-sales\n    untrusted_input: true        # reads the emails\n    sensitive_access: false      # does NOT see the CRM\n    external_action: false       # only produces an internal summary\n    mitigations:\n      human_approval_for_irreversible: false\n      egress_allowlist: true\n    notes: \"First half of the split task: reads and summarizes\"\n\n  - name: crm-responder\n    owner: team-sales\n    untrusted_input: false       # receives only the structured summary and the user's request\n    sensitive_access: true\n    external_action: true\n    mitigations:\n      human_approval_for_irreversible: true\n      egress_allowlist: true\n    notes: \"Second half: takes action, but never sees raw external input\"\n"
+      "code": "# AI agent inventory based on Meta's \"Agents Rule of Two\"\n# A = untrusted_input   -> processes untrusted content (email, web, tickets, external files)\n# B = sensitive_access  -> accesses private data or sensitive systems (CRM, DB, secrets)\n# C = external_action   -> changes state or communicates externally (send email, APIs, deploy)\n#\n# Rule: within a session, an agent should not combine A, B and C.\n# If all three are truly required, document the mitigations and require human approval.\n#\n# Agent-to-agent handoff: free text written by an LLM that read untrusted input\n# (e.g. a summary of an external email) can carry injected instructions.\n# It is still untrusted input. An agent may be marked untrusted_input: false only\n# if it receives structured fields validated against a strict schema\n# (closed enums, IDs, fixed intents), never free text.\n\nagents:\n  - name: email-triage\n    owner: team-sales            # who is accountable for this agent\n    untrusted_input: true        # reads inbound email from anyone\n    sensitive_access: true       # queries the CRM\n    external_action: true        # can send messages\n    mitigations:\n      human_approval_for_irreversible: false\n      egress_allowlist: false\n    notes: \"Typical 3-of-3 case to redesign: split reading from sending\"\n\n  - name: email-summarizer\n    owner: team-sales\n    untrusted_input: true        # reads the email\n    sensitive_access: false      # does NOT see the CRM\n    external_action: false       # only emits structured fields for the next agent\n    mitigations:\n      human_approval_for_irreversible: false\n      egress_allowlist: true\n    notes: >-\n      First half of the split task: reads the email and extracts only\n      schema-validated fields (category enum, customer_id, intent).\n      Output failing schema validation is dropped, never forwarded.\n\n  - name: crm-responder\n    owner: team-sales\n    untrusted_input: false       # receives ONLY schema-validated structured fields\n                                 # (category enum, customer_id, intent), never free text\n                                 # from the summarizer. If it ever receives a free-text\n                                 # summary, set this to true.\n    sensitive_access: true\n    external_action: true\n    mitigations:\n      human_approval_for_irreversible: true\n      egress_allowlist: true\n    notes: >-\n      Second half: acts, but never sees raw external input or LLM-written\n      free text derived from it. Handoff is limited to structured fields\n      validated against a strict schema; otherwise mark untrusted_input: true\n      and let the audit flag it.\n"
     },
     {
       "filename": "rule_of_two_audit.py",
       "language": "python",
-      "code": "#!/usr/bin/env python3\n\"\"\"\nAudit an AI agent inventory against the \"Agents Rule of Two\".\n\nUsage:\n    pip install pyyaml\n    python rule_of_two_audit.py agents-inventory.yaml\n\nExit codes:\n    0 = no agent has A+B+C without mitigations\n    1 = at least one agent has A+B+C and no mitigations (block the PR)\n    2 = error in the input file\n\"\"\"\nimport sys\n\nimport yaml\n\n# The three Rule of Two properties, with a human-readable label\nPROPERTIES = {\n    \"untrusted_input\": \"A - untrusted input\",\n    \"sensitive_access\": \"B - sensitive data/systems\",\n    \"external_action\": \"C - external actions\",\n}\n\n\ndef load_inventory(path: str) -> list:\n    \"\"\"Load the inventory with safe_load (never use yaml.load on external files).\"\"\"\n    with open(path, encoding=\"utf-8\") as fh:\n        data = yaml.safe_load(fh) or {}\n    agents = data.get(\"agents\")\n    if not isinstance(agents, list):\n        raise ValueError(\"the file must contain an 'agents' list\")\n    return agents\n\n\ndef audit(agents: list) -> int:\n    blocking = 0\n    # Header of the agents x properties table\n    print(f\"{'AGENT':<22} A  B  C  RESULT\")\n    print(\"-\" * 60)\n    for agent in agents:\n        name = str(agent.get(\"name\", \"<unnamed>\"))\n        # Missing values are treated as True: without data, assume the worst case\n        flags = {key: bool(agent.get(key, True)) for key in PROPERTIES}\n        marks = \"  \".join(\"X\" if flags[k] else \".\" for k in PROPERTIES)\n\n        if all(flags.values()):\n            mit = agent.get(\"mitigations\") or {}\n            human = bool(mit.get(\"human_approval_for_irreversible\", False))\n            egress = bool(mit.get(\"egress_allowlist\", False))\n            if human and egress:\n                verdict = \"WARNING: A+B+C with mitigations, review required\"\n            else:\n                verdict = \"VIOLATION: A+B+C without mitigations\"\n                blocking += 1\n        else:\n            verdict = \"ok (2 properties at most)\"\n        print(f\"{name:<22} {marks}  {verdict}\")\n\n    print(\"-\" * 60)\n    print(f\"Agents analyzed: {len(agents)} | blocking violations: {blocking}\")\n    return blocking\n\n\ndef main() -> None:\n    if len(sys.argv) != 2:\n        print(__doc__)\n        sys.exit(2)\n    try:\n        agents = load_inventory(sys.argv[1])\n    except (OSError, ValueError, yaml.YAMLError) as exc:\n        print(f\"Error reading the inventory file: {exc}\")\n        sys.exit(2)\n    sys.exit(1 if audit(agents) else 0)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+      "code": "#!/usr/bin/env python3\n\"\"\"\nAudit an AI agent inventory against Meta's \"Agents Rule of Two\".\n\nUsage:\n    pip install pyyaml\n    python rule_of_two_audit.py agents-inventory.yaml\n\nExit codes:\n    0 = no agent combines A+B+C without complete mitigations\n    1 = at least one agent combines A+B+C without complete mitigations (block the PR)\n    2 = invalid usage or malformed input file\n\"\"\"\nimport sys\n\nimport yaml\n\n# The three Rule of Two properties with a readable label\nPROPERTIES = {\n    \"untrusted_input\": \"A - untrusted input\",\n    \"sensitive_access\": \"B - sensitive data/systems\",\n    \"external_action\": \"C - external actions\",\n}\n\n# Mitigations required when an agent has all three properties\nMITIGATIONS = {\n    \"human_approval_for_irreversible\": \"human approval\",\n    \"egress_allowlist\": \"egress allowlist\",\n}\n\n\ndef load_inventory(path: str) -> list:\n    \"\"\"Load the inventory with safe_load (never yaml.load on external files).\"\"\"\n    with open(path, encoding=\"utf-8\") as fh:\n        data = yaml.safe_load(fh)\n    if data is None:\n        data = {}\n    if not isinstance(data, dict):\n        raise ValueError(\"invalid YAML root: expected a mapping with an 'agents' key\")\n    agents = data.get(\"agents\")\n    if not isinstance(agents, list):\n        raise ValueError(\"the file must contain an 'agents' list\")\n    if not all(isinstance(agent, dict) for agent in agents):\n        raise ValueError(\"each agent must be a mapping\")\n    return agents\n\n\ndef audit(agents: list) -> int:\n    blocking = 0\n    # Header of the agents x properties table\n    print(f\"{'AGENT':<22} A  B  C  VERDICT\")\n    print(\"-\" * 78)\n    for agent in agents:\n        name = str(agent.get(\"name\", \"<unnamed>\"))\n        # Assume the worst case: a property counts as present unless it is\n        # explicitly the boolean false (missing keys, empty/null values and\n        # quoted strings such as \"false\" all count as True)\n        flags = {key: agent.get(key) is not False for key in PROPERTIES}\n        marks = \"  \".join(\"X\" if flags[k] else \".\" for k in PROPERTIES)\n\n        if all(flags.values()):\n            mit = agent.get(\"mitigations\")\n            mit = mit if isinstance(mit, dict) else {}\n            # A mitigation counts only if it is explicitly the boolean true\n            # (missing keys, null values and quoted strings such as \"true\" do not count)\n            missing = [\n                label for key, label in MITIGATIONS.items()\n                if mit.get(key) is not True\n            ]\n            if not missing:\n                verdict = \"WARNING: A+B+C with mitigations, review\"\n            else:\n                verdict = (\n                    \"VIOLATION: A+B+C with incomplete mitigations \"\n                    f\"(missing: {', '.join(missing)})\"\n                )\n                blocking += 1\n        else:\n            verdict = \"ok (at most 2 properties)\"\n        print(f\"{name:<22} {marks}  {verdict}\")\n\n    print(\"-\" * 78)\n    print(f\"Agents analyzed: {len(agents)} | blocking violations: {blocking}\")\n    return blocking\n\n\ndef main() -> None:\n    if len(sys.argv) != 2:\n        print(__doc__)\n        sys.exit(2)\n    try:\n        agents = load_inventory(sys.argv[1])\n    except (OSError, ValueError, yaml.YAMLError) as exc:\n        print(f\"Inventory file error: {exc}\")\n        sys.exit(2)\n    sys.exit(1 if audit(agents) else 0)\n\n\nif __name__ == \"__main__\":\n    main()\n"
     }
-  ]
+  ],
+  "article": {
+    "category": "ai-security",
+    "tags": [
+      "prompt-injection",
+      "ai-agents",
+      "rule-of-two",
+      "lethal-trifecta",
+      "least-privilege",
+      "ci-cd"
+    ],
+    "level": "intermediate",
+    "readingMinutes": 14,
+    "it": {
+      "title": "Agents Rule of Two: proteggere gli agenti AI anche quando il filtro anti-injection fallisce",
+      "subtitle": "Se nessun rilevatore ferma ogni prompt injection, serve un limite nell'architettura: in una sessione un agente non deve combinare input non fidati, dati sensibili e azioni verso l'esterno.",
+      "tldr": [
+        "Dodici difese contro la prompt injection, quasi tutte con un tasso di attacco dichiarato vicino a zero, sono state aggirate con attacchi adattivi: il rilevamento da solo non basta.",
+        "La Rule of Two di Meta dice che in una sessione un agente può avere al massimo due proprietà su tre: A (input non fidati), B (accesso a dati o sistemi sensibili), C (cambiare stato o comunicare verso l'esterno).",
+        "Un inventario YAML versionato e un piccolo script di audit in CI trovano gli agenti con tutte e tre le proprietà e bloccano la PR se mancano le mitigazioni."
+      ],
+      "sections": [
+        {
+          "heading": "Perché un filtro non basta",
+          "body": "La prompt injection nasce da una caratteristica dei modelli linguistici: istruzioni e dati arrivano nello stesso canale, cioè nella stessa sequenza di token. Quando un agente legge un'email, una pagina web o un ticket, il testo letto entra nel contesto accanto alle istruzioni dello sviluppatore, e il modello non ha un modo affidabile per distinguerli. Se quel testo è scritto come un ordine, il modello può eseguirlo.\n\nLa risposta più comune è aggiungere un livello di **rilevamento**: classificatori che cercano l'injection, prompt di sistema più rigidi, modelli addestrati a ignorare le istruzioni contenute nei dati. Sono utili, ma hanno un limite. Nel paper *The Attacker Moves Second*, ricercatori di OpenAI, Anthropic e Google DeepMind hanno preso **12 difese** pubblicate, quasi tutte con un tasso di attacco dichiarato vicino a zero, e le hanno aggirate tutte con **attacchi adattivi**: attacchi che conoscono la difesa e la provano più volte, correggendosi a ogni tentativo. La differenza con le valutazioni originali è proprio questa: un insieme fisso di attacchi misura quanto la difesa resiste a ciò che già conosce, non a un avversario che si adatta.\n\nIl 17 novembre Google ha descritto l'approccio a più livelli con cui protegge Gemini e ha riconosciuto che nessun rilevatore intercetta tutto. Non ha pubblicato tassi di efficacia.\n\nIl punto pratico è che il rilevamento è un livello **probabilistico**. Riduce la frequenza degli attacchi riusciti, ma non la porta a zero. Per questo conviene progettare partendo da un'ipotesi più pessimista: **prima o poi un'injection riuscirà**. La domanda giusta diventa quindi cosa può fare l'agente quando succede. La risposta deve dipendere dall'architettura, non dalla bravura del filtro."
+        },
+        {
+          "heading": "La Rule of Two: tre proprietà, al massimo due",
+          "body": "La *Agents Rule of Two*, proposta da Meta, è un vincolo di progetto semplice da verificare. Definisce tre proprietà:\n\n- **A, input non fidati**: l'agente elabora contenuti che non controlli, come email in arrivo, pagine web, ticket aperti da esterni o file caricati da utenti.\n- **B, accesso sensibile**: l'agente legge dati privati o raggiunge sistemi sensibili, come CRM, database o secret.\n- **C, azioni esterne**: l'agente cambia lo stato di qualcosa o comunica verso l'esterno: invia email, chiama API che scrivono, fa deploy, cancella, paga.\n\nLa regola dice che **in una sessione un agente non dovrebbe avere più di due di queste proprietà**. Ogni coppia, da sola, limita il danno:\n\n- **A + B senza C**: un'injection può spingere l'agente a leggere dati sensibili, ma non ha un canale per portarli fuori né può modificare nulla.\n- **A + C senza B**: l'agente può agire verso l'esterno, ma non ha accesso a nulla di sensibile da esfiltrare o da danneggiare.\n- **B + C senza A**: l'agente ha potere e accesso, ma riceve solo input fidati, quindi nessun estraneo può dargli istruzioni.\n\nIl commento in testa all'inventario di esempio riassume anche cosa fare quando tutte e tre sono davvero necessarie: documentare le mitigazioni e richiedere un'approvazione umana.\n\nLa regola è vicina al **lethal trifecta** di Simon Willison: accesso a dati privati, esposizione a contenuti non fidati e capacità di comunicare verso l'esterno. Il trifecta descrive le condizioni per l'**esfiltrazione**. La Rule of Two allarga la terza proprietà a tutte le azioni che **cambiano lo stato**: cancellare, pagare, fare deploy. È importante, perché un agente può fare danni gravi anche senza far uscire un solo byte.\n\nIn ogni caso si tratta di un vincolo di progetto, non di una garanzia assoluta. Un agente A + B, per esempio, può comunque dare a una persona una risposta sbagliata o manipolata. La regola serve a togliere all'attaccante la combinazione che trasforma un testo letto in un danno concreto."
+        },
+        {
+          "heading": "Anatomia dell'attacco: da un'email a una fuga di dati",
+          "body": "Lo scenario tipico è un agente di assistenza clienti. Legge le email in arrivo (**A**), consulta il CRM per capire chi scrive (**B**) e risponde o inoltra messaggi (**C**). Sulla carta è uno strumento comodo. In pratica è la configurazione che la regola vieta.\n\nIl flusso dell'attacco, descritto ad alto livello:\n\n1. Arriva un'email che contiene, oltre al testo visibile, istruzioni rivolte all'agente. Possono essere nascoste nella formattazione o semplicemente scritte con un tono che il modello interpreta come un ordine.\n2. L'agente legge l'email e tratta quel testo come un compito da svolgere.\n3. Per eseguirlo, interroga il CRM con i suoi permessi legittimi e recupera dati dei clienti.\n4. Usa lo strumento di invio per spedire quei dati a un indirizzo esterno.\n\nA un attaccante basta **un solo contenuto** letto dall'agente. Non deve rubare credenziali né entrare nella rete: usa i permessi che l'agente ha già.\n\nQuesto rende l'attacco difficile da vedere anche dopo. Nei log ci sono una lettura email, una query al CRM e un invio: tre chiamate di tool del tutto normali, prese una per una. Il problema non è nessuno dei singoli strumenti, ma la loro **combinazione nella stessa sessione**, dove un testo controllato da un estraneo può guidare l'uso di tutti e tre."
+        },
+        {
+          "heading": "La soluzione: togliere una proprietà, non inseguire l'injection",
+          "body": "Se non si può garantire che l'injection venga rilevata, si può fare in modo che, anche quando riesce, l'agente non abbia i mezzi per fare danni. In pratica si toglie una delle tre proprietà. Le leve principali sono tre.\n\n**Dividere il compito.** Un agente legge e riassume l'input esterno, ma non ha accesso a dati sensibili né strumenti per agire. Un secondo agente agisce, ma non vede mai l'input esterno. Il punto delicato è il passaggio tra i due. Se il primo passa al secondo un riassunto in testo libero, le istruzioni dell'attaccante possono viaggiare dentro il riassunto e il secondo agente torna ad avere la proprietà A. Il passaggio deve quindi limitarsi a campi strutturati, validati da codice deterministico.\n\n**Limitare l'egress**, cioè il traffico in uscita, a un'allowlist di destinazioni. Il controllo va applicato fuori dal modello: nel wrapper del tool, in un proxy o nella configurazione di rete. Un'istruzione nel prompt del tipo «invia solo a domini aziendali» non è un controllo, perché il modello è proprio il componente che l'injection manipola. Con un'allowlist applicata dall'infrastruttura, l'agente non può più comunicare con destinazioni arbitrarie. Le azioni verso destinazioni ammesse restano possibili, quindi va valutato caso per caso quanto della proprietà C viene davvero tolto.\n\n**Chiedere una conferma umana solo per le azioni irreversibili.** La conferma toglie autonomia proprio dove il danno non si può annullare. Va usata con misura: se ogni azione richiede un clic, le persone si abituano ad approvare tutto e la conferma smette di essere un controllo.\n\nÈ lo stesso ragionamento che Sophos descrive come **riduzione del blast radius**: non si tratta di impedire ogni compromissione, ma di limitare quanto lontano arrivano le conseguenze."
+        },
+        {
+          "heading": "L'inventario: le tre proprietà come dati versionati",
+          "body": "Prima di riprogettare gli agenti bisogna sapere quali hanno tutte e tre le proprietà. L'esempio usa un file `agents-inventory.yaml` tenuto nel repository: ogni modifica passa da una PR e resta tracciata.\n\nLe righe 2-4 fissano la corrispondenza tra le lettere della regola e le chiavi del file: `untrusted_input` è A, `sensitive_access` è B, `external_action` è C. Usare nomi espliciti invece delle lettere rende il file leggibile anche da chi non conosce la regola, per esempio un revisore di un altro team.\n\nLe righe 6-7 riportano la regola e cosa fare se un agente ha davvero bisogno di tutte e tre le proprietà: documentare le mitigazioni e richiedere un'approvazione umana. Lo script di audit applica esattamente questa logica.\n\nLe righe 9-13 sono la parte più importante del file e quella che si dimentica più spesso. Riguardano il **passaggio tra agenti**. Il testo libero scritto da un LLM che ha letto input non fidato, come il riassunto di un'email esterna, **resta input non fidato**: il modello che riassume può riportare le istruzioni dell'attaccante, parafrasarle o eseguirle in parte. Un agente può dichiarare `untrusted_input: false` solo se riceve **campi strutturati validati da uno schema rigido**: enum chiusi, ID, intent prefissati. Mai testo libero.\n\nIn pratica, la proprietà A si propaga lungo la catena di agenti finché il dato passa come testo libero. Solo una validazione deterministica dello schema la interrompe.",
+          "code": {
+            "file": "agents-inventory.yaml",
+            "from": 1,
+            "to": 13,
+            "note": "La legenda A/B/C → chiavi YAML e la regola sul passaggio tra agenti (righe 9-13): il testo libero scritto da un LLM resta input non fidato."
+          }
+        },
+        {
+          "heading": "Da un agente 3 su 3 a due agenti da 2",
+          "body": "L'inventario contiene tre agenti che mostrano il prima e il dopo della riprogettazione.\n\n**`email-triage` (righe 16-24)** è il caso da correggere. Legge le email di chiunque, interroga il CRM e può inviare messaggi: tutte e tre le proprietà sono `true` e nessuna mitigazione è attiva. Il campo `owner` alla riga 17 indica chi ne risponde. Sembra un dettaglio burocratico, ma quando l'audit segnala una violazione serve sapere a chi assegnarla.\n\n**`email-summarizer` (righe 26-37)** è la prima metà della divisione. Ha solo A: legge l'email, non vede il CRM e non agisce. Produce solo campi validati (categoria da un enum, `customer_id`, intent). Ha comunque `egress_allowlist: true`: non è richiesto dalla regola, ma è un livello in più. Un agente che legge contenuti ostili non ha motivo di raggiungere destinazioni arbitrarie. La riga 37 stabilisce un comportamento fail-closed: se l'output non supera la validazione dello schema viene **scartato**, non inoltrato. Inoltrarlo comunque per non perdere la richiesta riporterebbe testo libero nel secondo agente.\n\n**`crm-responder` (righe 39-54)** è la seconda metà. Ha B e C, ma non A, e il commento alle righe 41-44 spiega la condizione: riceve **solo** campi strutturati, mai il riassunto in testo libero. Se un giorno qualcuno decide di passargli anche il riassunto, il valore va cambiato in `true` e l'audit lo segnalerà. Pur avendo solo due proprietà, ha entrambe le mitigazioni attive: agisce su dati reali, quindi conferma umana per le azioni irreversibili e allowlist in uscita sono comunque prudenti.\n\nUn dettaglio da non sottovalutare: i campi strutturati restano **derivati da un contenuto dell'attaccante**. Lo schema limita la forma del dato, non ne garantisce la veridicità. Un'email può far estrarre un `customer_id` che appartiene a un altro cliente, o far scegliere un intent diverso da quello reale. Il `crm-responder` deve quindi applicare la propria autorizzazione, per esempio verificando che il cliente indicato corrisponda al mittente verificato, prima di leggere o modificare qualcosa. È un controllo che va progettato sul vostro dominio, non copiato dall'esempio.",
+          "code": {
+            "file": "agents-inventory.yaml",
+            "from": 16,
+            "to": 54,
+            "note": "Confronta email-triage (tre true, nessuna mitigazione) con la coppia email-summarizer / crm-responder e la regola del passaggio di soli campi strutturati."
+          }
+        },
+        {
+          "heading": "Caricare l'inventario senza fidarsi del file",
+          "body": "Lo script `rule_of_two_audit.py` parte da `load_inventory`. La riga 35 usa `yaml.safe_load`, come ricorda la docstring alla riga 33. Con loader non sicuri, `yaml.load` può costruire oggetti Python arbitrari a partire da tag speciali nel file: per uno script che gira in CI su file modificati da PR, è un rischio da non correre. `safe_load` costruisce solo tipi semplici: dizionari, liste, stringhe, numeri, booleani e `None`.\n\nIl resto della funzione verifica la **forma** del documento prima di usarlo:\n\n- righe 36-37: un file vuoto restituisce `None`, che viene trasformato in un dizionario vuoto. Così il controllo successivo produce un messaggio chiaro invece di un errore generico.\n- righe 38-39: la radice deve essere una mappa. Una lista o uno scalare al primo livello sono un errore.\n- righe 40-42: la chiave `agents` deve esistere ed essere una lista.\n- righe 43-44: ogni agente deve essere una mappa, altrimenti le chiamate a `agent.get(...)` più avanti fallirebbero.\n\nTutti gli errori sono `ValueError` con un messaggio leggibile. Non vengono gestiti qui ma risalgono a `main`, che li trasforma in un codice di uscita preciso. In questo modo la funzione resta semplice da testare: con un file valido restituisce la lista degli agenti, altrimenti solleva un'eccezione.",
+          "code": {
+            "file": "rule_of_two_audit.py",
+            "from": 32,
+            "to": 45,
+            "note": "safe_load alla riga 35 e i quattro controlli di forma, ciascuno con un ValueError leggibile."
+          }
+        },
+        {
+          "heading": "Il cuore dell'audit: nel dubbio, la proprietà c'è",
+          "body": "La funzione `audit` stampa una tabella agenti × proprietà e conta le violazioni bloccanti. La riga da capire bene è la **58**:\n\n`flags = {key: agent.get(key) is not False for key in PROPERTIES}`\n\nUna proprietà conta come **presente** a meno che non sia esplicitamente il booleano `False`. Una chiave mancante, un valore vuoto o `null` e una stringa tra virgolette come `\"false\"` valgono tutti come `True`. È una scelta **fail-closed**: se qualcuno dimentica di dichiarare `external_action`, lo script presume il caso peggiore invece di dare l'agente per innocuo. Il risultato è un falso positivo da correggere nel file, non un agente pericoloso che passa inosservato.\n\nLe mitigazioni seguono la logica opposta. Alla riga 68 una mitigazione conta solo se è esplicitamente `True`: chiavi mancanti, `null` e la stringa `\"true\"` non bastano. L'asimmetria è voluta. Per i rischi si presume la presenza, per le protezioni si pretende una dichiarazione esplicita. Le righe 62-63 gestiscono anche il caso in cui `mitigations` manchi o non sia una mappa, trattandolo come un dizionario vuoto, cioè come assenza di mitigazioni.\n\nIl verdetto ha tre livelli:\n\n- **ok** (riga 79): al massimo due proprietà.\n- **WARNING** (riga 71): tutte e tre le proprietà, ma con entrambe le mitigazioni dichiarate. Non blocca, ma segnala che l'agente va rivisto.\n- **VIOLATION** (righe 73-77): tutte e tre le proprietà con mitigazioni incomplete. Il messaggio elenca quali mancano e il contatore `blocking` aumenta.\n\nLa riga 59 costruisce le colonne con `X` e `.`, allineate all'intestazione della riga 51. Il risultato è la tabella dell'esercizio proposto nel post, generata automaticamente.",
+          "code": {
+            "file": "rule_of_two_audit.py",
+            "from": 53,
+            "to": 80,
+            "note": "Riga 58: `is not False` (in caso di dubbio la proprietà è presente); riga 68: `is not True` (la mitigazione deve essere esplicita); poi i tre verdetti."
+          }
+        },
+        {
+          "heading": "Trade-off, limiti e alternative",
+          "body": "Lo script è utile proprio perché è semplice, ma conviene conoscerne i limiti prima di adottarlo.\n\n- **L'inventario è dichiarato a mano.** Lo script controlla ciò che il file afferma, non ciò che l'agente può fare davvero. Se un tool viene aggiunto alla configurazione dell'agente e il YAML non viene aggiornato, l'audit non se ne accorge. Un passo successivo è generare o verificare l'inventario a partire dalla configurazione reale dei tool, e chiedere nella revisione di ogni PR che aggiunge un tool di aggiornare anche le colonne A, B e C.\n- **Un `true` non dimostra che la mitigazione funzioni.** `egress_allowlist: true` dice che l'allowlist esiste, non che sia applicata davvero dall'infrastruttura e non dal prompt. Va verificato a parte, per esempio provando in un ambiente di test che una destinazione non ammessa venga rifiutata.\n- **Agente e sessione non sono la stessa cosa.** La regola parla di sessione, lo script ragiona per agente. Se un agente attiva tool diversi a seconda della sessione, va descritto con la combinazione peggiore, oppure diviso in più voci.\n- **Il WARNING non blocca.** È una scelta di policy: un agente A + B + C con entrambe le mitigazioni passa la CI. Se nel vostro contesto anche questo caso deve richiedere un'approvazione esplicita, basta far incrementare `blocking` anche lì.\n- **Dividere ha un costo.** Due agenti invece di uno significano più latenza, più codice e meno contesto: un riassunto libero è più ricco di tre campi da un enum. È proprio questa ricchezza, però, che riporta la proprietà A nel secondo agente.\n- **La conferma umana si consuma.** Ogni richiesta di approvazione inutile riduce l'attenzione per quelle che contano. Limitarla alle azioni irreversibili è parte della mitigazione, non un dettaglio.\n\nQuanto alle alternative, il **lethal trifecta** è una checklist più ristretta, focalizzata sull'esfiltrazione: utile come prima lettura, ma non copre le azioni distruttive. I **livelli di rilevamento**, come quelli descritti da Google per Gemini, restano utili ma vanno affiancati alla Rule of Two, non usati al suo posto. Il filtro riduce la frequenza degli attacchi riusciti, il vincolo architetturale limita i danni quando un attacco riesce."
+        },
+        {
+          "heading": "Usarlo in CI e provarlo in sicurezza",
+          "body": "La funzione `main` trasforma il risultato in un **codice di uscita**, il modo standard per comunicare con una pipeline di CI:\n\n- **0**: nessun agente combina A + B + C senza mitigazioni complete.\n- **1**: almeno una violazione bloccante. La riga 96 usa il valore restituito da `audit`: qualsiasi numero maggiore di zero diventa 1, quindi il job fallisce e la PR resta bloccata.\n- **2**: uso scorretto o file malformato. Le righe 88-90 stampano la docstring se manca l'argomento, mentre le righe 91-95 intercettano `OSError` (file inesistente o illeggibile), `ValueError` (forma sbagliata) e `yaml.YAMLError` (sintassi YAML non valida).\n\nTenere separati 1 e 2 serve: un fallimento con codice 2 dice che il file va sistemato, uno con codice 1 dice che un agente va riprogettato. Un adattamento possibile è scrivere i messaggi di errore su `sys.stderr` invece che sullo standard output, per separarli dalla tabella nei log.\n\nPer provarlo, usate un ambiente isolato, per esempio un virtualenv dedicato:\n\n```\npython -m venv .venv && . .venv/bin/activate\npip install pyyaml\npython rule_of_two_audit.py agents-inventory.yaml; echo \"exit: $?\"\n```\n\nCon l'inventario di esempio, `email-triage` risulta `X  X  X` con VIOLATION e l'indicazione di entrambe le mitigazioni mancanti, `email-summarizer` risulta `X  .  .`, `crm-responder` risulta `.  X  X`, e il codice di uscita è 1. Alcuni esperimenti utili per capire il comportamento:\n\n- impostate `untrusted_input: true` su `crm-responder`: diventa A + B + C con mitigazioni complete, quindi WARNING e non violazione;\n- poi cancellate il suo blocco `mitigations`: diventa VIOLATION;\n- scrivete `external_action: \"false\"` tra virgolette su `email-summarizer` e osservate che la proprietà viene contata come presente;\n- passate un file vuoto o con una lista alla radice e verificate il codice 2.\n\nSostituite poi gli agenti di esempio con i vostri. Lo script è un punto di partenza didattico: va capito, adattato alla vostra organizzazione e provato prima di diventare un controllo bloccante sul ramo principale.",
+          "code": {
+            "file": "rule_of_two_audit.py",
+            "from": 87,
+            "to": 96,
+            "note": "I tre codici di uscita: 2 per uso o file errati, 1 se audit() trova violazioni bloccanti, 0 altrimenti."
+          }
+        }
+      ],
+      "takeaways": [
+        "Mettete i vostri agenti in una tabella con A (input non fidati), B (dati o sistemi sensibili) e C (cambiare stato o comunicare verso l'esterno) come colonne: ogni riga con tre spunte va riprogettata.",
+        "Trattate come input non fidato anche il testo libero scritto da un LLM che ha letto contenuti esterni; tra un agente e l'altro passate solo campi strutturati validati da codice, scartando ciò che non supera lo schema.",
+        "Applicate l'allowlist in uscita nell'infrastruttura (wrapper del tool, proxy, rete), mai solo nel prompt, e verificate in un ambiente di test che una destinazione non ammessa venga davvero rifiutata.",
+        "Riservate la conferma umana alle azioni irreversibili, così le persone non si abituano ad approvare tutto.",
+        "Versionate l'inventario degli agenti e usate un audit fail-closed in CI: in caso di dubbio il rischio si considera presente, mentre una mitigazione conta solo se dichiarata esplicitamente."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 9,
+          "title": "Da rule_of_two_audit.py al codice di uscita della CI",
+          "caption": "Le chiamate di main() nei suoi due rami. Se manca l'argomento o il file è illeggibile o malformato, lo script esce con 2 (va sistemato il file o il comando). Se il file è valido, il numero di violazioni bloccanti restituito da audit() decide tra 1 (un agente va riprogettato) e 0. Così la pipeline sa che cosa correggere.",
+          "actors": [
+            {
+              "id": "ci",
+              "label": "Pipeline CI"
+            },
+            {
+              "id": "main",
+              "label": "main()"
+            },
+            {
+              "id": "load",
+              "label": "load_inventory"
+            },
+            {
+              "id": "audit",
+              "label": "audit"
+            }
+          ],
+          "messages": [
+            {
+              "from": "ci",
+              "to": "main",
+              "kind": "call",
+              "label": "python rule_of_two_audit.py agents-inventory.yaml",
+              "caption": "La CI avvia lo script, che chiama main(). Se len(sys.argv) != 2, main stampa la docstring ed esce subito con 2 (righe 88-90)."
+            },
+            {
+              "from": "main",
+              "to": "load",
+              "kind": "call",
+              "label": "load_inventory(sys.argv[1])",
+              "caption": "open e yaml.safe_load (riga 35), poi i controlli di forma: un file vuoto diventa {}, la radice deve essere una mappa, 'agents' deve essere una lista e ogni agente una mappa (righe 36-44)."
+            },
+            {
+              "from": "load",
+              "to": "main",
+              "kind": "error",
+              "label": "[file non valido] OSError | ValueError | yaml.YAMLError",
+              "caption": "Ramo di errore. Le cause possibili sono un file inesistente o illeggibile, una forma sbagliata o una sintassi YAML non valida. load_inventory non gestisce l'eccezione, che risale al try/except di main (righe 91-95)."
+            },
+            {
+              "from": "main",
+              "to": "ci",
+              "kind": "error",
+              "label": "sys.exit(2)",
+              "caption": "main stampa «Inventory file error: …» ed esce con 2, senza chiamare audit: va sistemato il file, non un agente."
+            },
+            {
+              "from": "load",
+              "to": "main",
+              "kind": "return",
+              "label": "[file valido] agents (list)",
+              "caption": "Ramo normale: con un file ben formato la funzione restituisce la lista degli agenti."
+            },
+            {
+              "from": "main",
+              "to": "audit",
+              "kind": "call",
+              "label": "audit(agents)",
+              "caption": "Stampa la tabella AGENT A B C VERDICT. Una proprietà conta come presente se il valore 'is not False' (riga 58), una mitigazione conta solo se è esplicitamente True (riga 68)."
+            },
+            {
+              "from": "audit",
+              "to": "main",
+              "kind": "return",
+              "label": "blocking",
+              "caption": "Conta solo le VIOLATION, cioè A+B+C con mitigazioni incomplete. I WARNING non incrementano blocking."
+            },
+            {
+              "from": "main",
+              "to": "ci",
+              "kind": "return",
+              "label": "sys.exit(1 if audit(agents) else 0)",
+              "caption": "Riga 96: con blocking > 0 lo script esce con 1, il job fallisce e la PR resta bloccata; altrimenti esce con 0. Con l'inventario di esempio solo email-triage è una VIOLATION, quindi blocking = 1 e il codice di uscita è 1."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "Rule of Two: da un agente 3 su 3 a due agenti da 2",
+        "components": [
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Attaccante",
+            "detail": "email con injection",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "summarizer",
+            "kind": "agent",
+            "label": "email-summarizer",
+            "detail": "solo A",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "triage",
+            "kind": "agent",
+            "label": "email-triage",
+            "detail": "A+B+C, da riprogettare",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "responder",
+            "kind": "agent",
+            "label": "crm-responder",
+            "detail": "B+C, campi validati",
+            "x": 2,
+            "y": 0
+          },
+          {
+            "id": "crm",
+            "kind": "database",
+            "label": "CRM",
+            "detail": "dati clienti",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "egress",
+            "kind": "firewall",
+            "label": "Egress allowlist",
+            "detail": "applicata dall'infrastruttura",
+            "x": 3,
+            "y": 0
+          },
+          {
+            "id": "external",
+            "kind": "cloud",
+            "label": "Indirizzo esterno",
+            "detail": "destinazione arbitraria",
+            "x": 4,
+            "y": 1
+          },
+          {
+            "id": "ci",
+            "kind": "ci",
+            "label": "Audit in CI",
+            "detail": "rule_of_two_audit.py",
+            "x": 0,
+            "y": 3
+          }
+        ],
+        "links": [
+          {
+            "id": "l-att-sum",
+            "from": "attacker",
+            "to": "summarizer",
+            "label": "email"
+          },
+          {
+            "id": "l-att-tri",
+            "from": "attacker",
+            "to": "triage",
+            "label": "email"
+          },
+          {
+            "id": "l-sum-resp",
+            "from": "summarizer",
+            "to": "responder",
+            "label": "campi validati"
+          },
+          {
+            "id": "l-resp-crm",
+            "from": "responder",
+            "to": "crm",
+            "label": "query"
+          },
+          {
+            "id": "l-tri-crm",
+            "from": "triage",
+            "to": "crm",
+            "label": "query CRM"
+          },
+          {
+            "id": "l-resp-egr",
+            "from": "responder",
+            "to": "egress",
+            "label": "invio"
+          },
+          {
+            "id": "l-egr-ext",
+            "from": "egress",
+            "to": "external",
+            "label": "uscita"
+          },
+          {
+            "id": "l-tri-ext",
+            "from": "triage",
+            "to": "external",
+            "label": "invio email"
+          },
+          {
+            "id": "l-ci-tri",
+            "from": "ci",
+            "to": "triage",
+            "label": "audit A·B·C"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Istruzioni e dati arrivano nello stesso canale: il testo dell'email entra nel contesto accanto alle istruzioni dello sviluppatore. Il rilevamento è probabilistico, quindi prima o poi un'injection riesce.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "active"
+              },
+              {
+                "id": "triage",
+                "status": "active"
+              },
+              {
+                "id": "summarizer",
+                "status": "dim"
+              },
+              {
+                "id": "responder",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-att-tri",
+                "kind": "attack",
+                "label": "istruzioni dentro i dati"
+              }
+            ],
+            "badges": [
+              {
+                "on": "attacker",
+                "text": "12/12 difese aggirate",
+                "tone": "danger"
+              },
+              {
+                "on": "attacker",
+                "text": "attacchi adattivi",
+                "tone": "warn"
+              },
+              {
+                "on": "triage",
+                "text": "filtro: probabilistico",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "email-triage ha tutte e tre le proprietà nella stessa sessione: A legge input non fidati, B accede al CRM, C invia verso l'esterno. La regola ne ammette al massimo due.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "active"
+              },
+              {
+                "id": "triage",
+                "status": "danger"
+              },
+              {
+                "id": "crm",
+                "status": "active"
+              },
+              {
+                "id": "external",
+                "status": "active"
+              },
+              {
+                "id": "summarizer",
+                "status": "dim"
+              },
+              {
+                "id": "responder",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-att-tri",
+                "kind": "data",
+                "label": "A: input non fidato"
+              },
+              {
+                "link": "l-tri-crm",
+                "kind": "request",
+                "label": "B: accesso sensibile"
+              },
+              {
+                "link": "l-tri-ext",
+                "kind": "request",
+                "label": "C: azione esterna"
+              }
+            ],
+            "badges": [
+              {
+                "on": "triage",
+                "text": "A+B+C: 3 su 3",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Un'email con istruzioni nascoste guida l'agente: interroga il CRM con i suoi permessi legittimi e spedisce i dati dei clienti a un indirizzo esterno. Nei log restano tre tool call normali.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "active"
+              },
+              {
+                "id": "triage",
+                "status": "danger"
+              },
+              {
+                "id": "crm",
+                "status": "active"
+              },
+              {
+                "id": "external",
+                "status": "danger"
+              },
+              {
+                "id": "summarizer",
+                "status": "dim"
+              },
+              {
+                "id": "responder",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-att-tri",
+                "kind": "attack",
+                "label": "1. istruzioni nascoste"
+              },
+              {
+                "link": "l-tri-crm",
+                "kind": "request",
+                "label": "3. query clienti"
+              },
+              {
+                "link": "l-tri-crm",
+                "kind": "response",
+                "label": "dati clienti",
+                "reverse": true
+              },
+              {
+                "link": "l-tri-ext",
+                "kind": "leak",
+                "label": "4. invio dati clienti"
+              }
+            ],
+            "badges": [
+              {
+                "on": "triage",
+                "text": "2. tratta il testo come compito",
+                "tone": "danger"
+              },
+              {
+                "on": "crm",
+                "text": "permessi legittimi",
+                "tone": "warn"
+              },
+              {
+                "on": "external",
+                "text": "esfiltrazione",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Il compito viene diviso: email-summarizer legge l'email ma non vede il CRM né agisce, crm-responder agisce ma riceve solo campi strutturati. L'allowlist applicata dall'infrastruttura blocca le destinazioni arbitrarie e le azioni irreversibili chiedono conferma umana.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "active"
+              },
+              {
+                "id": "summarizer",
+                "status": "active"
+              },
+              {
+                "id": "responder",
+                "status": "safe"
+              },
+              {
+                "id": "crm",
+                "status": "active"
+              },
+              {
+                "id": "egress",
+                "status": "safe"
+              },
+              {
+                "id": "external",
+                "status": "idle"
+              },
+              {
+                "id": "triage",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-att-sum",
+                "kind": "attack",
+                "label": "email ostile"
+              },
+              {
+                "link": "l-sum-resp",
+                "kind": "data",
+                "label": "campi validati da codice"
+              },
+              {
+                "link": "l-resp-crm",
+                "kind": "request",
+                "label": "query CRM"
+              },
+              {
+                "link": "l-resp-egr",
+                "kind": "request",
+                "label": "invio"
+              },
+              {
+                "link": "l-egr-ext",
+                "kind": "blocked",
+                "label": "fuori allowlist"
+              }
+            ],
+            "badges": [
+              {
+                "on": "summarizer",
+                "text": "solo A",
+                "tone": "info"
+              },
+              {
+                "on": "responder",
+                "text": "B+C, no A",
+                "tone": "ok"
+              },
+              {
+                "on": "responder",
+                "text": "conferma umana: irreversibili",
+                "tone": "info"
+              },
+              {
+                "on": "egress",
+                "text": "fuori dal modello, non nel prompt",
+                "tone": "ok"
+              },
+              {
+                "on": "egress",
+                "text": "destinazioni ammesse passano",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "agents-inventory.yaml, versionato nel repository, mappa A, B, C su untrusted_input, sensitive_access, external_action. Il testo libero scritto da un LLM resta input non fidato: solo campi validati da uno schema rigido interrompono A.",
+            "status": [
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "summarizer",
+                "status": "active"
+              },
+              {
+                "id": "responder",
+                "status": "active"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "triage",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-sum-resp",
+                "kind": "data",
+                "label": "enum, ID, intent"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "agents-inventory.yaml via PR",
+                "tone": "info"
+              },
+              {
+                "on": "summarizer",
+                "text": "testo libero = ancora A",
+                "tone": "warn"
+              },
+              {
+                "on": "responder",
+                "text": "untrusted_input: false",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "email-triage ha A+B+C senza mitigazioni. email-summarizer (solo A) passa category, customer_id e intent e scarta l'output non valido; crm-responder (B+C) ha entrambe le mitigazioni e deve verificare che il customer_id corrisponda al mittente.",
+            "status": [
+              {
+                "id": "triage",
+                "status": "danger"
+              },
+              {
+                "id": "summarizer",
+                "status": "active"
+              },
+              {
+                "id": "responder",
+                "status": "safe"
+              },
+              {
+                "id": "egress",
+                "status": "safe"
+              },
+              {
+                "id": "crm",
+                "status": "active"
+              },
+              {
+                "id": "attacker",
+                "status": "active"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-att-sum",
+                "kind": "attack",
+                "label": "email esterna"
+              },
+              {
+                "link": "l-sum-resp",
+                "kind": "data",
+                "label": "category, customer_id, intent"
+              },
+              {
+                "link": "l-resp-crm",
+                "kind": "request",
+                "label": "dopo verifica mittente"
+              }
+            ],
+            "badges": [
+              {
+                "on": "triage",
+                "text": "3 su 3, 0 mitigazioni",
+                "tone": "danger"
+              },
+              {
+                "on": "summarizer",
+                "text": "schema KO → scartato",
+                "tone": "warn"
+              },
+              {
+                "on": "summarizer",
+                "text": "egress_allowlist: true",
+                "tone": "ok"
+              },
+              {
+                "on": "responder",
+                "text": "2 mitigazioni attive",
+                "tone": "ok"
+              },
+              {
+                "on": "responder",
+                "text": "customer_id = mittente?",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "load_inventory carica il file con yaml.safe_load (solo tipi semplici) e ne verifica la forma: radice mappa, lista agents, ogni agente mappa. Gli errori di forma sono ValueError che risalgono a main.",
+            "status": [
+              {
+                "id": "ci",
+                "status": "busy"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "triage",
+                "status": "dim"
+              },
+              {
+                "id": "summarizer",
+                "status": "dim"
+              },
+              {
+                "id": "responder",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "yaml.safe_load",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "forma errata → ValueError",
+                "tone": "warn"
+              }
+            ],
+            "flows": []
+          },
+          {
+            "section": 7,
+            "caption": "audit conta una proprietà come presente salvo il booleano false, e una mitigazione solo se è true. email-triage risulta X X X senza nessuna delle due mitigazioni: VIOLATION e blocking sale a 1.",
+            "status": [
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "triage",
+                "status": "danger"
+              },
+              {
+                "id": "summarizer",
+                "status": "ok"
+              },
+              {
+                "id": "responder",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-ci-tri",
+                "kind": "request",
+                "label": "legge A, B, C"
+              },
+              {
+                "link": "l-ci-tri",
+                "kind": "response",
+                "label": "X X X",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "triage",
+                "text": "VIOLATION: mancano entrambe",
+                "tone": "danger"
+              },
+              {
+                "on": "summarizer",
+                "text": "X . .  ok",
+                "tone": "ok"
+              },
+              {
+                "on": "responder",
+                "text": ". X X  ok",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "blocking: 1",
+                "tone": "danger"
+              },
+              {
+                "on": "ci",
+                "text": "nel dubbio, presente",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "Limiti: l'audit controlla ciò che l'inventario dichiara, non i tool reali; un true non prova che l'allowlist sia applicata; dividere costa contesto; la conferma umana va limitata alle azioni irreversibili.",
+            "status": [
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "egress",
+                "status": "active"
+              },
+              {
+                "id": "summarizer",
+                "status": "active"
+              },
+              {
+                "id": "responder",
+                "status": "active"
+              },
+              {
+                "id": "triage",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-sum-resp",
+                "kind": "data",
+                "label": "3 campi, meno contesto"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "inventario dichiarato a mano",
+                "tone": "warn"
+              },
+              {
+                "on": "egress",
+                "text": "true ≠ applicata",
+                "tone": "warn"
+              },
+              {
+                "on": "responder",
+                "text": "conferma solo irreversibili",
+                "tone": "info"
+              },
+              {
+                "on": "ci",
+                "text": "WARNING non blocca",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "main traduce l'esito in codice di uscita: 0 nessuna violazione bloccante, 1 almeno una, 2 uso scorretto o file malformato. Con l'inventario di esempio l'exit code è 1 e la PR resta bloccata.",
+            "status": [
+              {
+                "id": "ci",
+                "status": "danger"
+              },
+              {
+                "id": "triage",
+                "status": "danger"
+              },
+              {
+                "id": "summarizer",
+                "status": "ok"
+              },
+              {
+                "id": "responder",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-ci-tri",
+                "kind": "response",
+                "label": "VIOLATION → exit 1",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "exit 1: PR bloccata",
+                "tone": "danger"
+              },
+              {
+                "on": "ci",
+                "text": "exit 2: file da sistemare",
+                "tone": "info"
+              },
+              {
+                "on": "triage",
+                "text": "X X X VIOLATION",
+                "tone": "danger"
+              },
+              {
+                "on": "summarizer",
+                "text": "X . .",
+                "tone": "ok"
+              },
+              {
+                "on": "responder",
+                "text": ". X X",
+                "tone": "ok"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "en": {
+      "title": "Agents Rule of Two: protecting AI agents even when the injection filter fails",
+      "subtitle": "If no detector stops every prompt injection, the limit has to be in the architecture: within a session, an agent must not combine untrusted input, sensitive data and outward-facing actions.",
+      "tldr": [
+        "Twelve defenses against prompt injection, almost all of them reporting an attack success rate close to zero, were bypassed with adaptive attacks: detection alone is not enough.",
+        "Meta's Rule of Two says that within a session an agent can have at most two of three properties: A (untrusted input), B (access to sensitive data or systems), C (changing state or communicating externally).",
+        "A versioned YAML inventory and a small audit script in CI find the agents that have all three properties and block the PR if the mitigations are missing."
+      ],
+      "sections": [
+        {
+          "heading": "Why a filter is not enough",
+          "body": "Prompt injection comes from a basic property of language models: instructions and data arrive through the same channel, the same sequence of tokens. When an agent reads an email, a web page or a ticket, that text enters the context next to the developer's instructions, and the model has no reliable way to tell them apart. If the text is phrased as a command, the model may carry it out.\n\nThe most common response is to add a **detection** layer: classifiers that look for injection, stricter system prompts, models trained to ignore instructions found in data. These help, but they have a limit. In the paper *The Attacker Moves Second*, researchers from OpenAI, Anthropic and Google DeepMind took **12 published defenses**, almost all reporting an attack success rate close to zero, and bypassed every one of them with **adaptive attacks**: attacks that know the defense and try repeatedly, adjusting after each attempt. That is exactly what the original evaluations missed. A fixed set of attacks measures how well a defense holds up against what it already knows, not against an adversary that adapts.\n\nOn 17 November, Google described the layered approach it uses to protect Gemini and acknowledged that no detector catches everything. It did not publish effectiveness rates.\n\nThe practical point is that detection is a **probabilistic** layer. It lowers how often attacks succeed, but it does not bring that number to zero. So it makes sense to design from a more pessimistic assumption: **sooner or later an injection will succeed**. The right question then becomes what the agent can do when that happens. The answer should depend on the architecture, not on how good the filter is."
+        },
+        {
+          "heading": "The Rule of Two: three properties, two at most",
+          "body": "The *Agents Rule of Two*, proposed by Meta, is a design constraint that is easy to check. It defines three properties:\n\n- **A, untrusted input**: the agent processes content you do not control, such as incoming email, web pages, tickets opened by outsiders or files uploaded by users.\n- **B, sensitive access**: the agent reads private data or reaches sensitive systems, such as a CRM, databases or secrets.\n- **C, external actions**: the agent changes the state of something or communicates externally: it sends email, calls APIs that write, deploys, deletes, pays.\n\nThe rule says that **within a session an agent should not have more than two of these properties**. Each pair, on its own, limits the damage:\n\n- **A + B without C**: an injection can push the agent to read sensitive data, but there is no channel to get it out and nothing can be modified.\n- **A + C without B**: the agent can act externally, but has no access to anything sensitive to exfiltrate or damage.\n- **B + C without A**: the agent has power and access, but only receives trusted input, so no outsider can give it instructions.\n\nThe comment at the top of the example inventory also sums up what to do when all three really are needed: document the mitigations and require human approval.\n\nThe rule is close to Simon Willison's **lethal trifecta**: access to private data, exposure to untrusted content and the ability to communicate externally. The trifecta describes the conditions for **exfiltration**. The Rule of Two widens the third property to every action that **changes state**: deleting, paying, deploying. That matters, because an agent can do serious damage without sending a single byte outside.\n\nEither way, this is a design constraint, not an absolute guarantee. An A + B agent, for example, can still give someone a wrong or manipulated answer. The rule is there to take away from the attacker the combination that turns a piece of text the agent read into concrete damage."
+        },
+        {
+          "heading": "Anatomy of the attack: from an email to a data leak",
+          "body": "The typical scenario is a customer support agent. It reads incoming email (**A**), looks up the sender in the CRM (**B**) and replies to or forwards messages (**C**). On paper it is a handy tool. In practice it is exactly the configuration the rule forbids.\n\nThe attack flow, at a high level:\n\n1. An email arrives that contains, besides the visible text, instructions aimed at the agent. They may be hidden in the formatting or simply written in a tone the model reads as a command.\n2. The agent reads the email and treats that text as a task to carry out.\n3. To do it, the agent queries the CRM with its legitimate permissions and retrieves customer data.\n4. It uses the sending tool to send that data to an external address.\n\nAn attacker needs **just one piece of content** that the agent reads. They do not have to steal credentials or get into the network: they use the permissions the agent already has.\n\nThis also makes the attack hard to spot after the fact. The logs show an email read, a CRM query and a send: three entirely normal tool calls, taken one at a time. The problem is not any single tool but their **combination in the same session**, where text controlled by an outsider can drive the use of all three."
+        },
+        {
+          "heading": "The fix: remove a property, don't chase the injection",
+          "body": "If you cannot guarantee that an injection will be detected, you can make sure that, even when it succeeds, the agent has no means to do damage. In practice, you remove one of the three properties. There are three main levers.\n\n**Split the task.** One agent reads and summarizes the external input, but has no access to sensitive data and no tools to act with. A second agent acts, but never sees the external input. The delicate part is the handoff between the two. If the first passes a free-text summary to the second, the attacker's instructions can travel inside the summary and the second agent ends up with property A again. The handoff must therefore be limited to structured fields, validated by deterministic code.\n\n**Restrict egress**, meaning outbound traffic, to an allowlist of destinations. The control must be enforced outside the model: in the tool wrapper, in a proxy or in the network configuration. An instruction in the prompt such as «only send to company domains» is not a control, because the model is precisely the component the injection manipulates. With an allowlist enforced by the infrastructure, the agent can no longer communicate with arbitrary destinations. Actions toward allowed destinations remain possible, so you have to judge case by case how much of property C is really removed.\n\n**Require human confirmation only for irreversible actions.** Confirmation removes autonomy exactly where the damage cannot be undone. Use it sparingly: if every action needs a click, people get used to approving everything and confirmation stops being a control.\n\nThis is the same reasoning Sophos describes as **reducing the blast radius**: the goal is not to prevent every compromise, but to limit how far the consequences reach."
+        },
+        {
+          "heading": "The inventory: the three properties as versioned data",
+          "body": "Before redesigning agents you need to know which ones have all three properties. The example uses an `agents-inventory.yaml` file kept in the repository: every change goes through a PR and stays on record.\n\nLines 2-4 map the rule's letters to the file's keys: `untrusted_input` is A, `sensitive_access` is B, `external_action` is C. Using explicit names instead of letters makes the file readable even for someone who does not know the rule, for example a reviewer from another team.\n\nLines 6-7 state the rule and what to do if an agent really needs all three properties: document the mitigations and require human approval. The audit script applies exactly this logic.\n\nLines 9-13 are the most important part of the file and the part most often forgotten. They are about the **handoff between agents**. Free text written by an LLM that has read untrusted input, such as the summary of an external email, **is still untrusted input**: the summarizing model can repeat the attacker's instructions, paraphrase them or partly carry them out. An agent may declare `untrusted_input: false` only if it receives **structured fields validated by a strict schema**: closed enums, IDs, predefined intents. Never free text.\n\nIn practice, property A propagates along the chain of agents as long as the data is passed as free text. Only deterministic schema validation breaks the chain.",
+          "code": {
+            "file": "agents-inventory.yaml",
+            "from": 1,
+            "to": 13,
+            "note": "The A/B/C → YAML keys legend and the rule on handoffs between agents (lines 9-13): free text written by an LLM is still untrusted input."
+          }
+        },
+        {
+          "heading": "From one 3-of-3 agent to two 2-of-3 agents",
+          "body": "The inventory contains three agents that show the before and after of the redesign.\n\n**`email-triage` (lines 16-24)** is the case to fix. It reads anyone's email, queries the CRM and can send messages: all three properties are `true` and no mitigation is in place. The `owner` field on line 17 says who is responsible for it. It looks like a bureaucratic detail, but when the audit flags a violation you need to know whom to assign it to.\n\n**`email-summarizer` (lines 26-37)** is the first half of the split. It has only A: it reads the email, does not see the CRM and does not act. It only produces validated fields (a category from an enum, `customer_id`, intent). It still has `egress_allowlist: true`: the rule does not require it, but it is an extra layer. An agent that reads hostile content has no reason to reach arbitrary destinations. Line 37 sets fail-closed behavior: if the output fails schema validation it is **discarded**, not forwarded. Forwarding it anyway so as not to lose the request would bring free text back into the second agent.\n\n**`crm-responder` (lines 39-54)** is the second half. It has B and C but not A, and the comment on lines 41-44 explains the condition: it receives **only** structured fields, never the free-text summary. If someone later decides to pass it the summary too, the value must be changed to `true` and the audit will flag it. Even though it has only two properties, both mitigations are enabled: it acts on real data, so human confirmation for irreversible actions and an egress allowlist are prudent anyway.\n\nOne detail not to underestimate: the structured fields are still **derived from attacker content**. The schema constrains the shape of the data, not its truthfulness. An email can get the summarizer to extract a `customer_id` belonging to a different customer, or to pick an intent other than the real one. The `crm-responder` must therefore apply its own authorization, for example by checking that the indicated customer matches the verified sender, before reading or modifying anything. This check has to be designed for your domain, not copied from the example.",
+          "code": {
+            "file": "agents-inventory.yaml",
+            "from": 16,
+            "to": 54,
+            "note": "Compare email-triage (three true, no mitigations) with the email-summarizer / crm-responder pair and the rule of passing only structured fields."
+          }
+        },
+        {
+          "heading": "Loading the inventory without trusting the file",
+          "body": "The `rule_of_two_audit.py` script starts from `load_inventory`. Line 35 uses `yaml.safe_load`, as the docstring on line 33 points out. With unsafe loaders, `yaml.load` can build arbitrary Python objects from special tags in the file: for a script that runs in CI on files modified by PRs, that is a risk not worth taking. `safe_load` only builds simple types: dictionaries, lists, strings, numbers, booleans and `None`.\n\nThe rest of the function checks the **shape** of the document before using it:\n\n- lines 36-37: an empty file returns `None`, which is turned into an empty dictionary. That way the next check produces a clear message instead of a generic error.\n- lines 38-39: the root must be a mapping. A list or a scalar at the top level is an error.\n- lines 40-42: the `agents` key must exist and be a list.\n- lines 43-44: each agent must be a mapping, otherwise the later calls to `agent.get(...)` would fail.\n\nAll errors are `ValueError`s with a readable message. They are not handled here but propagate up to `main`, which turns them into a specific exit code. This keeps the function easy to test: given a valid file it returns the list of agents, otherwise it raises an exception.",
+          "code": {
+            "file": "rule_of_two_audit.py",
+            "from": 32,
+            "to": 45,
+            "note": "safe_load on line 35 and the four shape checks, each with a readable ValueError."
+          }
+        },
+        {
+          "heading": "The core of the audit: when in doubt, the property is present",
+          "body": "The `audit` function prints an agents × properties table and counts the blocking violations. The line to understand well is **58**:\n\n`flags = {key: agent.get(key) is not False for key in PROPERTIES}`\n\nA property counts as **present** unless it is explicitly the boolean `False`. A missing key, an empty or `null` value and a quoted string like `\"false\"` all count as `True`. This is a **fail-closed** choice: if someone forgets to declare `external_action`, the script assumes the worst case instead of treating the agent as harmless. The result is a false positive to fix in the file, not a dangerous agent that slips through unnoticed.\n\nMitigations follow the opposite logic. On line 68 a mitigation counts only if it is explicitly `True`: missing keys, `null` and the string `\"true\"` are not enough. The asymmetry is intentional. For risks, presence is assumed; for protections, an explicit declaration is required. Lines 62-63 also handle the case where `mitigations` is missing or is not a mapping, treating it as an empty dictionary, that is, as no mitigations.\n\nThe verdict has three levels:\n\n- **ok** (line 79): two properties at most.\n- **WARNING** (line 71): all three properties, but with both mitigations declared. It does not block, but it signals that the agent needs review.\n- **VIOLATION** (lines 73-77): all three properties with incomplete mitigations. The message lists which ones are missing and the `blocking` counter goes up.\n\nLine 59 builds the columns with `X` and `.`, aligned with the header on line 51. The result is the table from the exercise suggested in the post, generated automatically.",
+          "code": {
+            "file": "rule_of_two_audit.py",
+            "from": 53,
+            "to": 80,
+            "note": "Line 58: `is not False` (when in doubt the property is present); line 68: `is not True` (the mitigation must be explicit); then the three verdicts."
+          }
+        },
+        {
+          "heading": "Trade-offs, limits and alternatives",
+          "body": "The script is useful precisely because it is simple, but it is worth knowing its limits before adopting it.\n\n- **The inventory is declared by hand.** The script checks what the file states, not what the agent can actually do. If a tool is added to the agent's configuration and the YAML is not updated, the audit does not notice. A next step is to generate or verify the inventory from the actual tool configuration, and to require, in the review of every PR that adds a tool, that the A, B and C columns are updated too.\n- **A `true` does not prove the mitigation works.** `egress_allowlist: true` says the allowlist exists, not that it is actually enforced by the infrastructure rather than the prompt. That has to be verified separately, for example by checking in a test environment that a disallowed destination is rejected.\n- **Agent and session are not the same thing.** The rule talks about sessions; the script reasons per agent. If an agent enables different tools depending on the session, describe it with the worst-case combination, or split it into several entries.\n- **WARNING does not block.** This is a policy choice: an A + B + C agent with both mitigations passes CI. If in your context this case should also require explicit approval, just make it increment `blocking` too.\n- **Splitting has a cost.** Two agents instead of one mean more latency, more code and less context: a free-text summary is richer than three fields from an enum. But it is exactly that richness that brings property A back into the second agent.\n- **Human confirmation wears out.** Every unnecessary approval request reduces attention for the ones that matter. Limiting it to irreversible actions is part of the mitigation, not a detail.\n\nAs for alternatives, the **lethal trifecta** is a narrower checklist focused on exfiltration: useful as a first pass, but it does not cover destructive actions. **Detection layers**, like those Google described for Gemini, remain useful but should be used alongside the Rule of Two, not instead of it. The filter reduces how often attacks succeed; the architectural constraint limits the damage when one does."
+        },
+        {
+          "heading": "Using it in CI and trying it safely",
+          "body": "The `main` function turns the result into an **exit code**, the standard way to communicate with a CI pipeline:\n\n- **0**: no agent combines A + B + C without complete mitigations.\n- **1**: at least one blocking violation. Line 96 uses the value returned by `audit`: any number greater than zero becomes 1, so the job fails and the PR stays blocked.\n- **2**: incorrect usage or malformed file. Lines 88-90 print the docstring if the argument is missing, while lines 91-95 catch `OSError` (missing or unreadable file), `ValueError` (wrong shape) and `yaml.YAMLError` (invalid YAML syntax).\n\nKeeping 1 and 2 separate is useful: a failure with code 2 says the file needs fixing, one with code 1 says an agent needs redesigning. One possible adaptation is to write error messages to `sys.stderr` instead of standard output, to separate them from the table in the logs.\n\nTo try it, use an isolated environment, for example a dedicated virtualenv:\n\n```\npython -m venv .venv && . .venv/bin/activate\npip install pyyaml\npython rule_of_two_audit.py agents-inventory.yaml; echo \"exit: $?\"\n```\n\nWith the example inventory, `email-triage` shows `X  X  X` with VIOLATION and both missing mitigations listed, `email-summarizer` shows `X  .  .`, `crm-responder` shows `.  X  X`, and the exit code is 1. A few useful experiments to understand the behavior:\n\n- set `untrusted_input: true` on `crm-responder`: it becomes A + B + C with complete mitigations, so WARNING rather than a violation;\n- then delete its `mitigations` block: it becomes a VIOLATION;\n- write `external_action: \"false\"` in quotes on `email-summarizer` and note that the property is counted as present;\n- pass an empty file or one with a list at the root and check for code 2.\n\nThen replace the example agents with your own. The script is a teaching starting point: understand it, adapt it to your organization and test it before it becomes a blocking check on the main branch.",
+          "code": {
+            "file": "rule_of_two_audit.py",
+            "from": 87,
+            "to": 96,
+            "note": "The three exit codes: 2 for bad usage or file, 1 if audit() finds blocking violations, 0 otherwise."
+          }
+        }
+      ],
+      "takeaways": [
+        "Put your agents in a table with A (untrusted input), B (sensitive data or systems) and C (changing state or communicating externally) as columns: every row with three checkmarks needs to be redesigned.",
+        "Treat free text written by an LLM that has read external content as untrusted input too; between agents, pass only structured fields validated by code, and discard whatever fails the schema.",
+        "Enforce the egress allowlist in the infrastructure (tool wrapper, proxy, network), never only in the prompt, and check in a test environment that a disallowed destination really is rejected.",
+        "Reserve human confirmation for irreversible actions, so people don't get used to approving everything.",
+        "Version the agent inventory and run a fail-closed audit in CI: when in doubt, the risk is considered present, while a mitigation counts only if explicitly declared."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 9,
+          "title": "From rule_of_two_audit.py to the CI exit code",
+          "caption": "The calls main() makes in each of its two branches. If the argument is missing or the file is unreadable or malformed, the script exits with 2 (fix the file or the command). If the file is valid, the number of blocking violations returned by audit() decides between 1 (an agent needs to be redesigned) and 0. This way the pipeline knows what to fix.",
+          "actors": [
+            {
+              "id": "ci",
+              "label": "CI pipeline"
+            },
+            {
+              "id": "main",
+              "label": "main()"
+            },
+            {
+              "id": "load",
+              "label": "load_inventory"
+            },
+            {
+              "id": "audit",
+              "label": "audit"
+            }
+          ],
+          "messages": [
+            {
+              "from": "ci",
+              "to": "main",
+              "kind": "call",
+              "label": "python rule_of_two_audit.py agents-inventory.yaml",
+              "caption": "The CI starts the script, which calls main(). If len(sys.argv) != 2, main prints the docstring and exits immediately with 2 (lines 88-90)."
+            },
+            {
+              "from": "main",
+              "to": "load",
+              "kind": "call",
+              "label": "load_inventory(sys.argv[1])",
+              "caption": "open and yaml.safe_load (line 35), then the shape checks: an empty file becomes {}, the root must be a mapping, 'agents' must be a list and each agent a mapping (lines 36-44)."
+            },
+            {
+              "from": "load",
+              "to": "main",
+              "kind": "error",
+              "label": "[invalid file] OSError | ValueError | yaml.YAMLError",
+              "caption": "Error branch. Possible causes are a missing or unreadable file, the wrong shape or invalid YAML syntax. load_inventory does not handle the exception, which propagates up to the try/except in main (lines 91-95)."
+            },
+            {
+              "from": "main",
+              "to": "ci",
+              "kind": "error",
+              "label": "sys.exit(2)",
+              "caption": "main prints «Inventory file error: …» and exits with 2 without calling audit: the file needs fixing, not an agent."
+            },
+            {
+              "from": "load",
+              "to": "main",
+              "kind": "return",
+              "label": "[valid file] agents (list)",
+              "caption": "Normal branch: with a well-formed file the function returns the list of agents."
+            },
+            {
+              "from": "main",
+              "to": "audit",
+              "kind": "call",
+              "label": "audit(agents)",
+              "caption": "Prints the AGENT A B C VERDICT table. A property counts as present if its value 'is not False' (line 58); a mitigation counts only if it is explicitly True (line 68)."
+            },
+            {
+              "from": "audit",
+              "to": "main",
+              "kind": "return",
+              "label": "blocking",
+              "caption": "Counts only VIOLATIONs, i.e. A+B+C with incomplete mitigations. WARNINGs do not increment blocking."
+            },
+            {
+              "from": "main",
+              "to": "ci",
+              "kind": "return",
+              "label": "sys.exit(1 if audit(agents) else 0)",
+              "caption": "Line 96: with blocking > 0 the script exits with 1, the job fails and the PR stays blocked; otherwise it exits with 0. With the sample inventory only email-triage is a VIOLATION, so blocking = 1 and the exit code is 1."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "Rule of Two: from one 3-of-3 agent to two agents with 2",
+        "components": [
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Attacker",
+            "detail": "email with injection",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "summarizer",
+            "kind": "agent",
+            "label": "email-summarizer",
+            "detail": "A only",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "triage",
+            "kind": "agent",
+            "label": "email-triage",
+            "detail": "A+B+C, needs redesign",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "responder",
+            "kind": "agent",
+            "label": "crm-responder",
+            "detail": "B+C, validated fields",
+            "x": 2,
+            "y": 0
+          },
+          {
+            "id": "crm",
+            "kind": "database",
+            "label": "CRM",
+            "detail": "customer data",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "egress",
+            "kind": "firewall",
+            "label": "Egress allowlist",
+            "detail": "enforced by infrastructure",
+            "x": 3,
+            "y": 0
+          },
+          {
+            "id": "external",
+            "kind": "cloud",
+            "label": "External address",
+            "detail": "arbitrary destination",
+            "x": 4,
+            "y": 1
+          },
+          {
+            "id": "ci",
+            "kind": "ci",
+            "label": "CI audit",
+            "detail": "rule_of_two_audit.py",
+            "x": 0,
+            "y": 3
+          }
+        ],
+        "links": [
+          {
+            "id": "l-att-sum",
+            "from": "attacker",
+            "to": "summarizer",
+            "label": "email"
+          },
+          {
+            "id": "l-att-tri",
+            "from": "attacker",
+            "to": "triage",
+            "label": "email"
+          },
+          {
+            "id": "l-sum-resp",
+            "from": "summarizer",
+            "to": "responder",
+            "label": "validated fields"
+          },
+          {
+            "id": "l-resp-crm",
+            "from": "responder",
+            "to": "crm",
+            "label": "query"
+          },
+          {
+            "id": "l-tri-crm",
+            "from": "triage",
+            "to": "crm",
+            "label": "CRM query"
+          },
+          {
+            "id": "l-resp-egr",
+            "from": "responder",
+            "to": "egress",
+            "label": "send"
+          },
+          {
+            "id": "l-egr-ext",
+            "from": "egress",
+            "to": "external",
+            "label": "egress"
+          },
+          {
+            "id": "l-tri-ext",
+            "from": "triage",
+            "to": "external",
+            "label": "send email"
+          },
+          {
+            "id": "l-ci-tri",
+            "from": "ci",
+            "to": "triage",
+            "label": "A·B·C audit"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Instructions and data arrive on the same channel: the email text enters the context alongside the developer's instructions. Detection is probabilistic, so sooner or later an injection gets through.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "active"
+              },
+              {
+                "id": "triage",
+                "status": "active"
+              },
+              {
+                "id": "summarizer",
+                "status": "dim"
+              },
+              {
+                "id": "responder",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-att-tri",
+                "kind": "attack",
+                "label": "instructions inside data"
+              }
+            ],
+            "badges": [
+              {
+                "on": "attacker",
+                "text": "12/12 defenses bypassed",
+                "tone": "danger"
+              },
+              {
+                "on": "attacker",
+                "text": "adaptive attacks",
+                "tone": "warn"
+              },
+              {
+                "on": "triage",
+                "text": "filter: probabilistic",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "email-triage has all three properties in the same session: A reads untrusted input, B accesses the CRM, C sends outward. The rule allows at most two.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "active"
+              },
+              {
+                "id": "triage",
+                "status": "danger"
+              },
+              {
+                "id": "crm",
+                "status": "active"
+              },
+              {
+                "id": "external",
+                "status": "active"
+              },
+              {
+                "id": "summarizer",
+                "status": "dim"
+              },
+              {
+                "id": "responder",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-att-tri",
+                "kind": "data",
+                "label": "A: untrusted input"
+              },
+              {
+                "link": "l-tri-crm",
+                "kind": "request",
+                "label": "B: sensitive access"
+              },
+              {
+                "link": "l-tri-ext",
+                "kind": "request",
+                "label": "C: external action"
+              }
+            ],
+            "badges": [
+              {
+                "on": "triage",
+                "text": "A+B+C: 3 of 3",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "An email with hidden instructions steers the agent: it queries the CRM with its legitimate permissions and sends customer data to an external address. The logs show three ordinary tool calls.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "active"
+              },
+              {
+                "id": "triage",
+                "status": "danger"
+              },
+              {
+                "id": "crm",
+                "status": "active"
+              },
+              {
+                "id": "external",
+                "status": "danger"
+              },
+              {
+                "id": "summarizer",
+                "status": "dim"
+              },
+              {
+                "id": "responder",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-att-tri",
+                "kind": "attack",
+                "label": "1. hidden instructions"
+              },
+              {
+                "link": "l-tri-crm",
+                "kind": "request",
+                "label": "3. customer query"
+              },
+              {
+                "link": "l-tri-crm",
+                "kind": "response",
+                "label": "customer data",
+                "reverse": true
+              },
+              {
+                "link": "l-tri-ext",
+                "kind": "leak",
+                "label": "4. sends customer data"
+              }
+            ],
+            "badges": [
+              {
+                "on": "triage",
+                "text": "2. treats text as task",
+                "tone": "danger"
+              },
+              {
+                "on": "crm",
+                "text": "legitimate permissions",
+                "tone": "warn"
+              },
+              {
+                "on": "external",
+                "text": "exfiltration",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "The task is split: email-summarizer reads the email but neither sees the CRM nor acts; crm-responder acts but only receives structured fields. The infrastructure-enforced allowlist blocks arbitrary destinations, and irreversible actions require human confirmation.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "active"
+              },
+              {
+                "id": "summarizer",
+                "status": "active"
+              },
+              {
+                "id": "responder",
+                "status": "safe"
+              },
+              {
+                "id": "crm",
+                "status": "active"
+              },
+              {
+                "id": "egress",
+                "status": "safe"
+              },
+              {
+                "id": "external",
+                "status": "idle"
+              },
+              {
+                "id": "triage",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-att-sum",
+                "kind": "attack",
+                "label": "hostile email"
+              },
+              {
+                "link": "l-sum-resp",
+                "kind": "data",
+                "label": "code-validated fields"
+              },
+              {
+                "link": "l-resp-crm",
+                "kind": "request",
+                "label": "CRM query"
+              },
+              {
+                "link": "l-resp-egr",
+                "kind": "request",
+                "label": "send"
+              },
+              {
+                "link": "l-egr-ext",
+                "kind": "blocked",
+                "label": "not on allowlist"
+              }
+            ],
+            "badges": [
+              {
+                "on": "summarizer",
+                "text": "A only",
+                "tone": "info"
+              },
+              {
+                "on": "responder",
+                "text": "B+C, no A",
+                "tone": "ok"
+              },
+              {
+                "on": "responder",
+                "text": "human confirmation: irreversible",
+                "tone": "info"
+              },
+              {
+                "on": "egress",
+                "text": "outside the model, not the prompt",
+                "tone": "ok"
+              },
+              {
+                "on": "egress",
+                "text": "allowed destinations pass",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "agents-inventory.yaml, versioned in the repository, maps A, B, C to untrusted_input, sensitive_access, external_action. Free text written by an LLM is still untrusted input: only fields validated against a strict schema break A.",
+            "status": [
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "summarizer",
+                "status": "active"
+              },
+              {
+                "id": "responder",
+                "status": "active"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "triage",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-sum-resp",
+                "kind": "data",
+                "label": "enum, ID, intent"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "agents-inventory.yaml via PR",
+                "tone": "info"
+              },
+              {
+                "on": "summarizer",
+                "text": "free text = still A",
+                "tone": "warn"
+              },
+              {
+                "on": "responder",
+                "text": "untrusted_input: false",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "email-triage has A+B+C with no mitigations. email-summarizer (A only) passes category, customer_id and intent and discards invalid output; crm-responder (B+C) has both mitigations and must verify that customer_id matches the sender.",
+            "status": [
+              {
+                "id": "triage",
+                "status": "danger"
+              },
+              {
+                "id": "summarizer",
+                "status": "active"
+              },
+              {
+                "id": "responder",
+                "status": "safe"
+              },
+              {
+                "id": "egress",
+                "status": "safe"
+              },
+              {
+                "id": "crm",
+                "status": "active"
+              },
+              {
+                "id": "attacker",
+                "status": "active"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-att-sum",
+                "kind": "attack",
+                "label": "external email"
+              },
+              {
+                "link": "l-sum-resp",
+                "kind": "data",
+                "label": "category, customer_id, intent"
+              },
+              {
+                "link": "l-resp-crm",
+                "kind": "request",
+                "label": "after sender check"
+              }
+            ],
+            "badges": [
+              {
+                "on": "triage",
+                "text": "3 of 3, 0 mitigations",
+                "tone": "danger"
+              },
+              {
+                "on": "summarizer",
+                "text": "schema fails → discarded",
+                "tone": "warn"
+              },
+              {
+                "on": "summarizer",
+                "text": "egress_allowlist: true",
+                "tone": "ok"
+              },
+              {
+                "on": "responder",
+                "text": "2 mitigations active",
+                "tone": "ok"
+              },
+              {
+                "on": "responder",
+                "text": "customer_id = sender?",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "load_inventory loads the file with yaml.safe_load (simple types only) and checks its shape: the root is a mapping, agents is a list, each agent is a mapping. Shape errors are ValueErrors that propagate up to main.",
+            "status": [
+              {
+                "id": "ci",
+                "status": "busy"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "triage",
+                "status": "dim"
+              },
+              {
+                "id": "summarizer",
+                "status": "dim"
+              },
+              {
+                "id": "responder",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "yaml.safe_load",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "wrong shape → ValueError",
+                "tone": "warn"
+              }
+            ],
+            "flows": []
+          },
+          {
+            "section": 7,
+            "caption": "audit counts a property as present unless it is the boolean false, and a mitigation only if it is true. email-triage comes out X X X with neither mitigation: VIOLATION, and blocking goes up to 1.",
+            "status": [
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "triage",
+                "status": "danger"
+              },
+              {
+                "id": "summarizer",
+                "status": "ok"
+              },
+              {
+                "id": "responder",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-ci-tri",
+                "kind": "request",
+                "label": "reads A, B, C"
+              },
+              {
+                "link": "l-ci-tri",
+                "kind": "response",
+                "label": "X X X",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "triage",
+                "text": "VIOLATION: both missing",
+                "tone": "danger"
+              },
+              {
+                "on": "summarizer",
+                "text": "X . .  ok",
+                "tone": "ok"
+              },
+              {
+                "on": "responder",
+                "text": ". X X  ok",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "blocking: 1",
+                "tone": "danger"
+              },
+              {
+                "on": "ci",
+                "text": "when in doubt, present",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "Limits: the audit checks what the inventory declares, not the actual tools; a true doesn't prove the allowlist is enforced; splitting costs context; human confirmation should be limited to irreversible actions.",
+            "status": [
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "egress",
+                "status": "active"
+              },
+              {
+                "id": "summarizer",
+                "status": "active"
+              },
+              {
+                "id": "responder",
+                "status": "active"
+              },
+              {
+                "id": "triage",
+                "status": "dim"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-sum-resp",
+                "kind": "data",
+                "label": "3 fields, less context"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "inventory declared by hand",
+                "tone": "warn"
+              },
+              {
+                "on": "egress",
+                "text": "true ≠ enforced",
+                "tone": "warn"
+              },
+              {
+                "on": "responder",
+                "text": "confirm irreversible only",
+                "tone": "info"
+              },
+              {
+                "on": "ci",
+                "text": "WARNING doesn't block",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "main turns the result into an exit code: 0 no blocking violations, 1 at least one, 2 incorrect usage or malformed file. With the example inventory the exit code is 1 and the PR stays blocked.",
+            "status": [
+              {
+                "id": "ci",
+                "status": "danger"
+              },
+              {
+                "id": "triage",
+                "status": "danger"
+              },
+              {
+                "id": "summarizer",
+                "status": "ok"
+              },
+              {
+                "id": "responder",
+                "status": "ok"
+              },
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "crm",
+                "status": "dim"
+              },
+              {
+                "id": "egress",
+                "status": "dim"
+              },
+              {
+                "id": "external",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l-ci-tri",
+                "kind": "response",
+                "label": "VIOLATION → exit 1",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "exit 1: PR blocked",
+                "tone": "danger"
+              },
+              {
+                "on": "ci",
+                "text": "exit 2: fix the file",
+                "tone": "info"
+              },
+              {
+                "on": "triage",
+                "text": "X X X VIOLATION",
+                "tone": "danger"
+              },
+              {
+                "on": "summarizer",
+                "text": "X . .",
+                "tone": "ok"
+              },
+              {
+                "on": "responder",
+                "text": ". X X",
+                "tone": "ok"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "safety": {
+      "safe": true,
+      "issues": []
+    },
+    "figureReview": [
+      "Tolta la figura della sezione 5 (passaggio tra email-summarizer e crm-responder). (1) Lo scarto fail-closed era una freccia di errore da 'Validazione schema' verso email-summarizer: sembrava un rifiuto rimandato al primo agente, che l'articolo non descrive (dice solo che l'output viene scartato, non inoltrato). Non c'è modo di disegnare lo scarto senza far pensare a un ritorno indietro o a un inoltro. (2) Il controllo 'customer_id ↔ mittente' compariva come un passo fisso, ma l'articolo lo dà solo come esempio da progettare sul proprio dominio; inoltre il mittente verificato non è tra i campi passati (category, customer_id, intent). (3) La didascalia dell'ultimo messaggio parlava di proprietà B e C, ma la figura mostrava solo la lettura dal CRM (B) e nessuna azione esterna (C). (4) La didascalia generale legava l'allowlist in uscita alle azioni irreversibili, mentre l'articolo collega a quelle azioni solo la conferma umana. (5) La divisione in due agenti è il meccanismo centrale dell'articolo, quindi è con ogni probabilità già mostrata dallo stage isometrico, e il passaggio non esiste nel codice: l'esempio contiene solo l'inventario YAML. Non ho potuto verificare il punto (5) aprendo lo stage.",
+      "Figura della sezione 9: il ramo di errore stava prima del ritorno normale senza essere segnalato come alternativa, e la figura sembrava dire che dopo sys.exit(2) load_inventory restituisse comunque la lista. Ho aggiunto i prefissi '[file non valido]' e '[file valido]' e scritto nelle didascalie che, con l'uscita 2, audit non viene chiamata.",
+      "Figura della sezione 9, didascalia generale: ora include anche l'uso scorretto (argomento mancante), che esce con 2 come il file malformato (righe 88-90).",
+      "Figura della sezione 9, chiamata a load_inventory: aggiunti i riferimenti alle righe (35, 36-44) e il caso del file vuoto che diventa {} e non supera il controllo su 'agents'.",
+      "Figura della sezione 9, chiamata ad audit: indicata l'intestazione reale della tabella (AGENT A B C VERDICT) e le righe 58 e 68 per le due regole (proprietà presente se 'is not False', mitigazione valida solo se esplicitamente True).",
+      "Figura della sezione 9, ultimo messaggio: precisato che con l'inventario di esempio solo email-triage è VIOLATION (blocking = 1), come si ricava dal codice e dalla sezione 9. Ho verificato che email-summarizer (X . .) e crm-responder (. X X) risultano ok.",
+      "Nessun grafico: l'articolo non cita numeri misurati dalle fonti (le '12 difese' di The Attacker Moves Second sono un conteggio, non una serie di dati da rappresentare)."
+    ],
+    "stageReview": [
+      "Sezione 2: il CRM passa da 'danger' ad 'active'. Il CRM non viene compromesso: l'articolo dice che l'attaccante non ruba credenziali e usa i permessi legittimi dell'agente. Resta il badge 'permessi legittimi' (warn).",
+      "Sezione 2: il badge del passo 2 ora riprende l'articolo ('tratta il testo come compito'), non più 'esegue l'ordine'.",
+      "Sezione 6: la didascalia diceva 'Ogni errore è un ValueError'. Non è così: open() può sollevare OSError e safe_load yaml.YAMLError. Ora dice 'Gli errori di forma sono ValueError'.",
+      "Sezione 9: il flusso 'blocked' sul link ci→triage diceva che il collegamento era bloccato, mentre l'esito blocca la PR. Ora è un 'response' inverso 'VIOLATION → exit 1'. Nella didascalia il codice 0 diventa 'nessuna violazione bloccante', perché i WARNING passano comunque con 0.",
+      "Sezione 7: prima l'audit era solo una richiesta; ora c'è la richiesta 'legge A, B, C' e la risposta 'X X X'. Il badge di email-triage segnala che mancano entrambe le mitigazioni, come stampa il messaggio di VIOLATION.",
+      "Sezione 3: ora la didascalia nomina tutte e tre le leve, compresa la conferma umana. Sull'egress c'è il badge 'destinazioni ammesse passano', perché l'articolo avverte che l'allowlist toglie solo in parte la proprietà C. Il flusso del passaggio tra agenti precisa 'campi validati da codice'.",
+      "Sezione 0: la didascalia ora dice 'istruzioni dello sviluppatore' e il flusso 'istruzioni dentro i dati'. Aggiunto il badge 'attacchi adattivi' (dal paper The Attacker Moves Second).",
+      "Il detail del componente egress ora è 'applicata dall'infrastruttura'. L'articolo cita wrapper, proxy o rete, non solo un proxy.",
+      "Sezione 4: nel diagramma non c'è un componente per il file YAML (sarebbe il nono). Il badge sul nodo CI ora dice 'agents-inventory.yaml via PR', per indicare che il file è versionato.",
+      "Layout controllato: nessun collegamento si incrocia e la disposizione segue il flusso da sinistra a destra."
+    ]
+  }
 }
