@@ -1,0 +1,2581 @@
+{
+  "id": 25,
+  "slug": "2-e-31-dicembre-scadenze-di-ingegneria",
+  "date": "2026-12-05",
+  "track": "news",
+  "platform": "linkedin",
+  "series": null,
+  "externalUrl": "https://www.linkedin.com/feed/update/urn:li:share:7534931400718966784/",
+  "githubUrl": "https://github.com/Dantesk/codice-chiaro-examples/tree/main/2026-12-04-december-2-and-31-engineering-deadlines",
+  "sources": [
+    {
+      "title": "EUR-Lex – Regolamento (UE) 2026/1744, Digital Omnibus on AI",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32026R1744"
+    },
+    {
+      "title": "ENISA – The CRA Single Reporting Platform is launched",
+      "url": "https://www.enisa.europa.eu/news/the-cra-single-reporting-platform-is-launched"
+    },
+    {
+      "title": "Commissione europea – Draft guidelines on classification of high-risk AI systems",
+      "url": "https://digital-strategy.ec.europa.eu/en/library/draft-commission-guidelines-classification-high-risk-ai-systems"
+    },
+    {
+      "title": "Normattiva – D.Lgs. 4 settembre 2024, n. 138 (recepimento NIS2)",
+      "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2024-09-04;138"
+    },
+    {
+      "title": "PuntoSicuro – NIS2 2027: le nuove procedure ACN e tutte le scadenze da rispettare",
+      "url": "https://www.puntosicuro.it/sicurezza-informatica-C-90/nis2-2027-le-nuove-procedure-acn-tutte-le-scadenze-da-rispettare-AR-26931/"
+    }
+  ],
+  "scenes": [
+    {
+      "type": "hook",
+      "kicker": "AI Act · NIS2 · CRA"
+    },
+    {
+      "type": "timeline",
+      "items": [
+        {
+          "label": "11 set 2026",
+          "detail": "CRA: segnalazioni via ENISA"
+        },
+        {
+          "label": "2 dic 2026",
+          "detail": "AI Act: art. 5 e 50(2)"
+        },
+        {
+          "label": "31 dic 2026",
+          "detail": "NIS: referente CSIRT (nuovi soggetti 2026)"
+        },
+        {
+          "label": "1 gen 2027",
+          "detail": "NIS: notifica incidenti"
+        },
+        {
+          "label": "2 dic 2027",
+          "detail": "AI Act: alto rischio All. III"
+        }
+      ]
+    },
+    {
+      "type": "iso",
+      "kicker": "AI Act, art. 50(2)",
+      "iso": {
+        "components": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "Utente",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "app",
+            "kind": "api",
+            "label": "App GenAI",
+            "detail": "API di generazione",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "model",
+            "kind": "server",
+            "label": "Modello",
+            "detail": "genera contenuto",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "mark",
+            "kind": "shield",
+            "label": "Marcatura",
+            "detail": "metadati + watermark",
+            "x": 3,
+            "y": 1
+          },
+          {
+            "id": "out",
+            "kind": "file",
+            "label": "Output",
+            "detail": "machine-readable",
+            "x": 4,
+            "y": 1
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "user",
+            "to": "app"
+          },
+          {
+            "id": "l2",
+            "from": "app",
+            "to": "model"
+          },
+          {
+            "id": "l3",
+            "from": "model",
+            "to": "mark"
+          },
+          {
+            "id": "l4",
+            "from": "mark",
+            "to": "out"
+          }
+        ],
+        "status": [
+          {
+            "id": "user",
+            "status": "idle"
+          },
+          {
+            "id": "app",
+            "status": "active"
+          },
+          {
+            "id": "model",
+            "status": "active"
+          },
+          {
+            "id": "mark",
+            "status": "safe"
+          },
+          {
+            "id": "out",
+            "status": "ok"
+          }
+        ],
+        "flows": [
+          {
+            "link": "l1",
+            "kind": "request",
+            "label": "prompt"
+          },
+          {
+            "link": "l3",
+            "kind": "data",
+            "label": "contenuto sintetico"
+          },
+          {
+            "link": "l4",
+            "kind": "data",
+            "label": "output marcato"
+          }
+        ],
+        "badges": [
+          {
+            "on": "mark",
+            "text": "art. 50(2)",
+            "tone": "info"
+          },
+          {
+            "on": "out",
+            "text": "test in CI",
+            "tone": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "type": "diagram",
+      "kicker": "NIS · dal 1° gennaio 2027",
+      "items": [
+        {
+          "label": "Entro 24 ore",
+          "detail": "Pre-notifica al CSIRT Italia"
+        },
+        {
+          "label": "Entro 72 ore",
+          "detail": "Notifica con prima valutazione"
+        },
+        {
+          "label": "Entro 1 mese",
+          "detail": "Relazione finale dalla notifica"
+        }
+      ]
+    },
+    {
+      "type": "checklist",
+      "items": [
+        {
+          "label": "Test CI sulla marcatura",
+          "detail": "Fallisce se l'output non è marcato"
+        },
+        {
+          "label": "Inventario Allegato III",
+          "detail": "Sistemi candidati all'alto rischio"
+        },
+        {
+          "label": "Referente CSIRT",
+          "detail": "Entro 31/12 se entrati nel 2026"
+        },
+        {
+          "label": "Runbook 24h/72h",
+          "detail": "Ruoli, orari, esercitazione fatta"
+        },
+        {
+          "label": "Account ENISA",
+          "detail": "Single Reporting Platform per il CRA"
+        }
+      ]
+    },
+    {
+      "type": "cta"
+    }
+  ],
+  "it": {
+    "title": "2 e 31 dicembre: scadenze di ingegneria",
+    "excerpt": "Dal 2 dicembre 2026 i sistemi di AI generativa devono marcare i loro output in formato machine-readable, ed entro il 31 dicembre i soggetti entrati nell'elenco NIS nel 2026 devono designare il referente CSIRT. Sembrano date di compliance, ma sono task di ingegneria: test in CI, inventario Allegato III, runbook di notifica 24/72 ore provato e account ENISA.",
+    "text": "Dal 2 dicembre 2026 i sistemi di AI generativa immessi sul mercato prima del 2 agosto devono marcare i loro output in formato machine-readable. Entro il 31 dicembre i soggetti entrati nell'elenco NIS nel 2026 devono designare il referente CSIRT.\n\nSembrano date di compliance. In realtà sono task di ingegneria.\n\nAI Act, come modificato dal Regolamento (UE) 2026/1744 (Digital Omnibus on AI):\n• art. 50(2): il contenuto sintetico deve essere riconoscibile da un software, per esempio con metadati di provenienza o watermark\n• art. 5: nuovi divieti per i sistemi che generano immagini intime non consensuali e materiale pedopornografico\n• alto rischio (Allegato III): slitta al 2 dicembre 2027; le linee guida della Commissione sulla classificazione sono ancora in bozza\n\nNIS, secondo le Determinazioni ACN 127434/2026 e 314287/2026 e il D.Lgs. 138/2024: dal 1° gennaio 2027 chi è entrato nell'elenco nel 2026 deve notificare gli incidenti significativi in tre tempi. Pre-notifica entro 24 ore, notifica entro 72, relazione finale entro un mese.\n\nPer i produttori soggetti al Cyber Resilience Act, la Single Reporting Platform di ENISA è già attiva.\n\nCosa metterei in backlog:\n• un test in CI che fallisce se un output generato non è marcato\n• un inventario dei sistemi AI che potrebbero ricadere nell'Allegato III\n• un runbook di notifica con ruoli e orari, provato almeno una volta\n• l'account sulla piattaforma ENISA, prima che serva\n\nIl vostro runbook 24/72 ore è stato testato in un'esercitazione o esiste solo su carta?",
+    "slides": [
+      {
+        "heading": "**2 e 31 dicembre**: scadenze di ingegneria",
+        "body": "",
+        "kicker": "AI Act · NIS2 · CRA"
+      },
+      {
+        "heading": "Il **calendario** che entra in backlog",
+        "body": "Date da Reg. (UE) 2026/1744, Determinazioni ACN 127434/2026 e 314287/2026, D.Lgs. 138/2024 ed ENISA. Verificate sempre sul testo ufficiale.",
+        "items": [
+          {
+            "label": "11 set 2026",
+            "detail": "CRA: segnalazioni via ENISA"
+          },
+          {
+            "label": "2 dic 2026",
+            "detail": "AI Act: art. 5 e 50(2)"
+          },
+          {
+            "label": "31 dic 2026",
+            "detail": "NIS: referente CSIRT (nuovi soggetti 2026)"
+          },
+          {
+            "label": "1 gen 2027",
+            "detail": "NIS: notifica incidenti"
+          },
+          {
+            "label": "2 dic 2027",
+            "detail": "AI Act: alto rischio All. III"
+          }
+        ]
+      },
+      {
+        "heading": "Output **leggibile da una macchina**",
+        "body": "La marcatura si applica nella pipeline di generazione: metadati di provenienza o watermark rilevabili da un software. Un'etichetta solo visiva non basta.",
+        "kicker": "AI Act, art. 50(2)"
+      },
+      {
+        "heading": "Notifica incidenti in **tre tempi**",
+        "body": "Per i soggetti entrati nell'elenco NIS nel 2026. Il tempo parte da quando si viene a conoscenza dell'incidente significativo.",
+        "kicker": "NIS · dal 1° gennaio 2027",
+        "items": [
+          {
+            "label": "Entro 24 ore",
+            "detail": "Pre-notifica al CSIRT Italia"
+          },
+          {
+            "label": "Entro 72 ore",
+            "detail": "Notifica con prima valutazione"
+          },
+          {
+            "label": "Entro 1 mese",
+            "detail": "Relazione finale dalla notifica"
+          }
+        ]
+      },
+      {
+        "heading": "Da **inoltrare** al team",
+        "body": "Cinque azioni concrete: assegnate a ognuna un owner e una data.",
+        "items": [
+          {
+            "label": "Test CI sulla marcatura",
+            "detail": "Fallisce se l'output non è marcato"
+          },
+          {
+            "label": "Inventario Allegato III",
+            "detail": "Sistemi candidati all'alto rischio"
+          },
+          {
+            "label": "Referente CSIRT",
+            "detail": "Entro 31/12 se entrati nel 2026"
+          },
+          {
+            "label": "Runbook 24h/72h",
+            "detail": "Ruoli, orari, esercitazione fatta"
+          },
+          {
+            "label": "Account ENISA",
+            "detail": "Single Reporting Platform per il CRA"
+          }
+        ]
+      },
+      {
+        "heading": "Salva e **condividi** con il tuo tech lead",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "Controllo in CI della marcatura machine-readable (art. 50(2))",
+        "description": "Script Python senza dipendenze che scansiona le immagini generate e verifica la presenza di un manifest C2PA (riconosciuto dalla firma del box di descrizione JUMBF del manifest store, ignorando i pacchetti XMP, così un riferimento dcterms:provenance rimasto dopo la rimozione del manifest non basta) o del Digital Source Type IPTC per contenuti sintetici, cercato solo all'interno del pacchetto XMP (così un file con il solo manifest C2PA non passa '--require iptc'). Esce con codice 1 se un file non è marcato, non è leggibile o è stato saltato perché troppo grande (salvo il flag --allow-skip), e con codice 2 se nessun file è stato davvero verificato (tutti saltati o illeggibili): si può usare come step di CI. È un controllo di presenza: non valida le firme C2PA né rileva watermark invisibili, per quello servono c2patool o il rilevatore del vendor."
+      },
+      {
+        "title": "Calcolatore delle scadenze di notifica NIS (24h / 72h / 1 mese)",
+        "description": "Script Python (3.9 o superiore, senza dipendenze su Linux e macOS; su Windows serve pip install tzdata) che, dato il momento in cui il team viene a conoscenza di un incidente significativo, calcola le scadenze di pre-notifica (24 ore), notifica (72 ore) e relazione finale (un mese dalla notifica) nel fuso orario scelto. I calcoli a 24h e 72h sono fatti in UTC, quindi restano corretti anche a cavallo del cambio dell'ora. Provalo con: python3 nis_incident_deadlines.py --aware 2027-01-15T09:30 --tz Europe/Rome."
+      },
+      {
+        "title": "Inventario dei sistemi AI con screening Allegato III",
+        "description": "Template YAML per censire i sistemi AI che sviluppate o usate, registrare come viene applicata la marcatura art. 50(2) e segnalare i candidati all'alto rischio dell'Allegato III da sottoporre al legale prima del 2 dicembre 2027. L'obbligo di marcatura 50(2) è del fornitore. Gli esempi di deployer sono prodotti finiti di terzi (un chatbot SaaS e un prodotto HR di pre-selezione): se invece avete sviluppato voi un sistema su un modello di terzi e lo mettete in servizio a vostro nome, probabilmente siete fornitori (art. 3(3)) e la marcatura spetta a voi. Il periodo transitorio dell'art. 111(4) riguarda solo i sistemi immessi sul mercato prima del 2 agosto 2026: per i sistemi interni solo messi in servizio va verificato con il legale. È un inventario tecnico, non una classificazione giuridica: va tenuto nel repository e rivisto a ogni nuovo sistema o modello."
+      }
+    ]
+  },
+  "en": {
+    "title": "December 2 and 31: engineering deadlines",
+    "excerpt": "From December 2, 2026, generative AI systems must mark their output in a machine-readable format, and by December 31 entities added to the NIS list in 2026 must designate their CSIRT contact. They look like compliance dates, but they are engineering tasks: CI checks, an Annex III inventory, a tested 24/72-hour notification runbook and an ENISA account.",
+    "text": "From December 2, 2026, generative AI systems placed on the market before August 2 must mark their output in a machine-readable format. By December 31, entities added to the NIS list in 2026 must designate their CSIRT contact person.\n\nThese look like compliance dates. They are really engineering tasks.\n\nThe AI Act, as amended by Regulation (EU) 2026/1744 (Digital Omnibus on AI):\n• Art. 50(2): software must be able to recognise synthetic content, for example through provenance metadata or watermarks\n• Art. 5: new prohibitions on systems that generate non-consensual intimate images and child sexual abuse material\n• High-risk (Annex III): postponed to December 2, 2027; the Commission's classification guidelines are still in draft\n\nNIS, under ACN Determinations 127434/2026 and 314287/2026 and Legislative Decree 138/2024: from January 1, 2027, entities added to the list in 2026 must report significant incidents in three stages. Early warning within 24 hours, notification within 72 hours, final report within one month.\n\nFor manufacturers subject to the Cyber Resilience Act, ENISA's Single Reporting Platform is already live.\n\nWhat I would put in the backlog:\n• a CI test that fails if a generated output is not marked\n• an inventory of AI systems that could fall under Annex III\n• a notification runbook with roles and times, rehearsed at least once\n• an account on the ENISA platform, before you need it\n\nHas your 24/72-hour runbook been tested in an exercise, or does it exist only on paper?",
+    "slides": [
+      {
+        "heading": "**December 2 and 31**: engineering deadlines",
+        "body": "",
+        "kicker": "AI Act · NIS2 · CRA"
+      },
+      {
+        "heading": "The **calendar** that lands in your backlog",
+        "body": "Dates from Reg. (EU) 2026/1744, ACN Determinations 127434/2026 and 314287/2026, Legislative Decree 138/2024 and ENISA. Always check them against the official text.",
+        "items": [
+          {
+            "label": "Sep 11, 2026",
+            "detail": "CRA: reporting via ENISA"
+          },
+          {
+            "label": "Dec 2, 2026",
+            "detail": "AI Act: Art. 5 and 50(2)"
+          },
+          {
+            "label": "Dec 31, 2026",
+            "detail": "NIS: CSIRT contact (new 2026 entities)"
+          },
+          {
+            "label": "Jan 1, 2027",
+            "detail": "NIS: incident reporting"
+          },
+          {
+            "label": "Dec 2, 2027",
+            "detail": "AI Act: high-risk, Annex III"
+          }
+        ]
+      },
+      {
+        "heading": "Output **readable by a machine**",
+        "body": "Marking is applied in the generation pipeline: provenance metadata or watermarks that software can detect. A visual-only label is not enough.",
+        "kicker": "AI Act, Art. 50(2)"
+      },
+      {
+        "heading": "Incident reporting in **three stages**",
+        "body": "For entities added to the NIS list in 2026. The clock starts when you become aware of the significant incident.",
+        "kicker": "NIS · from January 1, 2027",
+        "items": [
+          {
+            "label": "Within 24 hours",
+            "detail": "Early warning to CSIRT Italia"
+          },
+          {
+            "label": "Within 72 hours",
+            "detail": "Notification with initial assessment"
+          },
+          {
+            "label": "Within 1 month",
+            "detail": "Final report, counted from the notification"
+          }
+        ]
+      },
+      {
+        "heading": "**Forward** to your team",
+        "body": "Five concrete actions: give each one an owner and a date.",
+        "items": [
+          {
+            "label": "CI test for marking",
+            "detail": "Fails if the output is not marked"
+          },
+          {
+            "label": "Annex III inventory",
+            "detail": "Candidate high-risk systems"
+          },
+          {
+            "label": "CSIRT contact",
+            "detail": "By 12/31 if added in 2026"
+          },
+          {
+            "label": "24h/72h runbook",
+            "detail": "Roles, times, exercise completed"
+          },
+          {
+            "label": "ENISA account",
+            "detail": "Single Reporting Platform for the CRA"
+          }
+        ]
+      },
+      {
+        "heading": "Save and **share** with your tech lead",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "CI check for machine-readable marking (Art. 50(2))",
+        "description": "Dependency-free Python script that scans generated images and checks for either a C2PA manifest (recognised by the signature of the manifest store's JUMBF description box, ignoring XMP packets, so a dcterms:provenance reference left behind after the manifest is stripped does not count) or the IPTC Digital Source Type for synthetic content, searched for only inside the XMP packet (so a file with only a C2PA manifest does not pass '--require iptc'). It exits with code 1 if a file is not marked, cannot be read or was skipped for being too large (unless the --allow-skip flag is set), and with code 2 if no file was actually checked (all skipped or unreadable), so it can be used as a CI step. It is a presence check: it does not validate C2PA signatures or detect invisible watermarks; for that you need c2patool or the vendor's detector."
+      },
+      {
+        "title": "NIS incident reporting deadline calculator (24h / 72h / 1 month)",
+        "description": "Python script (3.9 or later, no dependencies on Linux and macOS; on Windows you need pip install tzdata) that, given the moment the team becomes aware of a significant incident, calculates the deadlines for the early warning (24 hours), the notification (72 hours) and the final report (one month from the notification) in the chosen time zone. The 24h and 72h calculations are done in UTC, so they stay correct across daylight saving time changes. Try it with: python3 nis_incident_deadlines.py --aware 2027-01-15T09:30 --tz Europe/Rome."
+      },
+      {
+        "title": "AI system inventory with Annex III screening",
+        "description": "YAML template to catalogue the AI systems you develop or use, record how Art. 50(2) marking is applied, and flag candidates for Annex III high-risk status to put before your legal team ahead of December 2, 2027. The Art. 50(2) marking obligation falls on the provider. The deployer examples are finished third-party products (a SaaS chatbot and an HR screening product): if instead you built a system on a third-party model and put it into service under your own name, you are probably a provider (Art. 3(3)) and the marking is your responsibility. The transitional period in Art. 111(4) only covers systems placed on the market before August 2, 2026: for internal systems that were only put into service, check with your legal team. This is a technical inventory, not a legal classification: keep it in the repository and review it whenever a new system or model is added."
+      }
+    ]
+  },
+  "files": [
+    {
+      "filename": "check_ai_marking.py",
+      "language": "python",
+      "code": "#!/usr/bin/env python3\n\"\"\"\ncheck_ai_marking.py - Presence check for machine-readable AI-generation markers.\n\nScans image files (PNG, JPEG, WebP) and reports whether each one carries at\nleast one machine-readable signal that the content is AI-generated:\n\n  - c2pa: a C2PA manifest store, detected by the signature of its JUMBF\n          description box: 'jumd' followed by the C2PA manifest store UUID\n          63327061-0011-0010-8000-00AA00389B71 (the first 4 bytes spell\n          'c2pa'). The manifest store is embedded in JPEG APP11 segments,\n          in a PNG 'caBX' chunk or in a WebP 'C2PA' chunk.\n  - iptc: an IPTC Digital Source Type for synthetic media found INSIDE an\n          XMP packet (<x:xmpmeta> ... </x:xmpmeta>):\n          trainedAlgorithmicMedia, compositeSynthetic,\n          compositeWithTrainedAlgorithmicMedia\n\nXMP packets are removed before the C2PA search on purpose: an XMP packet may\nstill contain a reference such as dcterms:provenance='self#jumbf=/c2pa/...'\nafter some optimizers or CDNs have stripped the actual JUMBF manifest. That\nreference alone must not count as a manifest.\n\nThe IPTC check only looks inside XMP packets on purpose: C2PA manifests\n(c2pa.actions assertions) reuse the same IPTC digitalSourceType URIs, so a\nwhole-file search would report 'iptc' for files that only carry C2PA.\n\nIMPORTANT: this is a lightweight PRESENCE check meant for CI pipelines.\nIt does NOT validate C2PA signatures and does NOT detect invisible\nwatermarks. Use the official C2PA tooling (e.g. c2patool) and your watermark\nprovider's detector for full verification. Compressed XMP packets and XMP\npackets that do not use the standard 'x:' prefix are not inspected.\n\nFiles larger than MAX_FILE_BYTES are skipped and therefore NOT verified.\nBy default skipped files make the run fail; pass --allow-skip to accept them\nexplicitly.\n\nFiles that cannot be read (e.g. permission errors) are reported as\n[ERROR] and counted as failures. If no file at all could be verified\n(all skipped and/or unreadable), the run always fails with exit code 2.\n\nUsage:\n  python3 check_ai_marking.py PATH [--require any|c2pa|iptc] [--allow-skip]\n\nExit codes:\n  0 = all checked files carry the required marker (and none were skipped,\n      unless --allow-skip is set)\n  1 = at least one file was verified, and at least one file is missing the\n      required marker or is unreadable, or was skipped without --allow-skip\n  2 = no image files found, invalid input, or no file was actually verified\n      (e.g. all files skipped or unreadable), even with --allow-skip\n\"\"\"\n\nimport argparse\nimport sys\nfrom pathlib import Path\n\nIMAGE_EXTENSIONS = {\".png\", \".jpg\", \".jpeg\", \".webp\"}\nMAX_FILE_BYTES = 100 * 1024 * 1024  # skip files larger than 100 MB\n\nXMP_START = b\"<x:xmpmeta\"\nXMP_END = b\"</x:xmpmeta>\"\n\n# JUMBF description box type ('jumd') followed by the 16-byte UUID of a\n# C2PA manifest store: 63327061-0011-0010-8000-00AA00389B71.\nC2PA_MANIFEST_STORE_SIGNATURE = b\"jumd\" + bytes.fromhex(\n    \"63327061\" \"0011\" \"0010\" \"8000\" \"00aa00389b71\"\n)\n\nIPTC_SYNTHETIC_TYPES = (\n    b\"digitalsourcetype/trainedAlgorithmicMedia\",\n    b\"digitalsourcetype/compositeSynthetic\",\n    b\"digitalsourcetype/compositeWithTrainedAlgorithmicMedia\",\n)\n\n\ndef xmp_packet_spans(data: bytes) -> list:\n    \"\"\"Return (begin, end) offsets of every uncompressed XMP packet.\"\"\"\n    spans = []\n    start = 0\n    while True:\n        begin = data.find(XMP_START, start)\n        if begin == -1:\n            break\n        end = data.find(XMP_END, begin)\n        if end == -1:\n            break\n        end += len(XMP_END)\n        spans.append((begin, end))\n        start = end\n    return spans\n\n\ndef extract_xmp_packets(data: bytes) -> list:\n    \"\"\"Return every uncompressed XMP packet (<x:xmpmeta> ... </x:xmpmeta>).\"\"\"\n    return [data[begin:end] for begin, end in xmp_packet_spans(data)]\n\n\ndef remove_xmp_packets(data: bytes) -> bytes:\n    \"\"\"Return the file bytes with every uncompressed XMP packet removed.\"\"\"\n    parts = []\n    cursor = 0\n    for begin, end in xmp_packet_spans(data):\n        parts.append(data[cursor:begin])\n        cursor = end\n    parts.append(data[cursor:])\n    return b\"\".join(parts)\n\n\ndef has_c2pa_manifest(data: bytes) -> bool:\n    \"\"\"Heuristic: look for the JUMBF description box of a C2PA manifest store.\n\n    XMP packets are excluded first, so a leftover dcterms:provenance\n    reference ('self#jumbf=/c2pa/...') without the actual manifest does\n    not count as a C2PA manifest.\n    \"\"\"\n    return C2PA_MANIFEST_STORE_SIGNATURE in remove_xmp_packets(data)\n\n\ndef has_iptc_synthetic_source(data: bytes) -> bool:\n    \"\"\"Look for an IPTC synthetic Digital Source Type inside XMP packets only.\"\"\"\n    return any(\n        marker in packet\n        for packet in extract_xmp_packets(data)\n        for marker in IPTC_SYNTHETIC_TYPES\n    )\n\n\ndef check_file(path: Path, require: str):\n    \"\"\"Return (ok, found).\n\n    - ok is None when the file was skipped because it is too large.\n    - found is None (and ok is False) when the file could not be read.\n    \"\"\"\n    try:\n        if path.stat().st_size > MAX_FILE_BYTES:\n            return None, {}\n        data = path.read_bytes()\n    except OSError:  # includes PermissionError\n        return False, None\n    found = {\n        \"c2pa\": has_c2pa_manifest(data),\n        \"iptc\": has_iptc_synthetic_source(data),\n    }\n    ok = any(found.values()) if require == \"any\" else found[require]\n    return ok, found\n\n\ndef collect_files(root: Path):\n    if root.is_file():\n        return [root]\n    return sorted(\n        p for p in root.rglob(\"*\")\n        if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS\n    )\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(\n        description=\"Check generated images for machine-readable AI markers.\"\n    )\n    parser.add_argument(\"path\", help=\"Image file or directory with generated outputs\")\n    parser.add_argument(\n        \"--require\",\n        choices=[\"any\", \"c2pa\", \"iptc\"],\n        default=\"any\",\n        help=\"Marker that must be present (default: any)\",\n    )\n    parser.add_argument(\n        \"--allow-skip\",\n        action=\"store_true\",\n        help=\"Do not fail when files are skipped because they are too large\",\n    )\n    args = parser.parse_args()\n\n    root = Path(args.path)\n    if not root.exists():\n        print(f\"Path not found: {root}\", file=sys.stderr)\n        return 2\n\n    files = collect_files(root)\n    if not files:\n        print(\"No image files found.\", file=sys.stderr)\n        return 2\n\n    failures = 0\n    skipped = 0\n    unreadable = 0\n    for file_path in files:\n        ok, found = check_file(file_path, args.require)\n        if ok is None:\n            skipped += 1\n            print(f\"[SKIP] {file_path} (larger than {MAX_FILE_BYTES} bytes, NOT verified)\")\n            continue\n        if found is None:\n            unreadable += 1\n            failures += 1\n            print(f\"[ERROR] {file_path} (unreadable)\")\n            continue\n        markers = \", \".join(name for name, present in found.items() if present) or \"none\"\n        status = \"OK  \" if ok else \"FAIL\"\n        print(f\"[{status}] {file_path} (markers: {markers})\")\n        if not ok:\n            failures += 1\n\n    checked = len(files) - skipped\n    verified = checked - unreadable\n    if verified == 0:\n        if skipped:\n            print(f\"{skipped} file(s) skipped and NOT verified.\")\n        if unreadable:\n            print(f\"{unreadable} file(s) could not be read.\")\n        print(\"No file was actually verified.\", file=sys.stderr)\n        return 2\n\n    print(f\"\\n{checked - failures}/{checked} checked files carry the required marker ({args.require}).\")\n    if unreadable:\n        print(f\"{unreadable} file(s) could not be read and are counted as failures.\")\n    if skipped:\n        print(f\"{skipped} file(s) skipped and NOT verified.\")\n    if failures:\n        print(\"Some generated outputs are not marked or could not be verified. \"\n              \"Fix the generation pipeline (or file permissions) before release.\")\n        return 1\n    if skipped and not args.allow_skip:\n        print(\"Skipped files are treated as failures. Verify them with another tool \"\n              \"or re-run with --allow-skip to accept them explicitly.\")\n        return 1\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+      "filename": "nis_incident_deadlines.py",
+      "language": "python",
+      "code": "#!/usr/bin/env python3\n\"\"\"\nnis_incident_deadlines.py - Compute NIS incident notification deadlines.\n\nTimeline (NIS2 Directive art. 23, as transposed in Italy):\n  - early warning (pre-notification): within 24 hours of becoming aware\n    of a significant incident\n  - incident notification: within 72 hours of becoming aware\n  - final report: no later than one month after the incident notification\n\nThe 24h and 72h deadlines are computed in UTC (elapsed time), so they stay\ncorrect when the interval crosses a daylight saving time change.\n\nThis tool is a planning aid for runbooks and tabletop exercises. Always check\nthe current guidance published by your national authority (in Italy: ACN /\nCSIRT Italia) for the authoritative procedure.\n\nRequirements:\n  - Python 3.9 or later (zoneinfo). The __future__ import below keeps\n    the 'datetime | None' annotation working on Python 3.9.\n  - Linux and macOS: no extra dependencies (system time zone data is used).\n  - Windows: there is no system IANA time zone database, so install it with\n    'pip install tzdata', otherwise ZoneInfo('Europe/Rome') raises\n    ZoneInfoNotFoundError.\n  - Timestamps with a trailing 'Z' (e.g. 2027-01-15T09:30Z) are accepted\n    only on Python 3.11+; on older versions use '+00:00' instead.\n\nUsage:\n  python3 nis_incident_deadlines.py --aware 2027-01-15T09:30 --tz Europe/Rome\n  python3 nis_incident_deadlines.py --aware 2027-01-15T09:30 \\\n      --notified 2027-01-17T16:00 --tz Europe/Rome --json\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport calendar\nimport json\nimport sys\nfrom datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n\ndef add_one_month(dt: datetime) -> datetime:\n    \"\"\"Add one calendar month, clamping the day to the end of the target month.\"\"\"\n    year = dt.year + (dt.month // 12)\n    month = dt.month % 12 + 1\n    day = min(dt.day, calendar.monthrange(year, month)[1])\n    return dt.replace(year=year, month=month, day=day)\n\n\ndef add_hours(dt: datetime, hours: int, tz: ZoneInfo) -> datetime:\n    \"\"\"Add elapsed hours in UTC, then convert back to the local time zone.\"\"\"\n    dt_utc = dt.astimezone(timezone.utc)\n    return (dt_utc + timedelta(hours=hours)).astimezone(tz)\n\n\ndef parse_local(value: str, tz: ZoneInfo) -> datetime:\n    dt = datetime.fromisoformat(value)\n    return dt.replace(tzinfo=tz) if dt.tzinfo is None else dt.astimezone(tz)\n\n\ndef compute_deadlines(aware: datetime, notified: datetime | None, tz: ZoneInfo) -> dict:\n    early_warning = add_hours(aware, 24, tz)\n    notification = add_hours(aware, 72, tz)\n    # The final report is due one month after the notification is actually sent.\n    # If not sent yet, this is the latest possible due date: notifying earlier\n    # moves the final report deadline earlier too (recompute with --notified).\n    final_basis = notified if notified else notification\n    final_report = add_one_month(final_basis)\n    return {\n        \"aware_at\": aware,\n        \"early_warning_due\": early_warning,\n        \"notification_due\": notification,\n        \"final_report_due\": final_report,\n        \"final_report_basis\": (\n            \"actual notification\" if notified\n            else \"72h deadline (latest possible date; recompute with --notified)\"\n        ),\n    }\n\n\ndef format_remaining(due: datetime, now: datetime) -> str:\n    # Compare in UTC so that DST offsets are taken into account.\n    delta = due.astimezone(timezone.utc) - now.astimezone(timezone.utc)\n    if delta.total_seconds() < 0:\n        return \"OVERDUE\"\n    hours, remainder = divmod(int(delta.total_seconds()), 3600)\n    return f\"{hours}h {remainder // 60}m left\"\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(description=\"NIS incident notification deadline calculator\")\n    parser.add_argument(\"--aware\", required=True,\n                        help=\"When the team became aware of the significant incident (ISO 8601)\")\n    parser.add_argument(\"--notified\",\n                        help=\"When the incident notification was actually sent (ISO 8601, optional)\")\n    parser.add_argument(\"--tz\", default=\"Europe/Rome\", help=\"IANA time zone (default: Europe/Rome)\")\n    parser.add_argument(\"--json\", action=\"store_true\", help=\"Print machine-readable JSON\")\n    args = parser.parse_args()\n\n    try:\n        tz = ZoneInfo(args.tz)\n    except (ZoneInfoNotFoundError, ValueError, OSError):\n        # ZoneInfoNotFoundError: unknown key or no time zone data available\n        # (typical on Windows without the 'tzdata' package); ValueError:\n        # malformed key (e.g. absolute paths or '..'); OSError: key pointing\n        # to a directory such as 'Europe' on some platforms.\n        print(f\"Unknown or invalid time zone: {args.tz}\", file=sys.stderr)\n        if sys.platform.startswith(\"win\"):\n            print(\"On Windows, install time zone data with: pip install tzdata\",\n                  file=sys.stderr)\n        return 2\n\n    try:\n        aware = parse_local(args.aware, tz)\n        notified = parse_local(args.notified, tz) if args.notified else None\n    except ValueError as exc:\n        print(f\"Invalid date: {exc}\", file=sys.stderr)\n        return 2\n\n    if notified and notified.astimezone(timezone.utc) < aware.astimezone(timezone.utc):\n        print(\"The notification time cannot be earlier than the awareness time.\", file=sys.stderr)\n        return 2\n\n    deadlines = compute_deadlines(aware, notified, tz)\n\n    if args.json:\n        print(json.dumps(\n            {k: v.isoformat() if isinstance(v, datetime) else v for k, v in deadlines.items()},\n            indent=2,\n        ))\n        return 0\n\n    now = datetime.now(timezone.utc)\n    fmt = \"%Y-%m-%d %H:%M %Z\"\n    print(f\"Became aware:        {deadlines['aware_at'].strftime(fmt)}\")\n    for key, label in ((\"early_warning_due\", \"Early warning (24h)\"),\n                       (\"notification_due\", \"Notification (72h) \"),\n                       (\"final_report_due\", \"Final report (1 mo.)\")):\n        due = deadlines[key]\n        print(f\"{label}: {due.strftime(fmt)}  [{format_remaining(due, now)}]\")\n    print(f\"Final report computed from: {deadlines['final_report_basis']}\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+      "filename": "ai-system-inventory.yaml",
+      "language": "yaml",
+      "code": "# ai-system-inventory.yaml\n#\n# Engineering inventory of AI systems for the EU AI Act\n# (Regulation (EU) 2024/1689, as amended by Regulation (EU) 2026/1744).\n#\n# Goals:\n#   1. Track how synthetic outputs are marked in a machine-readable way (art. 50(2)).\n#   2. Flag systems that MAY fall under Annex III (high-risk) so that legal and\n#      compliance can review them well before the 2 December 2027 application date.\n#\n# Notes on roles:\n#   - The art. 50(2) marking obligation lies with the PROVIDER of the system,\n#     not with the deployer.\n#   - Building an AI system on top of a third-party model (e.g. via an API) and\n#     putting it into service under your own name likely makes YOU the provider\n#     of that system (art. 3(3)). In that case use role: provider and\n#     art_50_2_marking.applies: true. Check with your legal team.\n#   - Use role: deployer only for finished third-party systems that you use\n#     under your authority (e.g. a vendor's SaaS chatbot). Deployer entries\n#     must have a supplier field.\n#   - Placing on the market and putting into service are acts of the provider:\n#     use placed_on_market and/or put_into_service for role: provider, and\n#     in_use_since for role: deployer.\n#\n# Notes on the transitional period:\n#   - The art. 111(4) transitional period (marking required from 2 December 2026)\n#     covers only systems PLACED ON THE MARKET before 2 August 2026.\n#   - In-house systems that are only put into service (e.g. used internally,\n#     not offered to third parties) may not benefit from it: for in-house systems\n#     put into service, check with legal.\n#\n# This file is an engineering screening aid, NOT a legal classification.\n# Final classification follows art. 6 and the Commission guidelines.\n\nschema_version: 1\nlast_reviewed: \"2026-12-04\"\ninventory_owner: \"platform-team@example.com\"   # placeholder\n\n# Reference list of Annex III areas (points 1-8). Use these ids below.\nannex_iii_areas:\n  - biometrics\n  - critical_infrastructure\n  - education_vocational_training\n  - employment_workers_management\n  - essential_services_access          # private and public essential services, credit, insurance\n  - law_enforcement\n  - migration_asylum_border_control\n  - justice_democratic_processes\n\n# Allowed values. Each enum key matches the field path it constrains\n# (dots replaced by underscores).\nenums:\n  role: [provider, deployer]                      # field: role\n  art_50_2_marking_applies: [true, false, provider_obligation]   # field: art_50_2_marking.applies\n                                                  # provider_obligation = deployer, obligation upstream\n  art_50_2_marking_methods: [c2pa_manifest, iptc_metadata, invisible_watermark, api_metadata, none]   # field: art_50_2_marking.methods\n  annex_iii_screening_status: [not_candidate, needs_legal_review, high_risk_confirmed]   # field: annex_iii_screening.status\n\nsystems:\n  - id: support-chatbot-saas\n    name: \"SaaS support chatbot (vendor X)\"\n    supplier: \"<vendor-x>\"                 # placeholder: third-party finished product\n    technical_owner: \"it-vendor-management\"  # internal owner of configuration and contract\n    business_owner: \"customer-care\"\n    role: deployer                         # finished third-party system, used under our authority\n    model: \"<vendor-x>/<product-name>\"     # placeholder\n    in_use_since: \"2025-03-01\"\n    generates_synthetic_content: true\n    art_50_2_marking:\n      applies: provider_obligation         # art. 50(2) is on vendor X as provider, not on us as deployer\n      methods: [api_metadata]\n      verified_in_ci: false                # TODO: add an automated check of vendor output\n      notes: >-\n        Verify upstream provider marking (text replies; confirm with vendor X which\n        marking is applied). If we had built this assistant ourselves on a third-party\n        model and put it into service under our name, we would likely be the provider:\n        switch to role: provider and applies: true after legal review.\n    annex_iii_screening:\n      candidate_areas: []\n      profiles_natural_persons: false\n      status: not_candidate\n      rationale: \"Answers product questions; no decisions about individuals.\"\n    data_categories: [product_docs, support_tickets]\n    last_reviewed: \"2026-12-04\"\n\n  - id: image-generator\n    name: \"Image generator offered to customers\"\n    technical_owner: \"team-creative-tools\"\n    business_owner: \"product\"\n    role: provider                         # built on a third-party model, offered to customers under our name\n    model: \"<vendor>/<image-model-id>\"     # placeholder\n    placed_on_market: \"2026-05-10\"         # before 2 August 2026: art. 111(4) transitional period applies\n    put_into_service: null                 # fill in for in-house systems that are only put into service\n    generates_synthetic_content: true\n    art_50_2_marking:\n      applies: true\n      methods: [c2pa_manifest, iptc_metadata]\n      verified_in_ci: true                 # e.g. check_ai_marking.py in the release pipeline\n      notes: >-\n        Applies to all exported formats, including thumbnails. The art. 111(4)\n        transitional period covers only systems placed on the market; for in-house\n        systems put into service, check with legal.\n    annex_iii_screening:\n      candidate_areas: []\n      profiles_natural_persons: false\n      status: not_candidate\n      rationale: \"Creative content generation only.\"\n    data_categories: [customer_prompts, generated_images]\n    last_reviewed: \"2026-12-04\"\n\n  - id: cv-ranking\n    name: \"CV pre-screening and ranking (vendor Y)\"\n    supplier: \"<vendor-y>\"                 # placeholder: finished third-party HR product, used under our authority\n    technical_owner: \"team-hr-platform\"    # internal owner of configuration and integration\n    business_owner: \"human-resources\"\n    role: deployer                         # finished third-party HR product, used under our authority\n    model: \"<vendor-y>/<product-name>\"     # placeholder\n    in_use_since: \"2026-01-20\"\n    generates_synthetic_content: false\n    art_50_2_marking:\n      applies: false\n      methods: [none]\n      verified_in_ci: false\n      notes: >-\n        Outputs are scores, not synthetic media. If we had built this ranking\n        system ourselves, we would likely be the provider: switch to role: provider\n        after legal review.\n    annex_iii_screening:\n      candidate_areas: [employment_workers_management]\n      # Systems that profile natural persons are always considered high-risk\n      # when they fall under an Annex III area (art. 6(3), last subparagraph).\n      profiles_natural_persons: true\n      status: needs_legal_review\n      rationale: \"Ranks job applicants; likely Annex III point 4.\"\n      review_due: \"2027-03-31\"\n    data_categories: [cv_data, candidate_contact_data]\n    last_reviewed: \"2026-12-04\"\n"
+    }
+  ],
+  "article": {
+    "category": "ai-engineering",
+    "tags": [
+      "ai-act",
+      "nis2",
+      "c2pa",
+      "incident-response",
+      "ci-cd",
+      "compliance"
+    ],
+    "level": "intermediate",
+    "readingMinutes": 13,
+    "it": {
+      "title": "2 e 31 dicembre: AI Act e NIS2 diventano task di ingegneria",
+      "subtitle": "Marcatura machine-readable degli output, notifica degli incidenti in 24/72 ore e inventario dei sistemi AI: come trasformare le scadenze in test, script e runbook verificabili.",
+      "tldr": [
+        "Per l'art. 50(2) dell'AI Act, come modificato dal Reg. (UE) 2026/1744, l'output sintetico deve essere riconoscibile da un software. Un test in CI che fallisce se un'immagine non è marcata vale più di una policy scritta.",
+        "Dal 1° gennaio 2027 chi è entrato nell'elenco NIS nel 2026 notifica gli incidenti significativi così: pre-notifica entro 24 ore, notifica entro 72, relazione finale entro un mese. Le scadenze vanno calcolate in tempo trascorso e non sull'ora che segna l'orologio.",
+        "Inventario dei sistemi AI, referente CSIRT, runbook provato in esercitazione e account sulla piattaforma ENISA: sono attività con un owner e una data, non adempimenti da rimandare."
+      ],
+      "sections": [
+        {
+          "heading": "Perché queste date finiscono nel backlog",
+          "body": "A fine anno arrivano due scadenze che sembrano di compliance ma si risolvono scrivendo codice e organizzando persone. Ecco il calendario, ricavato dal Regolamento (UE) 2026/1744 (Digital Omnibus on AI), dalle Determinazioni ACN 127434/2026 e 314287/2026, dal D.Lgs. 138/2024 e dalle comunicazioni ENISA:\n\n- **11 settembre 2026**: per i produttori soggetti al Cyber Resilience Act le segnalazioni passano dalla Single Reporting Platform di ENISA, che è già attiva.\n- **2 dicembre 2026**: AI Act. Entrano in applicazione i nuovi divieti dell'art. 5, che riguardano i sistemi che generano immagini intime non consensuali e materiale pedopornografico. Scatta anche l'obbligo dell'art. 50(2) per i sistemi di AI generativa immessi sul mercato prima del 2 agosto 2026.\n- **31 dicembre 2026**: i soggetti entrati nell'elenco NIS nel 2026 devono designare il referente CSIRT.\n- **1° gennaio 2027**: per gli stessi soggetti diventa obbligatoria la notifica degli incidenti significativi in tre tempi.\n- **2 dicembre 2027**: si applicano gli obblighi per i sistemi ad alto rischio dell'Allegato III. Le linee guida della Commissione sulla classificazione sono ancora in bozza.\n\nOggi la prima data è già passata. Se avete sistemi in quel perimetro, la marcatura dovrebbe essere già in produzione, e conviene verificarlo con un controllo automatico anziché a memoria.\n\nNessuna di queste scadenze si chiude con un PDF. Dietro ciascuna c'è qualcosa che deve esistere e funzionare: una pipeline che marca gli output, un test che se ne accorge quando smette di farlo, una persona reperibile con un ruolo preciso, un runbook con gli orari, un account già creato. In questo articolo seguiamo tre esempi concreti: uno script per la CI, un calcolatore di scadenze e un inventario YAML.\n\n> Questo articolo non è una consulenza legale. Le date vanno sempre verificate sul testo ufficiale e l'applicabilità al vostro caso va confermata con chi si occupa di compliance."
+        },
+        {
+          "heading": "Come funzionano davvero la marcatura e la notifica",
+          "body": "**Marcatura (art. 50(2)).** Il requisito è che il contenuto sintetico sia riconoscibile *da un software*, per esempio tramite metadati di provenienza o watermark. Un'etichetta solo visiva, come una scritta \"generato con AI\" nell'interfaccia, non basta. L'esempio considera due famiglie di segnali leggibili da una macchina:\n\n- **Manifest C2PA.** È una struttura binaria incorporata nel file, nel formato a box JUMBF. Il *manifest store* si riconosce dal box di descrizione `jumd` seguito da un UUID fisso, `63327061-0011-0010-8000-00AA00389B71`, i cui primi 4 byte compongono la stringa ASCII `c2pa`. Il punto in cui il manifest è incorporato cambia con il formato: i segmenti APP11 nel JPEG, un chunk `caBX` nel PNG, un chunk `C2PA` nel WebP.\n- **IPTC Digital Source Type.** È un valore nei metadati XMP (il pacchetto testuale `<x:xmpmeta> ... </x:xmpmeta>`) che dichiara l'origine del contenuto. Per i media sintetici lo script considera `trainedAlgorithmicMedia`, `compositeSynthetic` e `compositeWithTrainedAlgorithmicMedia`.\n\nC'è poi una terza famiglia, il **watermark invisibile**, inserito nei pixel. Non si trova cercando byte nel file: per rilevarlo serve il rilevatore del fornitore.\n\n**Notifica NIS in tre tempi.** Il conteggio parte dal momento in cui si **viene a conoscenza** dell'incidente significativo. Da lì:\n\n1. entro **24 ore**, pre-notifica al CSIRT Italia;\n2. entro **72 ore**, notifica con una prima valutazione;\n3. entro **un mese dalla notifica**, relazione finale.\n\nLa base della terza scadenza è diversa dalle prime due: non si conta dalla presa di conoscenza ma dall'invio della notifica. Come vedremo, questo cambia il modo in cui va calcolata."
+        },
+        {
+          "heading": "Il problema: marcature che spariscono e orologi che sbagliano",
+          "body": "Il rischio principale non è dimenticare la marcatura il primo giorno. È **perderla in silenzio** al rilascio successivo. Tra il generatore e l'utente passano spesso ottimizzatori di immagini, CDN, conversioni di formato e generatori di miniature. Alcuni eliminano proprio i blocchi di metadati \"superflui\", compreso il manifest JUMBF. Nessuno se ne accorge guardando l'immagine, perché all'occhio non cambia nulla.\n\nAnche i controlli ingenui hanno trappole:\n\n- **Riferimenti orfani.** Dopo la rimozione del manifest, nell'XMP può restare un riferimento come `dcterms:provenance='self#jumbf=/c2pa/...'`. Una ricerca testuale di `c2pa` lo troverebbe e darebbe esito positivo su un file che il manifest non ce l'ha più.\n- **Segnali che si sovrappongono.** Le asserzioni `c2pa.actions` dentro un manifest C2PA riusano gli stessi URI `digitalSourceType` dell'IPTC. Cercandoli in tutto il file, un'immagine con il solo C2PA risulterebbe marcata anche in IPTC.\n- **CI verde senza aver verificato nulla.** Se tutti i file vengono saltati perché troppo grandi o illeggibili, un controllo che conta solo i fallimenti esce con successo.\n\nSul fronte NIS il problema è il tempo. In Python, sommare un `timedelta` a un `datetime` con fuso `ZoneInfo` fa aritmetica sull'**ora locale**, quella che segna l'orologio, e non sul tempo realmente trascorso. A cavallo del cambio dell'ora, \"più 24 ore\" diventa 23 o 25 ore reali. In autunno l'errore cade nella direzione sbagliata: la scadenza calcolata arriva un'ora dopo quella vera. Anche \"un mese\" è ambiguo, perché il 31 gennaio più un mese non esiste. Infine c'è il problema più comune: un runbook 24/72 ore che esiste solo su carta e che nessuno ha mai eseguito con un orologio vero davanti."
+        },
+        {
+          "heading": "La soluzione: cinque voci di backlog, ognuna verificabile",
+          "body": "Il principio è trasformare ogni obbligo in qualcosa che **fallisce in modo visibile** quando non è rispettato:\n\n- **Test in CI sulla marcatura.** Uno step della pipeline di rilascio scansiona gli output generati e blocca il rilascio se uno non è marcato. Lo trovate in `check_ai_marking.py`.\n- **Inventario Allegato III.** Un file versionato che elenca i sistemi AI, il ruolo (fornitore o deployer), come viene applicata la marcatura e quali sistemi sono candidati all'alto rischio da sottoporre al legale ben prima del 2 dicembre 2027. È `ai-system-inventory.yaml`.\n- **Referente CSIRT** designato entro il 31 dicembre, se siete entrati nell'elenco NIS nel 2026.\n- **Runbook 24h/72h** con ruoli e orari, provato in almeno un'esercitazione. Il calcolatore `nis_incident_deadlines.py` serve proprio durante le esercitazioni: si inserisce l'ora di presa di conoscenza e si ottengono le scadenze reali.\n- **Account sulla Single Reporting Platform di ENISA** per i produttori soggetti al CRA, creato *prima* che serva.\n\nI tre script hanno una filosofia comune, il **fail-closed**: nel dubbio il controllo fallisce. Un falso rosso costa qualche minuto di indagine. Un falso verde costa la scoperta del problema da parte di qualcun altro.\n\nGli esempi sono didattici. Vanno letti, adattati alla vostra pipeline e provati in un ambiente isolato prima di diventare un gate di rilascio."
+        },
+        {
+          "heading": "Dentro il codice: la firma del manifest C2PA",
+          "body": "Le righe 57-58 definiscono il perimetro: si controllano solo le estensioni `.png`, `.jpg`, `.jpeg` e `.webp`, e si saltano i file oltre i 100 MB, così un artefatto anomalo non può esaurire la memoria del runner di CI.\n\nLe costanti `XMP_START` e `XMP_END` (righe 60-61) delimitano un pacchetto XMP non compresso. Come dichiara il docstring, si riconosce solo il prefisso standard `x:`: i pacchetti compressi o con prefissi diversi non vengono ispezionati.\n\nIl cuore è `C2PA_MANIFEST_STORE_SIGNATURE` (righe 65-67). Non si cerca la parola `c2pa`, che può comparire anche come testo in un riferimento orfano. Si cerca la **sequenza binaria** formata dal tipo di box `jumd` seguito dai 16 byte dell'UUID del manifest store. Il trucco sintattico è la concatenazione implicita di stringhe adiacenti in Python: `\"63327061\" \"0011\" \"0010\" \"8000\" \"00aa00389b71\"` diventa un'unica stringa esadecimale, che `bytes.fromhex` converte in byte. Spezzarla così rende leggibili i gruppi dell'UUID e facilita il confronto con la specifica.\n\n`IPTC_SYNTHETIC_TYPES` (righe 69-73) contiene la parte finale degli URI del vocabolario IPTC per i tre tipi sintetici. Sono `bytes` e non `str` perché il file viene letto e confrontato come byte grezzi, senza decodifica: un'immagine non è testo e decodificarla introdurrebbe errori inutili. Il confronto distingue maiuscole e minuscole, coerentemente con gli URI del vocabolario.",
+          "code": {
+            "file": "check_ai_marking.py",
+            "from": 57,
+            "to": 73,
+            "note": "La firma C2PA è binaria ('jumd' + UUID), non la parola 'c2pa': così un riferimento testuale orfano non basta."
+          }
+        },
+        {
+          "heading": "Dentro il codice: separare XMP e resto del file",
+          "body": "Queste righe risolvono le due trappole viste prima, e in modo simmetrico.\n\n`xmp_packet_spans` (righe 76-90) scorre i byte e raccoglie le coppie `(begin, end)` di ogni pacchetto XMP. Ci sono tre dettagli da notare:\n\n- la chiusura si cerca **a partire da `begin`** (riga 84), così non si accoppia un'apertura con una chiusura che la precede;\n- se manca la chiusura il ciclo si interrompe (righe 85-86): un pacchetto troncato non viene considerato XMP valido;\n- `start = end` (riga 89) riparte dopo il pacchetto appena trovato, il che evita sovrapposizioni e cicli infiniti.\n\nSulla stessa funzione si appoggiano due funzioni opposte:\n\n- `extract_xmp_packets` (righe 93-95) restituisce **solo** i pacchetti XMP;\n- `remove_xmp_packets` (righe 98-106) restituisce il file **senza** i pacchetti XMP. Accumula i frammenti in una lista e li unisce con un solo `b\"\".join`, più efficiente che concatenare `bytes` in un ciclo.\n\nA questo punto le due verifiche diventano precise:\n\n- `has_c2pa_manifest` (righe 109-116) cerca la firma binaria **fuori** dall'XMP. La firma binaria rende già improbabile un falso positivo da un riferimento testuale; escludere l'XMP chiude anche il caso residuo e rende esplicita l'intenzione.\n- `has_iptc_synthetic_source` (righe 119-125) cerca i tipi IPTC **dentro** l'XMP. In questo modo gli stessi URI riusati nelle asserzioni `c2pa.actions` non vengono contati come IPTC, e un file con il solo manifest non supera `--require iptc`.\n\nResta un limite consapevole: è un controllo di **presenza**. Lo script non verifica che il manifest sia firmato, integro o riferito proprio a quell'immagine.",
+          "code": {
+            "file": "check_ai_marking.py",
+            "from": 76,
+            "to": 125,
+            "note": "C2PA si cerca fuori dall'XMP, IPTC solo dentro: è la simmetria che elimina i falsi positivi."
+          }
+        },
+        {
+          "heading": "Dentro il codice: exit code che non mentono",
+          "body": "Prima del ciclo conviene guardare `check_file` (righe 128-145), che restituisce un risultato **a tre stati** invece di un semplice booleano:\n\n- `(None, {})`: file saltato perché troppo grande. Il controllo con `stat()` avviene *prima* di `read_bytes()`, quindi il file non viene caricato in memoria.\n- `(False, None)`: file illeggibile. `OSError` comprende anche `PermissionError`.\n- `(bool, dict)`: file verificato, con il dettaglio dei marker trovati.\n\nCon `--require any` basta un marker qualsiasi; con `c2pa` o `iptc` serve quello specifico (riga 144).\n\nIl ciclo di `main` (righe 185-203) tiene separati tre contatori: `failures`, `skipped` e `unreadable`. Un file illeggibile conta **anche** come fallimento (righe 195-196), perché un file che non si può leggere non si può considerare conforme.\n\nLa parte decisiva sono le righe 205-228:\n\n- `verified = checked - unreadable`. Se è zero, l'uscita è con **codice 2**, anche con `--allow-skip` (righe 207-213). Una CI che non ha verificato niente non deve risultare verde.\n- Se almeno un file è verificato e ci sono fallimenti, l'uscita è con **codice 1** (righe 220-223), insieme a un messaggio che indica cosa sistemare: la pipeline di generazione o i permessi.\n- I file saltati senza `--allow-skip` portano anch'essi al **codice 1** (righe 224-227). Accettarli richiede una scelta esplicita, che resta scritta nella configurazione della pipeline e si vede in code review.\n\nQuesta gerarchia di codici permette alla CI di distinguere \"output non marcati\" (1) da \"configurazione sbagliata o nessun file verificato\" (2), che di solito richiedono persone diverse per essere risolti. Infine `collect_files` (righe 148-154) ordina i file con `sorted`: a parità di input l'output è sempre lo stesso, il che rende i log di CI confrontabili tra un'esecuzione e l'altra.",
+          "code": {
+            "file": "check_ai_marking.py",
+            "from": 185,
+            "to": 228,
+            "note": "Il fail-closed: zero file verificati dà 2, file saltati senza --allow-skip danno 1."
+          }
+        },
+        {
+          "heading": "Dentro il codice: scadenze NIS in tempo trascorso",
+          "body": "`add_hours` (righe 52-55) è la funzione che corregge l'errore più insidioso. Converte in UTC, somma le ore e torna al fuso locale. In UTC non esiste il cambio dell'ora, quindi 24 ore sono sempre 24 ore reali. Un esempio con `Europe/Rome`: nel 2027 l'ora legale finisce domenica 31 ottobre. Se il team viene a conoscenza di un incidente sabato 30 ottobre alle 09:30 (ora legale, 07:30 UTC), la pre-notifica scade domenica 31 alle 08:30 ora solare (07:30 UTC). Con l'aritmetica sull'ora locale il risultato sarebbe 09:30, cioè 25 ore reali: un'ora oltre la scadenza vera.\n\n`add_one_month` (righe 44-49) gestisce il mese di calendario:\n\n- `dt.month // 12` vale 1 solo a dicembre, così l'anno avanza correttamente;\n- `dt.month % 12 + 1` porta da dicembre (12) a gennaio (1);\n- `calendar.monthrange(year, month)[1]` restituisce l'ultimo giorno del mese di destinazione, e `min` blocca il giorno lì: il 31 gennaio più un mese diventa il 28 (o 29) febbraio, senza `ValueError`.\n\nQui il mese si conta sull'ora locale, perché \"un mese\" è un concetto di calendario e non una durata fissa. È comunque un'interpretazione tecnica: il riferimento resta la procedura pubblicata da ACN e CSIRT Italia.\n\n`parse_local` (righe 58-60) tratta un orario senza fuso come ora locale del fuso scelto e converte nel fuso scelto un orario che il fuso lo specifica già.\n\n`compute_deadlines` (righe 63-80) applica le tre regole. Se la notifica non è ancora stata inviata, la relazione finale viene calcolata dalla scadenza delle 72 ore, che è la data **più tardiva possibile**. Il commento alle righe 66-68 lo dice chiaramente: notificare prima anticipa anche la scadenza della relazione, quindi va ricalcolata con `--notified`. Il campo `final_report_basis` dichiara su quale base è stato fatto il calcolo, così nessuno scambia una stima per una scadenza definitiva.\n\nNel `main`, la riga 122 rifiuta una notifica precedente alla presa di conoscenza e l'opzione `--json` produce un output pronto per un sistema di ticketing.",
+          "code": {
+            "file": "nis_incident_deadlines.py",
+            "from": 44,
+            "to": 80,
+            "note": "Ore sommate in UTC, mese sommato sul calendario locale con il giorno bloccato a fine mese."
+          }
+        },
+        {
+          "heading": "Dentro il codice: l'inventario come screening tecnico",
+          "body": "`ai-system-inventory.yaml` non classifica nulla dal punto di vista giuridico, e lo dice nell'intestazione (righe 32-33). Serve a far arrivare al legale le domande giuste con i dati già raccolti.\n\nL'ultima voce, `cv-ranking` (righe 111-137), è la più istruttiva:\n\n- `role: deployer` con `supplier` valorizzato (righe 113-116): si tratta di un prodotto HR finito di terzi, usato sotto la propria autorità. Per i deployer si registra `in_use_since` e non `placed_on_market`, perché immissione sul mercato e messa in servizio sono atti del fornitore (righe 21-23).\n- `art_50_2_marking.applies: false` (riga 121): l'output sono punteggi, non media sintetici. La nota alle righe 125-127 ricorda il caso opposto: se il sistema fosse stato sviluppato internamente, probabilmente sareste fornitori (art. 3(3)).\n- `candidate_areas: [employment_workers_management]` (riga 129) usa gli identificativi della lista `annex_iii_areas` (righe 40-48), che corrispondono ai punti 1-8 dell'Allegato III.\n- `profiles_natural_persons: true` (riga 132) è il campo più rilevante. Il commento alle righe 130-131 richiama l'ultimo comma dell'art. 6(3): i sistemi che profilano persone fisiche e rientrano in un'area dell'Allegato III sono sempre considerati ad alto rischio.\n- `status: needs_legal_review` con `review_due` (righe 133-135): una data entro cui la revisione va fatta, ben prima del 2 dicembre 2027.\n\nLa sezione `enums` (righe 52-57) rende il file validabile in modo automatico. I nomi delle chiavi corrispondono ai percorsi dei campi, quindi uno script di CI può rifiutare valori fuori lista. Il valore `provider_obligation` serve proprio al deployer, che segnala così che l'obbligo di marcatura è a carico del fornitore.\n\nRestano due avvertenze dalle righe 25-30. Il periodo transitorio dell'art. 111(4) copre solo i sistemi **immessi sul mercato** prima del 2 agosto 2026. Per i sistemi interni solo messi in servizio, l'applicabilità va verificata con il legale.",
+          "code": {
+            "file": "ai-system-inventory.yaml",
+            "from": 111,
+            "to": 137,
+            "note": "Ruolo, base temporale, area Allegato III e profilazione: i quattro dati che il legale chiederà per primi."
+          }
+        },
+        {
+          "heading": "Trade-off, alternative e come provarlo",
+          "body": "**Cosa non fa `check_ai_marking.py`.** Non valida le firme C2PA, non controlla che il manifest si riferisca davvero a quell'immagine e non rileva i watermark invisibili. Per la verifica completa servono gli strumenti ufficiali C2PA (per esempio `c2patool`) e il rilevatore del fornitore del watermark. Il vantaggio dello script è che non ha dipendenze, è veloce e si legge in cinque minuti: è adatto come prima barriera in CI, non come unica garanzia. Copre poi solo le immagini. Per testi e altri formati la marcatura passa da altri canali (nell'inventario c'è il metodo `api_metadata`) e serve un controllo dedicato.\n\n**Dove eseguirlo.** Il punto più utile è **dopo** gli ottimizzatori, cioè sugli artefatti che arrivano davvero all'utente: miniature, conversioni, output della CDN in staging. È lì che i metadati si perdono.\n\n**Alternative.** Al posto della ricerca di byte si può fare un parsing completo dei box JUMBF con una libreria C2PA: è più preciso ma aggiunge dipendenze da mantenere. Per il calcolatore NIS si può integrare la logica direttamente nello strumento di gestione degli incidenti, usando l'output `--json`.\n\n**Come provarlo, in un ambiente isolato.** Preparate una cartella di fixture con un'immagine marcata prodotta dalla vostra pipeline, la stessa immagine passata dal vostro ottimizzatore e un'immagine senza marcatura. Poi:\n\n```\npython3 check_ai_marking.py ./fixtures --require any; echo $?\npython3 check_ai_marking.py ./fixtures --require c2pa; echo $?\n```\n\nCasi limite da verificare: una cartella senza immagini deve dare 2; un file con i permessi rimossi (`chmod 000`, da utente non root) deve comparire come `[ERROR]`. Per il calcolatore provate una data normale e una a cavallo del cambio dell'ora:\n\n```\npython3 nis_incident_deadlines.py --aware 2027-01-15T09:30 --tz Europe/Rome\npython3 nis_incident_deadlines.py --aware 2027-10-30T09:30 --tz Europe/Rome\n```\n\nNel primo caso le scadenze attese sono 16 gennaio 09:30, 18 gennaio 09:30 e 18 febbraio 09:30. Nel secondo la pre-notifica scade il 31 ottobre alle 08:30 CET. Infine usate lo script durante un'esercitazione da tavolo vera: avviate il cronometro, inserite l'ora di presa di conoscenza e verificate che chi deve firmare la pre-notifica sia raggiungibile prima della scadenza delle 24 ore."
+        }
+      ],
+      "takeaways": [
+        "Aggiungete alla pipeline di rilascio uno step che fallisce se un output generato non porta un marker machine-readable, ed eseguitelo sugli artefatti dopo ottimizzatori e CDN, non solo sull'output del generatore.",
+        "Progettate i controlli di compliance in modo fail-closed: zero file verificati o file saltati senza un'eccezione esplicita devono rendere la CI rossa.",
+        "Calcolate le scadenze a 24/72 ore in UTC e il mese sul calendario locale, e ricalcolate la scadenza della relazione finale appena la notifica parte davvero.",
+        "Tenete nel repository un inventario dei sistemi AI con ruolo, metodo di marcatura, aree Allegato III e profilazione, e mandate al legale i candidati con una data di revisione.",
+        "Entro il 31 dicembre designate il referente CSIRT, se siete entrati nell'elenco NIS nel 2026, create l'account sulla piattaforma ENISA se siete soggetti al CRA e provate il runbook 24h/72h in un'esercitazione."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 1,
+          "title": "Notifica NIS in tre tempi: da dove parte ogni orologio",
+          "caption": "Lo scambio con CSIRT Italia usa le date d'esempio del docstring di nis_incident_deadlines.py (--aware 2027-01-15T09:30 --notified 2027-01-17T16:00, Europe/Rome). Le scadenze delle 24 e delle 72 ore partono dalla presa di conoscenza, la relazione finale dall'invio effettivo della notifica. Qui la notifica parte prima delle 72 ore, quindi la relazione finale scade prima del 18/02 09:30 che il calcolatore indicherebbe senza --notified.",
+          "actors": [
+            {
+              "id": "team",
+              "label": "Team di sicurezza"
+            },
+            {
+              "id": "ref",
+              "label": "Referente CSIRT"
+            },
+            {
+              "id": "csirt",
+              "label": "CSIRT Italia"
+            }
+          ],
+          "messages": [
+            {
+              "from": "team",
+              "to": "ref",
+              "kind": "async",
+              "label": "Incidente significativo: presa di conoscenza 15/01 09:30",
+              "caption": "Da questo istante (--aware) partono le scadenze delle 24 e delle 72 ore."
+            },
+            {
+              "from": "ref",
+              "to": "csirt",
+              "kind": "async",
+              "label": "Pre-notifica (entro 16/01 09:30)",
+              "caption": "Presa di conoscenza + 24 ore (early_warning_due)."
+            },
+            {
+              "from": "ref",
+              "to": "csirt",
+              "kind": "async",
+              "label": "Notifica con prima valutazione: inviata 17/01 16:00",
+              "caption": "La scadenza era il 18/01 alle 09:30 (presa di conoscenza + 72 ore, notification_due). Con l'invio anticipato cambia la base della terza scadenza (--notified)."
+            },
+            {
+              "from": "ref",
+              "to": "csirt",
+              "kind": "async",
+              "label": "Relazione finale (entro 17/02 16:00)",
+              "caption": "Un mese dall'invio della notifica, non dalla presa di conoscenza. Senza --notified il calcolatore parte dalla scadenza delle 72 ore e restituisce il 18/02 alle 09:30, cioè la data più tardiva possibile."
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 7,
+          "title": "compute_deadlines a cavallo del cambio dell'ora (Europe/Rome, 2027)",
+          "caption": "Le chiamate di compute_deadlines con --aware 2027-10-30T09:30 e senza --notified. Le ore si sommano in UTC, quindi la pre-notifica scade alle 08:30 CET e non alle 09:30, che vorrebbe dire 25 ore reali. Il mese invece si somma sul calendario locale.",
+          "actors": [
+            {
+              "id": "cd",
+              "label": "compute_deadlines"
+            },
+            {
+              "id": "ah",
+              "label": "add_hours"
+            },
+            {
+              "id": "am",
+              "label": "add_one_month"
+            }
+          ],
+          "messages": [
+            {
+              "from": "cd",
+              "to": "ah",
+              "kind": "call",
+              "label": "add_hours(aware, 24, tz)",
+              "caption": "aware = sabato 30/10 09:30, ora legale (07:30 UTC)."
+            },
+            {
+              "from": "ah",
+              "to": "cd",
+              "kind": "return",
+              "label": "31/10 08:30 CET",
+              "caption": "astimezone(timezone.utc) + timedelta(hours=24) dà 31/10 07:30 UTC, che viene riconvertito in Europe/Rome dopo la fine dell'ora legale. Con l'aritmetica sull'ora locale il risultato sarebbe 09:30, un'ora oltre la scadenza vera. Il valore va in early_warning_due."
+            },
+            {
+              "from": "cd",
+              "to": "ah",
+              "kind": "call",
+              "label": "add_hours(aware, 72, tz)",
+              "caption": "Stesso percorso: conversione in UTC, somma delle ore, ritorno al fuso locale."
+            },
+            {
+              "from": "ah",
+              "to": "cd",
+              "kind": "return",
+              "label": "02/11 08:30 CET",
+              "caption": "07:30 UTC + 72 ore = 02/11 07:30 UTC. Il valore va in notification_due."
+            },
+            {
+              "from": "cd",
+              "to": "am",
+              "kind": "call",
+              "label": "add_one_month(final_basis)",
+              "caption": "notified è None, quindi final_basis = notification, cioè la scadenza delle 72 ore e la data più tardiva possibile."
+            },
+            {
+              "from": "am",
+              "to": "cd",
+              "kind": "return",
+              "label": "02/12 08:30 CET",
+              "caption": "Il mese si somma sul calendario locale con dt.replace. Il 2 dicembre esiste, quindi min lascia il giorno invariato. final_report_basis vale \"72h deadline (latest possible date; recompute with --notified)\"."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "Marcatura AI in CI e notifica NIS: dalle scadenze al codice",
+        "components": [
+          {
+            "id": "inv",
+            "kind": "file",
+            "label": "Inventario AI",
+            "detail": "ai-system-inventory.yaml",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "gen",
+            "kind": "app",
+            "label": "Generatore AI",
+            "detail": "image-generator, provider",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "cdn",
+            "kind": "cloud",
+            "label": "Ottimizzatore / CDN",
+            "detail": "miniature, conversioni",
+            "x": 2,
+            "y": 0
+          },
+          {
+            "id": "ci",
+            "kind": "ci",
+            "label": "check_ai_marking.py",
+            "detail": "step CI, gate rilascio",
+            "x": 3,
+            "y": 0
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "Utente",
+            "detail": "riceve l'immagine",
+            "x": 4,
+            "y": 0
+          },
+          {
+            "id": "calc",
+            "kind": "terminal",
+            "label": "Calcolatore NIS",
+            "detail": "nis_incident_deadlines.py",
+            "x": 1,
+            "y": 3
+          },
+          {
+            "id": "ref",
+            "kind": "user",
+            "label": "Referente CSIRT",
+            "detail": "designato entro 31/12",
+            "x": 2,
+            "y": 3
+          },
+          {
+            "id": "csirt",
+            "kind": "server",
+            "label": "CSIRT Italia",
+            "detail": "riceve le notifiche",
+            "x": 3,
+            "y": 3
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "gen",
+            "to": "cdn",
+            "label": "output generati"
+          },
+          {
+            "id": "l2",
+            "from": "cdn",
+            "to": "ci",
+            "label": "artefatti finali"
+          },
+          {
+            "id": "l3",
+            "from": "ci",
+            "to": "user",
+            "label": "rilascio"
+          },
+          {
+            "id": "l4",
+            "from": "inv",
+            "to": "gen",
+            "label": "censisce"
+          },
+          {
+            "id": "l5",
+            "from": "calc",
+            "to": "ref",
+            "label": "scadenze"
+          },
+          {
+            "id": "l6",
+            "from": "ref",
+            "to": "csirt",
+            "label": "notifiche"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Ogni scadenza diventa qualcosa che deve esistere e funzionare: marcatura degli output AI (2/12/2026), referente CSIRT (31/12/2026), notifica in tre tempi (1/1/2027) e inventario per l'Allegato III (2/12/2027).",
+            "status": [
+              {
+                "id": "gen",
+                "status": "active"
+              },
+              {
+                "id": "cdn",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "idle"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "inv",
+                "status": "active"
+              },
+              {
+                "id": "calc",
+                "status": "idle"
+              },
+              {
+                "id": "ref",
+                "status": "active"
+              },
+              {
+                "id": "csirt",
+                "status": "active"
+              }
+            ],
+            "badges": [
+              {
+                "on": "gen",
+                "text": "2 dic 2026: art. 50(2)",
+                "tone": "warn"
+              },
+              {
+                "on": "ref",
+                "text": "31 dic 2026: designazione",
+                "tone": "warn"
+              },
+              {
+                "on": "csirt",
+                "text": "1 gen 2027: notifica in 3 tempi",
+                "tone": "info"
+              },
+              {
+                "on": "inv",
+                "text": "2 dic 2027: Allegato III",
+                "tone": "info"
+              }
+            ],
+            "flows": []
+          },
+          {
+            "section": 1,
+            "caption": "Il generatore incorpora segnali leggibili da software: manifest C2PA (box JUMBF) e IPTC Digital Source Type nell'XMP; un'etichetta solo visiva non basta. La notifica NIS parte dalla presa di conoscenza: 24 h, 72 h, poi un mese dalla notifica.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "active"
+              },
+              {
+                "id": "cdn",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "idle"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "idle"
+              },
+              {
+                "id": "ref",
+                "status": "active"
+              },
+              {
+                "id": "csirt",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "C2PA + IPTC XMP"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "24h → 72h → relazione"
+              }
+            ],
+            "badges": [
+              {
+                "on": "gen",
+                "text": "jumd + UUID 'c2pa'",
+                "tone": "ok"
+              },
+              {
+                "on": "gen",
+                "text": "XMP: trainedAlgorithmicMedia",
+                "tone": "ok"
+              },
+              {
+                "on": "ref",
+                "text": "T0 = presa di conoscenza",
+                "tone": "info"
+              },
+              {
+                "on": "csirt",
+                "text": "relazione: 1 mese dalla notifica",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "L'ottimizzatore rimuove in silenzio il manifest JUMBF e lascia nell'XMP un riferimento orfano: una ricerca testuale di 'c2pa' darebbe un falso verde. Lato NIS, +24 h sull'ora locale a cavallo del cambio dell'ora diventano 25 h reali.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "ok"
+              },
+              {
+                "id": "cdn",
+                "status": "danger"
+              },
+              {
+                "id": "ci",
+                "status": "busy"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "danger"
+              },
+              {
+                "id": "ref",
+                "status": "idle"
+              },
+              {
+                "id": "csirt",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "immagine marcata"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "manifest JUMBF rimosso"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "immagine senza manifest"
+              }
+            ],
+            "badges": [
+              {
+                "on": "cdn",
+                "text": "XMP: ref orfano self#jumbf",
+                "tone": "danger"
+              },
+              {
+                "on": "ci",
+                "text": "ricerca 'c2pa': falso positivo",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "tutti saltati: CI verde",
+                "tone": "warn"
+              },
+              {
+                "on": "calc",
+                "text": "+24h locale = 25h reali",
+                "tone": "danger"
+              },
+              {
+                "on": "calc",
+                "text": "31 gen + 1 mese = ?",
+                "tone": "warn"
+              },
+              {
+                "on": "ref",
+                "text": "runbook solo su carta",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Ogni obbligo diventa una voce di backlog che fallisce in modo visibile: lo step in CI blocca il rilascio degli output non marcati, l'inventario è versionato, il referente è designato e il runbook 24h/72h si prova con il calcolatore.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "ok"
+              },
+              {
+                "id": "cdn",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "safe"
+              },
+              {
+                "id": "user",
+                "status": "safe"
+              },
+              {
+                "id": "inv",
+                "status": "ok"
+              },
+              {
+                "id": "calc",
+                "status": "ok"
+              },
+              {
+                "id": "ref",
+                "status": "ok"
+              },
+              {
+                "id": "csirt",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "output generati"
+              },
+              {
+                "link": "l3",
+                "kind": "blocked",
+                "label": "output non marcato"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "ruolo e marcatura"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "scadenze reali"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "fail-closed",
+                "tone": "ok"
+              },
+              {
+                "on": "inv",
+                "text": "versionato in repo",
+                "tone": "ok"
+              },
+              {
+                "on": "ref",
+                "text": "designato entro 31/12",
+                "tone": "ok"
+              },
+              {
+                "on": "calc",
+                "text": "esercitazione da tavolo",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "Lo script controlla solo .png, .jpg, .jpeg e .webp, salta i file oltre 100 MB e cerca la sequenza binaria jumd + UUID del manifest store, non la parola 'c2pa'.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "dim"
+              },
+              {
+                "id": "cdn",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "dim"
+              },
+              {
+                "id": "ref",
+                "status": "dim"
+              },
+              {
+                "id": "csirt",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "byte grezzi"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "firma: jumd + UUID",
+                "tone": "info"
+              },
+              {
+                "on": "ci",
+                "text": ">100 MB: saltato",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "IPTC: 3 tipi sintetici",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "Lo script separa l'XMP dal resto del file: cerca la firma C2PA solo fuori dall'XMP e i tipi IPTC solo dentro. Il riferimento orfano non conta e gli URI di c2pa.actions non valgono come IPTC.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "dim"
+              },
+              {
+                "id": "cdn",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "dim"
+              },
+              {
+                "id": "ref",
+                "status": "dim"
+              },
+              {
+                "id": "csirt",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "byte grezzi"
+              }
+            ],
+            "badges": [
+              {
+                "on": "cdn",
+                "text": "XMP: ref orfano",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "C2PA: fuori dall'XMP",
+                "tone": "info"
+              },
+              {
+                "on": "ci",
+                "text": "IPTC: dentro l'XMP",
+                "tone": "info"
+              },
+              {
+                "on": "ci",
+                "text": "ref orfano ignorato",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "solo presenza, non firma",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "check_file restituisce tre stati: saltato, illeggibile, verificato. Gli exit code distinguono output non marcati o illeggibili (1) dal caso in cui nessun file è stato verificato (2), anche con --allow-skip.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "dim"
+              },
+              {
+                "id": "cdn",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "safe"
+              },
+              {
+                "id": "user",
+                "status": "safe"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "dim"
+              },
+              {
+                "id": "ref",
+                "status": "dim"
+              },
+              {
+                "id": "csirt",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "file ordinati (sorted)"
+              },
+              {
+                "link": "l3",
+                "kind": "blocked",
+                "label": "exit 1"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "0 = tutti marcati",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "1 = non marcati, illeggibili, saltati",
+                "tone": "danger"
+              },
+              {
+                "on": "ci",
+                "text": "2 = nessun file verificato",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "saltati ok solo con --allow-skip",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "add_hours somma le ore in UTC, quindi 24 h sono sempre 24 h reali: presa di conoscenza sabato 30/10/2027 alle 09:30 CEST, pre-notifica entro domenica 31/10 alle 08:30 CET. Senza --notified la relazione si calcola dalla scadenza delle 72 h.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "dim"
+              },
+              {
+                "id": "cdn",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "active"
+              },
+              {
+                "id": "ref",
+                "status": "active"
+              },
+              {
+                "id": "csirt",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "entro 31/10 08:30 CET"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "pre-notifica 24h"
+              }
+            ],
+            "badges": [
+              {
+                "on": "calc",
+                "text": "aware 30/10 09:30 CEST",
+                "tone": "info"
+              },
+              {
+                "on": "calc",
+                "text": "senza --notified: base 72h",
+                "tone": "warn"
+              },
+              {
+                "on": "calc",
+                "text": "31 gen + 1 mese = 28/29 feb",
+                "tone": "info"
+              },
+              {
+                "on": "ref",
+                "text": "scade 31/10 08:30 CET",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "L'inventario è uno screening tecnico, non una classificazione giuridica. image-generator è un fornitore con C2PA e IPTC verificati in CI; cv-ranking è un deployer che profila persone fisiche in un'area dell'Allegato III e va sottoposto al legale.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "ok"
+              },
+              {
+                "id": "cdn",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "inv",
+                "status": "active"
+              },
+              {
+                "id": "calc",
+                "status": "dim"
+              },
+              {
+                "id": "ref",
+                "status": "dim"
+              },
+              {
+                "id": "csirt",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "art_50_2_marking"
+              }
+            ],
+            "badges": [
+              {
+                "on": "gen",
+                "text": "provider: c2pa + iptc",
+                "tone": "ok"
+              },
+              {
+                "on": "gen",
+                "text": "verified_in_ci: true",
+                "tone": "ok"
+              },
+              {
+                "on": "inv",
+                "text": "cv-ranking: deployer",
+                "tone": "info"
+              },
+              {
+                "on": "inv",
+                "text": "profiles_natural_persons: true",
+                "tone": "danger"
+              },
+              {
+                "on": "inv",
+                "text": "needs_legal_review",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "Lo script va eseguito dopo l'ottimizzatore, sugli artefatti che arrivano davvero all'utente. È una prima barriera senza dipendenze: non valida le firme, non rileva i watermark invisibili e copre solo le immagini.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "idle"
+              },
+              {
+                "id": "cdn",
+                "status": "busy"
+              },
+              {
+                "id": "ci",
+                "status": "safe"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "active"
+              },
+              {
+                "id": "ref",
+                "status": "active"
+              },
+              {
+                "id": "csirt",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "output CDN in staging"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "scadenze 24h/72h"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "cartella vuota → exit 2",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "chmod 000 → [ERROR]",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "firma: serve c2patool",
+                "tone": "info"
+              },
+              {
+                "on": "calc",
+                "text": "15/01 09:30 → 16/01, 18/01, 18/02",
+                "tone": "info"
+              },
+              {
+                "on": "ref",
+                "text": "raggiungibile entro 24h?",
+                "tone": "warn"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "en": {
+      "title": "December 2 and 31: the AI Act and NIS2 become engineering tasks",
+      "subtitle": "Machine-readable marking of outputs, incident notification within 24/72 hours and an inventory of AI systems: how to turn deadlines into tests, scripts and runbooks you can verify.",
+      "tldr": [
+        "Under Art. 50(2) of the AI Act, as amended by Regulation (EU) 2026/1744, synthetic output must be detectable by software. A CI test that fails when an image isn't marked is worth more than a written policy.",
+        "From January 1, 2027, organisations added to the NIS list in 2026 must notify significant incidents in three steps: an early warning within 24 hours, a notification within 72 hours and a final report within one month. Deadlines must be calculated in elapsed time, not in wall-clock time.",
+        "An inventory of AI systems, a CSIRT contact person, a runbook tested in an exercise and an account on the ENISA platform are tasks with an owner and a date, not paperwork to put off."
+      ],
+      "sections": [
+        {
+          "heading": "Why these dates end up in the backlog",
+          "body": "Two deadlines arrive at the end of the year. They look like compliance work, but you meet them by writing code and organising people. Here is the calendar, taken from Regulation (EU) 2026/1744 (Digital Omnibus on AI), ACN Determinations 127434/2026 and 314287/2026, Legislative Decree 138/2024 and ENISA communications:\n\n- **September 11, 2026**: manufacturers subject to the Cyber Resilience Act submit their reports through ENISA's Single Reporting Platform, which is already live.\n- **December 2, 2026**: AI Act. The new Art. 5 prohibitions start to apply, covering systems that generate non-consensual intimate images and child sexual abuse material. The Art. 50(2) obligation also kicks in for generative AI systems placed on the market before August 2, 2026.\n- **December 31, 2026**: organisations added to the NIS list in 2026 must designate their CSIRT contact person.\n- **January 1, 2027**: the same organisations must start notifying significant incidents in three steps.\n- **December 2, 2027**: the obligations for high-risk systems in Annex III apply. The Commission's guidelines on classification are still in draft.\n\nThe first of these dates has already passed. If you have systems in that scope, marking should already be in production, and it's better to confirm that with an automated check than from memory.\n\nNone of these deadlines is met with a PDF. Each one needs something that exists and works: a pipeline that marks outputs, a test that notices when it stops doing so, a reachable person with a clearly defined role, a runbook with times on it, an account that has already been created. In this article we follow three concrete examples: a CI script, a deadline calculator and a YAML inventory.\n\n> This article is not legal advice. Always check dates against the official text, and confirm whether they apply to your case with whoever handles compliance."
+        },
+        {
+          "heading": "How marking and notification actually work",
+          "body": "**Marking (Art. 50(2)).** The requirement is that synthetic content be detectable *by software*, for example through provenance metadata or a watermark. A purely visual label, such as an \"AI-generated\" caption in the interface, is not enough. The example looks at two families of machine-readable signals:\n\n- **C2PA manifest.** A binary structure embedded in the file, in the JUMBF box format. The *manifest store* is identified by the `jumd` description box followed by a fixed UUID, `63327061-0011-0010-8000-00AA00389B71`, whose first 4 bytes spell the ASCII string `c2pa`. Where the manifest is embedded depends on the format: APP11 segments in JPEG, a `caBX` chunk in PNG, a `C2PA` chunk in WebP.\n- **IPTC Digital Source Type.** A value in the XMP metadata (the text packet `<x:xmpmeta> ... </x:xmpmeta>`) that declares where the content came from. For synthetic media the script looks for `trainedAlgorithmicMedia`, `compositeSynthetic` and `compositeWithTrainedAlgorithmicMedia`.\n\nThere is also a third family, the **invisible watermark**, embedded in the pixels. You can't find it by searching the file's bytes: detecting it requires the vendor's detector.\n\n**Three-step NIS notification.** The clock starts when you **become aware** of the significant incident. From there:\n\n1. within **24 hours**, an early warning to CSIRT Italia;\n2. within **72 hours**, a notification with an initial assessment;\n3. within **one month of the notification**, a final report.\n\nThe third deadline has a different starting point from the first two: it runs from when the notification is sent, not from when you became aware. As we'll see, this changes how it has to be calculated."
+        },
+        {
+          "heading": "The problem: markings that vanish and clocks that get it wrong",
+          "body": "The main risk isn't forgetting to mark outputs on day one. It's **losing the marking silently** in a later release. Between the generator and the user there are often image optimisers, CDNs, format conversions and thumbnail generators. Some of them strip exactly the \"unnecessary\" metadata blocks, including the JUMBF manifest. Nobody notices by looking at the image, because to the eye nothing has changed.\n\nNaive checks have their own traps:\n\n- **Orphaned references.** After the manifest is removed, the XMP may still contain a reference such as `dcterms:provenance='self#jumbf=/c2pa/...'`. A text search for `c2pa` would find it and pass a file that no longer has the manifest.\n- **Overlapping signals.** The `c2pa.actions` assertions inside a C2PA manifest reuse the same `digitalSourceType` URIs as IPTC. If you search the whole file for them, an image with only C2PA would also appear to be marked with IPTC.\n- **Green CI that verified nothing.** If every file is skipped because it's too large or unreadable, a check that only counts failures exits successfully.\n\nOn the NIS side the problem is time. In Python, adding a `timedelta` to a `datetime` with a `ZoneInfo` time zone does arithmetic on **local time**, the time the clock shows, not on the time that has actually elapsed. Across a daylight saving change, \"plus 24 hours\" becomes 23 or 25 real hours. In autumn the error goes the wrong way: the calculated deadline lands an hour after the real one. \"One month\" is ambiguous too, because January 31 plus one month doesn't exist. Finally there's the most common problem: a 24/72-hour runbook that exists only on paper and that nobody has ever run with a real clock ticking."
+        },
+        {
+          "heading": "The solution: five backlog items, each one verifiable",
+          "body": "The principle is to turn each obligation into something that **fails visibly** when it isn't met:\n\n- **A CI test for marking.** A step in the release pipeline scans the generated outputs and blocks the release if any of them isn't marked. You'll find it in `check_ai_marking.py`.\n- **An Annex III inventory.** A versioned file listing your AI systems, your role (provider or deployer), how marking is applied, and which systems are high-risk candidates to send to legal well before December 2, 2027. It's `ai-system-inventory.yaml`.\n- **A CSIRT contact person**, designated by December 31 if you were added to the NIS list in 2026.\n- **A 24h/72h runbook** with roles and times, tested in at least one exercise. The `nis_incident_deadlines.py` calculator is meant for exactly those exercises: you enter the time you became aware of the incident and get the real deadlines.\n- **An account on ENISA's Single Reporting Platform** for manufacturers subject to the CRA, created *before* you need it.\n\nThe three scripts share a philosophy, **fail-closed**: when in doubt, the check fails. A false red costs a few minutes of investigation. A false green means someone else finds the problem for you.\n\nThe examples are for teaching. Read them, adapt them to your pipeline and test them in an isolated environment before they become a release gate."
+        },
+        {
+          "heading": "Inside the code: the C2PA manifest signature",
+          "body": "Lines 57-58 set the scope: only the `.png`, `.jpg`, `.jpeg` and `.webp` extensions are checked, and files over 100 MB are skipped, so an abnormal artifact can't exhaust the CI runner's memory.\n\nThe `XMP_START` and `XMP_END` constants (lines 60-61) delimit an uncompressed XMP packet. As the docstring says, only the standard `x:` prefix is recognised: compressed packets or packets with other prefixes are not inspected.\n\nThe core is `C2PA_MANIFEST_STORE_SIGNATURE` (lines 65-67). It doesn't search for the word `c2pa`, which can also appear as text in an orphaned reference. It searches for the **binary sequence** made of the `jumd` box type followed by the 16 bytes of the manifest store UUID. The syntactic trick is Python's implicit concatenation of adjacent strings: `\"63327061\" \"0011\" \"0010\" \"8000\" \"00aa00389b71\"` becomes a single hex string, which `bytes.fromhex` converts into bytes. Splitting it this way keeps the UUID groups readable and makes it easier to compare against the specification.\n\n`IPTC_SYNTHETIC_TYPES` (lines 69-73) holds the final part of the IPTC vocabulary URIs for the three synthetic types. They are `bytes` rather than `str` because the file is read and compared as raw bytes, without decoding: an image isn't text, and decoding it would introduce needless errors. The comparison is case-sensitive, consistent with the vocabulary URIs.",
+          "code": {
+            "file": "check_ai_marking.py",
+            "from": 57,
+            "to": 73,
+            "note": "The C2PA signature is binary ('jumd' + UUID), not the word 'c2pa', so an orphaned text reference isn't enough to pass."
+          }
+        },
+        {
+          "heading": "Inside the code: separating XMP from the rest of the file",
+          "body": "These lines fix the two traps described earlier, and they do it symmetrically.\n\n`xmp_packet_spans` (lines 76-90) walks the bytes and collects the `(begin, end)` pairs of each XMP packet. Three details are worth noting:\n\n- the closing tag is searched for **starting from `begin`** (line 84), so an opening tag is never paired with a closing tag that comes before it;\n- if the closing tag is missing, the loop stops (lines 85-86): a truncated packet isn't treated as valid XMP;\n- `start = end` (line 89) resumes after the packet just found, which avoids overlaps and infinite loops.\n\nTwo opposite functions build on it:\n\n- `extract_xmp_packets` (lines 93-95) returns **only** the XMP packets;\n- `remove_xmp_packets` (lines 98-106) returns the file **without** the XMP packets. It collects the fragments in a list and joins them with a single `b\"\".join`, which is more efficient than concatenating `bytes` in a loop.\n\nWith that in place, the two checks become precise:\n\n- `has_c2pa_manifest` (lines 109-116) looks for the binary signature **outside** the XMP. The binary signature already makes a false positive from a text reference unlikely; excluding the XMP closes the remaining case and makes the intent explicit.\n- `has_iptc_synthetic_source` (lines 119-125) looks for the IPTC types **inside** the XMP. This way the same URIs reused in `c2pa.actions` assertions aren't counted as IPTC, and a file with only the manifest doesn't pass `--require iptc`.\n\nOne deliberate limitation remains: this is a **presence** check. The script doesn't verify that the manifest is signed, intact or actually tied to that image.",
+          "code": {
+            "file": "check_ai_marking.py",
+            "from": 76,
+            "to": 125,
+            "note": "C2PA is searched for outside the XMP, IPTC only inside it: this symmetry is what eliminates the false positives."
+          }
+        },
+        {
+          "heading": "Inside the code: exit codes that don't lie",
+          "body": "Before the loop, take a look at `check_file` (lines 128-145), which returns a **three-state** result instead of a plain boolean:\n\n- `(None, {})`: file skipped because it's too large. The `stat()` check happens *before* `read_bytes()`, so the file is never loaded into memory.\n- `(False, None)`: unreadable file. `OSError` also covers `PermissionError`.\n- `(bool, dict)`: file verified, with details of the markers found.\n\nWith `--require any`, any marker is enough; with `c2pa` or `iptc`, that specific one is required (line 144).\n\nThe loop in `main` (lines 185-203) keeps three separate counters: `failures`, `skipped` and `unreadable`. An unreadable file **also** counts as a failure (lines 195-196), because a file that can't be read can't be considered compliant.\n\nThe decisive part is lines 205-228:\n\n- `verified = checked - unreadable`. If it's zero, the exit is with **code 2**, even with `--allow-skip` (lines 207-213). A CI run that verified nothing must not show green.\n- If at least one file was verified and there are failures, the exit is with **code 1** (lines 220-223), along with a message saying what to fix: the generation pipeline or the permissions.\n- Skipped files without `--allow-skip` also lead to **code 1** (lines 224-227). Accepting them takes an explicit choice, which stays written in the pipeline configuration and shows up in code review.\n\nThis hierarchy of codes lets CI tell \"outputs not marked\" (1) apart from \"wrong configuration or no files verified\" (2), which usually need different people to fix. Finally, `collect_files` (lines 148-154) sorts the files with `sorted`: the same input always produces the same output, which makes CI logs comparable from one run to the next.",
+          "code": {
+            "file": "check_ai_marking.py",
+            "from": 185,
+            "to": 228,
+            "note": "Fail-closed: zero verified files gives 2, skipped files without --allow-skip give 1."
+          }
+        },
+        {
+          "heading": "Inside the code: NIS deadlines in elapsed time",
+          "body": "`add_hours` (lines 52-55) is the function that fixes the most insidious bug. It converts to UTC, adds the hours and converts back to the local time zone. UTC has no daylight saving changes, so 24 hours are always 24 real hours. An example with `Europe/Rome`: in 2027 summer time ends on Sunday, October 31. If the team becomes aware of an incident on Saturday, October 30 at 09:30 (summer time, 07:30 UTC), the early warning is due on Sunday the 31st at 08:30 standard time (07:30 UTC). With local-time arithmetic the result would be 09:30, which is 25 real hours: one hour past the real deadline.\n\n`add_one_month` (lines 44-49) handles the calendar month:\n\n- `dt.month // 12` is 1 only in December, so the year advances correctly;\n- `dt.month % 12 + 1` takes December (12) to January (1);\n- `calendar.monthrange(year, month)[1]` returns the last day of the target month, and `min` clamps the day there: January 31 plus one month becomes February 28 (or 29), with no `ValueError`.\n\nHere the month is counted in local time, because \"one month\" is a calendar concept, not a fixed duration. It's still a technical interpretation: the authoritative reference is the procedure published by ACN and CSIRT Italia.\n\n`parse_local` (lines 58-60) treats a time without a time zone as local time in the chosen zone, and converts a time that already specifies a zone into the chosen one.\n\n`compute_deadlines` (lines 63-80) applies the three rules. If the notification hasn't been sent yet, the final report is calculated from the 72-hour deadline, which is the **latest possible** date. The comment on lines 66-68 states it plainly: notifying earlier also brings the report deadline forward, so it has to be recalculated with `--notified`. The `final_report_basis` field states which basis was used, so nobody mistakes an estimate for a final deadline.\n\nIn `main`, line 122 rejects a notification earlier than the time of awareness, and the `--json` option produces output ready for a ticketing system.",
+          "code": {
+            "file": "nis_incident_deadlines.py",
+            "from": 44,
+            "to": 80,
+            "note": "Hours added in UTC, the month added on the local calendar with the day clamped to the end of the month."
+          }
+        },
+        {
+          "heading": "Inside the code: the inventory as a technical screening",
+          "body": "`ai-system-inventory.yaml` doesn't classify anything in legal terms, and its header says so (lines 32-33). Its job is to get the right questions to legal with the data already collected.\n\nThe last entry, `cv-ranking` (lines 111-137), is the most instructive:\n\n- `role: deployer` with `supplier` filled in (lines 113-116): this is a finished third-party HR product, used under the organisation's own authority. For deployers you record `in_use_since` rather than `placed_on_market`, because placing on the market and putting into service are acts of the provider (lines 21-23).\n- `art_50_2_marking.applies: false` (line 121): the output is scores, not synthetic media. The note on lines 125-127 points out the opposite case: if the system had been developed in-house, you would probably be the provider (Art. 3(3)).\n- `candidate_areas: [employment_workers_management]` (line 129) uses the identifiers from the `annex_iii_areas` list (lines 40-48), which correspond to points 1-8 of Annex III.\n- `profiles_natural_persons: true` (line 132) is the most important field. The comment on lines 130-131 refers to the last subparagraph of Art. 6(3): systems that profile natural persons and fall within an Annex III area are always considered high-risk.\n- `status: needs_legal_review` with `review_due` (lines 133-135): a date by which the review must be done, well before December 2, 2027.\n\nThe `enums` section (lines 52-57) makes the file machine-validatable. The key names match the field paths, so a CI script can reject values that aren't on the list. The `provider_obligation` value is there for deployers, who use it to indicate that the marking obligation lies with the provider.\n\nTwo caveats remain, from lines 25-30. The transitional period in Art. 111(4) covers only systems **placed on the market** before August 2, 2026. For internal systems that have only been put into service, check applicability with legal.",
+          "code": {
+            "file": "ai-system-inventory.yaml",
+            "from": 111,
+            "to": 137,
+            "note": "Role, time basis, Annex III area and profiling: the four facts legal will ask for first."
+          }
+        },
+        {
+          "heading": "Trade-offs, alternatives and how to try it",
+          "body": "**What `check_ai_marking.py` doesn't do.** It doesn't validate C2PA signatures, doesn't check that the manifest really refers to that image and doesn't detect invisible watermarks. Full verification requires the official C2PA tools (for example `c2patool`) and the watermark vendor's detector. The script's advantage is that it has no dependencies, it's fast and you can read it in five minutes: it works as a first barrier in CI, not as the only safeguard. It also covers only images. For text and other formats, marking goes through other channels (the inventory includes the `api_metadata` method) and needs a dedicated check.\n\n**Where to run it.** The most useful place is **after** the optimisers, on the artifacts that actually reach the user: thumbnails, conversions, CDN output in staging. That's where metadata gets lost.\n\n**Alternatives.** Instead of searching bytes, you can fully parse the JUMBF boxes with a C2PA library: it's more precise but adds dependencies to maintain. For the NIS calculator, you can build the logic directly into your incident management tool using the `--json` output.\n\n**How to try it, in an isolated environment.** Prepare a fixtures folder with a marked image produced by your pipeline, the same image after passing through your optimiser, and an unmarked image. Then:\n\n```\npython3 check_ai_marking.py ./fixtures --require any; echo $?\npython3 check_ai_marking.py ./fixtures --require c2pa; echo $?\n```\n\nEdge cases to check: a folder with no images must give 2; a file with its permissions removed (`chmod 000`, as a non-root user) must show up as `[ERROR]`. For the calculator, try a normal date and one that spans a daylight saving change:\n\n```\npython3 nis_incident_deadlines.py --aware 2027-01-15T09:30 --tz Europe/Rome\npython3 nis_incident_deadlines.py --aware 2027-10-30T09:30 --tz Europe/Rome\n```\n\nIn the first case the expected deadlines are January 16 09:30, January 18 09:30 and February 18 09:30. In the second, the early warning is due on October 31 at 08:30 CET. Finally, use the script during a real tabletop exercise: start the clock, enter the time of awareness and check that whoever has to sign off the early warning can be reached before the 24-hour deadline."
+        }
+      ],
+      "takeaways": [
+        "Add a step to your release pipeline that fails if a generated output doesn't carry a machine-readable marker, and run it on the artifacts after optimisers and CDNs, not only on the generator's output.",
+        "Design compliance checks to fail closed: zero verified files, or skipped files without an explicit exception, must turn CI red.",
+        "Calculate 24/72-hour deadlines in UTC and the month on the local calendar, and recalculate the final report deadline as soon as the notification has actually been sent.",
+        "Keep an inventory of your AI systems in the repository with role, marking method, Annex III areas and profiling, and send the candidates to legal with a review date.",
+        "By December 31, designate your CSIRT contact person if you were added to the NIS list in 2026, create the ENISA platform account if you're subject to the CRA, and test the 24h/72h runbook in an exercise."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 1,
+          "title": "NIS notification in three stages: where each clock starts",
+          "caption": "The exchange with CSIRT Italia uses the example dates from the docstring of nis_incident_deadlines.py (--aware 2027-01-15T09:30 --notified 2027-01-17T16:00, Europe/Rome). The 24-hour and 72-hour deadlines run from awareness, the final report from when the notification is actually sent. Here the notification goes out before the 72 hours are up, so the final report is due earlier than the 18/02 09:30 the calculator would give without --notified.",
+          "actors": [
+            {
+              "id": "team",
+              "label": "Security team"
+            },
+            {
+              "id": "ref",
+              "label": "CSIRT contact person"
+            },
+            {
+              "id": "csirt",
+              "label": "CSIRT Italia"
+            }
+          ],
+          "messages": [
+            {
+              "from": "team",
+              "to": "ref",
+              "kind": "async",
+              "label": "Significant incident: awareness 15/01 09:30",
+              "caption": "The 24-hour and 72-hour deadlines run from this moment (--aware)."
+            },
+            {
+              "from": "ref",
+              "to": "csirt",
+              "kind": "async",
+              "label": "Early warning (by 16/01 09:30)",
+              "caption": "Awareness + 24 hours (early_warning_due)."
+            },
+            {
+              "from": "ref",
+              "to": "csirt",
+              "kind": "async",
+              "label": "Notification with initial assessment: sent 17/01 16:00",
+              "caption": "The deadline was 18/01 at 09:30 (awareness + 72 hours, notification_due). Sending it early changes the starting point of the third deadline (--notified)."
+            },
+            {
+              "from": "ref",
+              "to": "csirt",
+              "kind": "async",
+              "label": "Final report (by 17/02 16:00)",
+              "caption": "One month from sending the notification, not from awareness. Without --notified the calculator starts from the 72-hour deadline and returns 18/02 at 09:30, the latest possible date."
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 7,
+          "title": "compute_deadlines across the clock change (Europe/Rome, 2027)",
+          "caption": "The compute_deadlines calls with --aware 2027-10-30T09:30 and no --notified. Hours are added in UTC, so the early warning is due at 08:30 CET, not 09:30, which would mean 25 real hours. The month, by contrast, is added on the local calendar.",
+          "actors": [
+            {
+              "id": "cd",
+              "label": "compute_deadlines"
+            },
+            {
+              "id": "ah",
+              "label": "add_hours"
+            },
+            {
+              "id": "am",
+              "label": "add_one_month"
+            }
+          ],
+          "messages": [
+            {
+              "from": "cd",
+              "to": "ah",
+              "kind": "call",
+              "label": "add_hours(aware, 24, tz)",
+              "caption": "aware = Saturday 30/10 09:30, summer time (07:30 UTC)."
+            },
+            {
+              "from": "ah",
+              "to": "cd",
+              "kind": "return",
+              "label": "31/10 08:30 CET",
+              "caption": "astimezone(timezone.utc) + timedelta(hours=24) gives 31/10 07:30 UTC, which is converted back to Europe/Rome after summer time has ended. With local-time arithmetic the result would be 09:30, an hour past the real deadline. The value goes into early_warning_due."
+            },
+            {
+              "from": "cd",
+              "to": "ah",
+              "kind": "call",
+              "label": "add_hours(aware, 72, tz)",
+              "caption": "Same path: convert to UTC, add the hours, convert back to the local time zone."
+            },
+            {
+              "from": "ah",
+              "to": "cd",
+              "kind": "return",
+              "label": "02/11 08:30 CET",
+              "caption": "07:30 UTC + 72 hours = 02/11 07:30 UTC. The value goes into notification_due."
+            },
+            {
+              "from": "cd",
+              "to": "am",
+              "kind": "call",
+              "label": "add_one_month(final_basis)",
+              "caption": "notified is None, so final_basis = notification, i.e. the 72-hour deadline and the latest possible date."
+            },
+            {
+              "from": "am",
+              "to": "cd",
+              "kind": "return",
+              "label": "02/12 08:30 CET",
+              "caption": "The month is added on the local calendar with dt.replace. 2 December exists, so min leaves the day unchanged. final_report_basis is \"72h deadline (latest possible date; recompute with --notified)\"."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "AI marking in CI and NIS notification: from deadlines to code",
+        "components": [
+          {
+            "id": "inv",
+            "kind": "file",
+            "label": "AI inventory",
+            "detail": "ai-system-inventory.yaml",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "gen",
+            "kind": "app",
+            "label": "AI generator",
+            "detail": "image-generator, provider",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "cdn",
+            "kind": "cloud",
+            "label": "Optimizer / CDN",
+            "detail": "thumbnails, conversions",
+            "x": 2,
+            "y": 0
+          },
+          {
+            "id": "ci",
+            "kind": "ci",
+            "label": "check_ai_marking.py",
+            "detail": "CI step, release gate",
+            "x": 3,
+            "y": 0
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User",
+            "detail": "receives the image",
+            "x": 4,
+            "y": 0
+          },
+          {
+            "id": "calc",
+            "kind": "terminal",
+            "label": "NIS calculator",
+            "detail": "nis_incident_deadlines.py",
+            "x": 1,
+            "y": 3
+          },
+          {
+            "id": "ref",
+            "kind": "user",
+            "label": "CSIRT contact",
+            "detail": "designated by Dec 31",
+            "x": 2,
+            "y": 3
+          },
+          {
+            "id": "csirt",
+            "kind": "server",
+            "label": "CSIRT Italia",
+            "detail": "receives notifications",
+            "x": 3,
+            "y": 3
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "gen",
+            "to": "cdn",
+            "label": "generated outputs"
+          },
+          {
+            "id": "l2",
+            "from": "cdn",
+            "to": "ci",
+            "label": "final artifacts"
+          },
+          {
+            "id": "l3",
+            "from": "ci",
+            "to": "user",
+            "label": "release"
+          },
+          {
+            "id": "l4",
+            "from": "inv",
+            "to": "gen",
+            "label": "records"
+          },
+          {
+            "id": "l5",
+            "from": "calc",
+            "to": "ref",
+            "label": "deadlines"
+          },
+          {
+            "id": "l6",
+            "from": "ref",
+            "to": "csirt",
+            "label": "notifications"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Each deadline turns into something that has to exist and work: marking of AI outputs (Dec 2, 2026), a CSIRT contact (Dec 31, 2026), three-stage notification (Jan 1, 2027) and an inventory for Annex III (Dec 2, 2027).",
+            "status": [
+              {
+                "id": "gen",
+                "status": "active"
+              },
+              {
+                "id": "cdn",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "idle"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "inv",
+                "status": "active"
+              },
+              {
+                "id": "calc",
+                "status": "idle"
+              },
+              {
+                "id": "ref",
+                "status": "active"
+              },
+              {
+                "id": "csirt",
+                "status": "active"
+              }
+            ],
+            "badges": [
+              {
+                "on": "gen",
+                "text": "Dec 2, 2026: Art. 50(2)",
+                "tone": "warn"
+              },
+              {
+                "on": "ref",
+                "text": "Dec 31, 2026: designation",
+                "tone": "warn"
+              },
+              {
+                "on": "csirt",
+                "text": "Jan 1, 2027: 3-stage notification",
+                "tone": "info"
+              },
+              {
+                "on": "inv",
+                "text": "Dec 2, 2027: Annex III",
+                "tone": "info"
+              }
+            ],
+            "flows": []
+          },
+          {
+            "section": 1,
+            "caption": "The generator embeds machine-readable signals: a C2PA manifest (JUMBF box) and IPTC Digital Source Type in the XMP; a visual-only label is not enough. NIS notification starts from becoming aware: 24 h, 72 h, then one month after the notification.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "active"
+              },
+              {
+                "id": "cdn",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "idle"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "idle"
+              },
+              {
+                "id": "ref",
+                "status": "active"
+              },
+              {
+                "id": "csirt",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "C2PA + IPTC XMP"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "24h → 72h → report"
+              }
+            ],
+            "badges": [
+              {
+                "on": "gen",
+                "text": "jumd + 'c2pa' UUID",
+                "tone": "ok"
+              },
+              {
+                "on": "gen",
+                "text": "XMP: trainedAlgorithmicMedia",
+                "tone": "ok"
+              },
+              {
+                "on": "ref",
+                "text": "T0 = becoming aware",
+                "tone": "info"
+              },
+              {
+                "on": "csirt",
+                "text": "report: 1 month after notification",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "The optimizer silently strips the JUMBF manifest and leaves an orphaned reference in the XMP: a text search for 'c2pa' would give a false green. On the NIS side, +24 h in local time across a clock change becomes 25 real hours.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "ok"
+              },
+              {
+                "id": "cdn",
+                "status": "danger"
+              },
+              {
+                "id": "ci",
+                "status": "busy"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "danger"
+              },
+              {
+                "id": "ref",
+                "status": "idle"
+              },
+              {
+                "id": "csirt",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "marked image"
+              },
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "JUMBF manifest stripped"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "image without manifest"
+              }
+            ],
+            "badges": [
+              {
+                "on": "cdn",
+                "text": "XMP: orphaned ref self#jumbf",
+                "tone": "danger"
+              },
+              {
+                "on": "ci",
+                "text": "'c2pa' search: false positive",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "all skipped: CI green",
+                "tone": "warn"
+              },
+              {
+                "on": "calc",
+                "text": "+24h local = 25 real hours",
+                "tone": "danger"
+              },
+              {
+                "on": "calc",
+                "text": "Jan 31 + 1 month = ?",
+                "tone": "warn"
+              },
+              {
+                "on": "ref",
+                "text": "runbook only on paper",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Each obligation becomes a backlog item that fails visibly: the CI step blocks the release of unmarked outputs, the inventory is versioned, the contact is designated and the 24h/72h runbook is rehearsed with the calculator.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "ok"
+              },
+              {
+                "id": "cdn",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "safe"
+              },
+              {
+                "id": "user",
+                "status": "safe"
+              },
+              {
+                "id": "inv",
+                "status": "ok"
+              },
+              {
+                "id": "calc",
+                "status": "ok"
+              },
+              {
+                "id": "ref",
+                "status": "ok"
+              },
+              {
+                "id": "csirt",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "generated outputs"
+              },
+              {
+                "link": "l3",
+                "kind": "blocked",
+                "label": "unmarked output"
+              },
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "role and marking"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "real deadlines"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "fail-closed",
+                "tone": "ok"
+              },
+              {
+                "on": "inv",
+                "text": "versioned in repo",
+                "tone": "ok"
+              },
+              {
+                "on": "ref",
+                "text": "designated by Dec 31",
+                "tone": "ok"
+              },
+              {
+                "on": "calc",
+                "text": "tabletop exercise",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "The script checks only .png, .jpg, .jpeg and .webp, skips files over 100 MB and looks for the binary sequence jumd + the manifest store UUID, not the word 'c2pa'.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "dim"
+              },
+              {
+                "id": "cdn",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "dim"
+              },
+              {
+                "id": "ref",
+                "status": "dim"
+              },
+              {
+                "id": "csirt",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "raw bytes"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "signature: jumd + UUID",
+                "tone": "info"
+              },
+              {
+                "on": "ci",
+                "text": ">100 MB: skipped",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "IPTC: 3 synthetic types",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "The script separates the XMP from the rest of the file: it looks for the C2PA signature only outside the XMP and for the IPTC types only inside it. The orphaned reference does not count, and c2pa.actions URIs do not count as IPTC.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "dim"
+              },
+              {
+                "id": "cdn",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "dim"
+              },
+              {
+                "id": "ref",
+                "status": "dim"
+              },
+              {
+                "id": "csirt",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "raw bytes"
+              }
+            ],
+            "badges": [
+              {
+                "on": "cdn",
+                "text": "XMP: orphaned ref",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "C2PA: outside the XMP",
+                "tone": "info"
+              },
+              {
+                "on": "ci",
+                "text": "IPTC: inside the XMP",
+                "tone": "info"
+              },
+              {
+                "on": "ci",
+                "text": "orphaned ref ignored",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "presence only, not signature",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "check_file returns three states: skipped, unreadable, verified. Exit codes distinguish unmarked or unreadable outputs (1) from the case where no file was verified (2), even with --allow-skip.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "dim"
+              },
+              {
+                "id": "cdn",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "safe"
+              },
+              {
+                "id": "user",
+                "status": "safe"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "dim"
+              },
+              {
+                "id": "ref",
+                "status": "dim"
+              },
+              {
+                "id": "csirt",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "files in order (sorted)"
+              },
+              {
+                "link": "l3",
+                "kind": "blocked",
+                "label": "exit 1"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "0 = all marked",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "1 = unmarked, unreadable, skipped",
+                "tone": "danger"
+              },
+              {
+                "on": "ci",
+                "text": "2 = no file verified",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "skips OK only with --allow-skip",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "add_hours adds hours in UTC, so 24 h are always 24 real hours: aware on Saturday Oct 30, 2027 at 09:30 CEST, early warning due by Sunday Oct 31 at 08:30 CET. Without --notified, the report deadline is calculated from the 72 h deadline.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "dim"
+              },
+              {
+                "id": "cdn",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "active"
+              },
+              {
+                "id": "ref",
+                "status": "active"
+              },
+              {
+                "id": "csirt",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "by Oct 31 08:30 CET"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "24h early warning"
+              }
+            ],
+            "badges": [
+              {
+                "on": "calc",
+                "text": "aware Oct 30 09:30 CEST",
+                "tone": "info"
+              },
+              {
+                "on": "calc",
+                "text": "without --notified: 72h base",
+                "tone": "warn"
+              },
+              {
+                "on": "calc",
+                "text": "Jan 31 + 1 month = Feb 28/29",
+                "tone": "info"
+              },
+              {
+                "on": "ref",
+                "text": "due Oct 31 08:30 CET",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "The inventory is a technical screening, not a legal classification. image-generator is a provider with C2PA and IPTC verified in CI; cv-ranking is a deployer that profiles natural persons in an Annex III area and must go to legal review.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "ok"
+              },
+              {
+                "id": "cdn",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "user",
+                "status": "dim"
+              },
+              {
+                "id": "inv",
+                "status": "active"
+              },
+              {
+                "id": "calc",
+                "status": "dim"
+              },
+              {
+                "id": "ref",
+                "status": "dim"
+              },
+              {
+                "id": "csirt",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l4",
+                "kind": "data",
+                "label": "art_50_2_marking"
+              }
+            ],
+            "badges": [
+              {
+                "on": "gen",
+                "text": "provider: c2pa + iptc",
+                "tone": "ok"
+              },
+              {
+                "on": "gen",
+                "text": "verified_in_ci: true",
+                "tone": "ok"
+              },
+              {
+                "on": "inv",
+                "text": "cv-ranking: deployer",
+                "tone": "info"
+              },
+              {
+                "on": "inv",
+                "text": "profiles_natural_persons: true",
+                "tone": "danger"
+              },
+              {
+                "on": "inv",
+                "text": "needs_legal_review",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "The script must run after the optimizer, on the artifacts that actually reach the user. It is a dependency-free first line of defense: it does not validate signatures, does not detect invisible watermarks and covers images only.",
+            "status": [
+              {
+                "id": "gen",
+                "status": "idle"
+              },
+              {
+                "id": "cdn",
+                "status": "busy"
+              },
+              {
+                "id": "ci",
+                "status": "safe"
+              },
+              {
+                "id": "user",
+                "status": "idle"
+              },
+              {
+                "id": "inv",
+                "status": "dim"
+              },
+              {
+                "id": "calc",
+                "status": "active"
+              },
+              {
+                "id": "ref",
+                "status": "active"
+              },
+              {
+                "id": "csirt",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "staging CDN output"
+              },
+              {
+                "link": "l5",
+                "kind": "data",
+                "label": "24h/72h deadlines"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "empty folder → exit 2",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "chmod 000 → [ERROR]",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "signature: needs c2patool",
+                "tone": "info"
+              },
+              {
+                "on": "calc",
+                "text": "Jan 15 09:30 → Jan 16, Jan 18, Feb 18",
+                "tone": "info"
+              },
+              {
+                "on": "ref",
+                "text": "reachable within 24h?",
+                "tone": "warn"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "safety": {
+      "safe": true,
+      "issues": []
+    },
+    "figureReview": [
+      "Ho ricontrollato tutte le date delle due figure sul codice e su un calendario reale. Figura 1: 16/01 09:30, 18/01 09:30, 17/02 16:00 e, senza --notified, 18/02 09:30, coerenti con la sezione 9. Figura 2: il 31/10/2027 è domenica, cioè l'ultima domenica di ottobre (fine dell'ora legale), e i valori 31/10 08:30 CET, 02/11 08:30 CET e 02/12 08:30 CET sono corretti.",
+      "Figura 2: l'etichetta 'add_one_month(notification)' diventa 'add_one_month(final_basis)', l'argomento che il codice passa davvero (riga 70). La didascalia spiega che final_basis = notification perché notified è None.",
+      "Figura 2: ogni ritorno ora indica il campo del dict in cui finisce (early_warning_due, notification_due). L'ultima didascalia riporta il testo esatto di final_report_basis e spiega che il mese si somma con dt.replace.",
+      "Figura 1: i messaggi verso CSIRT Italia passano da 'call' ad 'async', perché sono invii senza una risposta sincrona. Il primo messaggio ora è la segnalazione dell'incidente, con l'ora di presa di conoscenza legata a --aware. Le didascalie citano i campi early_warning_due e notification_due.",
+      "Figura 1: nella didascalia 'la relazione finale scade prima' era vago. Ora dice rispetto a cosa: il 18/02 09:30 calcolato senza --notified.",
+      "Non ho eliminato nessuna figura e non ne ho aggiunte. La 1 mostra lo scambio con CSIRT Italia e le diverse basi di calcolo (sezione 1). La 2 mostra le chiamate in compute_deadlines con il cambio dell'ora, inclusi i casi 72 ore e un mese che il testo non calcola (sezione 7). Nessun grafico: l'articolo non cita dati numerici dalle fonti."
+    ],
+    "stageReview": [
+      "Ho aggiunto il componente 'Referente CSIRT' (user). La scadenza del 31 dicembre riguarda la designazione del referente da parte del soggetto NIS, non il CSIRT: il badge '31 dic 2026: referente' era sul nodo sbagliato.",
+      "Ho corretto il collegamento calc → csirt 'notifiche'. Il calcolatore non invia nulla: calcola le scadenze (calc → ref) e la pre-notifica la manda il referente (ref → csirt).",
+      "Per restare entro gli 8 componenti ho tolto 'Immagine output'. Ora CDN → CI porta gli artefatti finali, e i badge dell'immagine sono passati su gen, cdn o ci: il riferimento orfano è sulla CDN, i limiti di dimensione e i casi d'errore sono sulla CI.",
+      "Ho spostato l'inventario in (0,1) con un collegamento diagonale verso il generatore, così non sembra un passo della pipeline di rilascio. La riga NIS è ora in y=3 e i collegamenti non si incrociano.",
+      "Ho aggiunto uno stato per la sezione 4: estensioni controllate, limite di 100 MB, firma jumd + UUID e non la parola 'c2pa'.",
+      "Sezione 0: il badge '1 gen 2027: 3 tempi' è passato da calc a CSIRT Italia, perché è l'obbligo di notifica. Il calcolatore resta idle perché la sezione non ne parla.",
+      "Sezione 1: T0 = presa di conoscenza è sul referente e il flusso 24h → 72h → relazione va da ref a csirt.",
+      "Sezione 2: ho aggiunto la trappola 'tutti saltati = CI verde' e il runbook mai provato. Il flusso verso l'utente mostra l'immagine senza manifest che arriva senza che nessuno se ne accorga. Ho tolto il tipo 'leak', che indica fuga di dati e non perdita di metadati.",
+      "Sezione 6: exit 0 richiede anche che nessun file sia saltato, salvo --allow-skip. Exit 1 comprende anche i file saltati senza --allow-skip. Ho aggiornato i badge di conseguenza.",
+      "Sezione 7: la scadenza 31/10 08:30 CET è ora sul referente, che deve rispettarla. Ho controllato la data: il 31/10/2027 è domenica, giorno in cui finisce l'ora legale; 07:30 UTC + 24 h = 07:30 UTC = 08:30 CET.",
+      "Sezione 9: ho controllato le scadenze del 15/01 (16/01, 18/01 e 18/02 alle 09:30). Ho aggiunto la verifica che il referente sia raggiungibile entro 24 h, come chiede l'esercitazione da tavolo. Ho tolto il flusso '--json → ticketing', perché nel diagramma non c'è un componente di ticketing.",
+      "Restano fuori dal diagramma l'account sulla Single Reporting Platform di ENISA per il CRA e i divieti dell'art. 5: servirebbe un nono componente. Sono citati solo nel testo."
+    ]
+  }
+}
