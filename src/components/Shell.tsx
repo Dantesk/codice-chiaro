@@ -64,7 +64,7 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
       </div>
       <header className="site-header">
         <div className="titlebar">
-          <Link href={`/${lang}/`} className="brand">
+          <Link href={`/${lang}/`} className="brand" translate="no">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`${BASE}/logo-128.png`} alt="" width={34} height={34} className="brand-logo" />
             Codice Chiaro

@@ -21,6 +21,22 @@
 html {
   background: var(--bg);
   color: var(--text);
+  /* dark native UI (scrollbars, form controls) to match the theme */
+  color-scheme: dark;
+  -webkit-tap-highlight-color: rgba(139, 123, 255, 0.18);
+}
+a,
+button,
+[role="tab"],
+summary {
+  /* no double-tap zoom delay on touch */
+  touch-action: manipulation;
+}
+/* visible keyboard focus everywhere (mouse clicks do not show it) */
+:where(a, button, [role="tab"], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 body {
   font-family: var(--sans);
@@ -366,8 +382,9 @@ main {
   font-size: 15px;
   outline: none;
 }
-.search:focus {
+.search:focus-visible {
   border-color: var(--violet);
+  box-shadow: 0 0 0 3px rgba(109, 93, 252, 0.35);
 }
 .chips {
   display: flex;
@@ -381,7 +398,10 @@ main {
   border: 1px solid var(--line2);
   font-size: 13px;
   color: var(--muted);
-  transition: all 0.2s;
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    border-color 0.2s;
 }
 .chips button:hover {
   color: #fff;
@@ -586,6 +606,8 @@ main {
   border-radius: 6px;
   background: rgba(139, 123, 255, 0.12);
   color: #d6d0ff;
+  /* long tokens (URIs, paths) wrap instead of pushing the page sideways on phones */
+  overflow-wrap: anywhere;
 }
 .prose pre {
   margin: 0 0 16px;
@@ -599,6 +621,7 @@ main {
   background: none;
   padding: 0;
   color: #cbd5f5;
+  overflow-wrap: normal;
 }
 .prose strong {
   color: #fff;
