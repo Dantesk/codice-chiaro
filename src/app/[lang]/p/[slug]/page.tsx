@@ -1,5 +1,5 @@
 import { abs } from "@/lib/site";
-import { pageMeta } from "@/lib/seo";
+import { jsonLd, pageMeta, publisher } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -62,8 +62,41 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
     .slice(0, 3)
     .map((x) => toMeta(x.p));
 
+  // structured data: the article (BlogPosting) and its place in the site (breadcrumb)
+  const url = abs(`/${lang}/p/${slug}/`);
+  const ld = [
+    {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      headline: a.title,
+      description: a.subtitle,
+      url,
+      mainEntityOfPage: url,
+      inLanguage: lang,
+      datePublished: post.date,
+      dateModified: post.date,
+      image: abs(`/${lang}/p/${slug}/og.png`),
+      keywords: meta.tags.join(", "),
+      articleSection: CATEGORY_LABEL[meta.category][lang],
+      timeRequired: `PT${meta.readingMinutes}M`,
+      isAccessibleForFree: true,
+      author: publisher(),
+      publisher: publisher(),
+      ...(post.githubUrl ? { isBasedOn: post.githubUrl } : {}),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Codice Chiaro", item: abs(`/${lang}/`) },
+        { "@type": "ListItem", position: 2, name: tr.nav.articles, item: abs(`/${lang}/articles/`) },
+        { "@type": "ListItem", position: 3, name: a.title, item: url },
+      ],
+    },
+  ];
   return (
     <article className="article" data-has-code={files.length > 0}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
       <ReadingBar sections={a.sections.map((s, i) => ({ id: `s-${i}`, title: s.heading }))} labels={{ toc: tr.toc, top: tr.top }} />
       <header className="article-head">
         <p className="article-meta">
@@ -71,7 +104,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
             {CATEGORY_LABEL[meta.category][lang]}
           </span>
           <span>{LEVEL_LABEL[meta.level][lang]}</span>
-          <span>{fmtDate(post.date, lang)}</span>
+          <time dateTime={post.date}>{fmtDate(post.date, lang)}</time>
           <span>
             {meta.readingMinutes} {tr.minutes}
           </span>

@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/articles">) {
   const { lang } = await params;
-  return isLang(lang) ? pageMeta(lang, "articles/", t(lang).nav.articles) : {};
+  return isLang(lang) ? pageMeta(lang, "articles/", t(lang).nav.articles, t(lang).articlesText) : {};
 }
 
 export default async function Articles({ params }: PageProps<"/[lang]/articles">) {

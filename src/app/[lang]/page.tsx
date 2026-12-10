@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { ArticleCard } from "@/components/ArticleCard";
 import { allPosts, CATEGORIES, isLang, toMeta } from "@/lib/content";
 import { CATEGORY_LABEL, t } from "@/lib/i18n";
-import { pageMeta } from "@/lib/seo";
+import { jsonLd, pageMeta, publisher } from "@/lib/seo";
+import { abs } from "@/lib/site";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLang(lang)) return {};
-  const m = pageMeta(lang, "", "Codice Chiaro", t(lang).heroText);
-  return { ...m, title: { absolute: "Codice Chiaro" } };
+  const m = pageMeta(lang, "", t(lang).homeTitle, t(lang).heroText);
+  return { ...m, title: { absolute: t(lang).homeTitle } };
 }
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
@@ -20,8 +21,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const [featured, ...rest] = metas;
   const counts = CATEGORIES.map((c) => ({ c, n: metas.filter((m) => m.category === c).length })).filter((x) => x.n > 0);
   const files = metas.flatMap((m) => m.files.filter((f) => !/readme|package\.json|compose/i.test(f.name)).slice(0, 2).map((f) => ({ ...f, m })));
+  // structured data: the site and its publisher, with the search over the articles archive
+  const site = { "@context": "https://schema.org", "@type": "WebSite", name: "Codice Chiaro", url: abs(`/${lang}/`), inLanguage: lang, description: tr.heroText, publisher: publisher() };
   return (
     <div className="page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(site) }} />
       <section className="hero">
         <p className="kicker">{tr.heroKicker}</p>
         <h1>{tr.heroTitle}</h1>
