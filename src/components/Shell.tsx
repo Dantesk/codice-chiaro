@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import type { Lang } from "@/lib/content";
 import { EXAMPLES_URL, t } from "@/lib/i18n";
-import { OWNER } from "@/lib/site";
+import { OWNER, lp } from "@/lib/site";
 import { Backdrop } from "./Backdrop";
 import { morphText, reducedMotion, setPendingMorph, takePendingMorph, visibleTextNodes } from "@/lib/morph";
 
@@ -46,8 +46,10 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
   }, [router]);
 
   const other: Lang = lang === "it" ? "en" : "it";
-  const otherHref = pathname.replace(/^\/(it|en)/, `/${other}`);
-  const active = (p: string) => (pathname.startsWith(`/${lang}${p}`) ? "active" : "");
+  // Italian pages have no prefix, English ones live under /en/
+  const bare = lang === "en" ? pathname.replace(/^\/en(?=\/|$)/, "") || "/" : pathname;
+  const otherHref = lp(other, bare.replace(/^\//, ""));
+  const active = (p: string) => (bare.startsWith(p) ? "active" : "");
 
   return (
     <>
@@ -65,17 +67,17 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
       </div>
       <header className="site-header">
         <div className="titlebar">
-          <Link href={`/${lang}/`} className="brand" translate="no">
+          <Link href={lp(lang)} className="brand" translate="no">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`${BASE}/logo-128.png`} alt="" width={34} height={34} className="brand-logo" />
             Codice Chiaro
           </Link>
         </div>
         <nav className="site-nav">
-          <Link href={`/${lang}/articles/`} className={active("/articles")}>
+          <Link href={lp(lang, `articles/`)} className={active("/articles")}>
             {tr.nav.articles}
           </Link>
-          <Link href={`/${lang}/code/`} className={active("/code")}>
+          <Link href={lp(lang, `code/`)} className={active("/code")}>
             {tr.nav.code}
           </Link>
           {EXAMPLES_URL && (
@@ -98,8 +100,8 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
           </span>
         </span>
         <nav>
-          <Link href={`/${lang}/legal/`}>{tr.legal}</Link>
-          <Link href={`/${lang}/legal/#l3`}>{tr.privacy}</Link>
+          <Link href={lp(lang, `legal/`)}>{tr.legal}</Link>
+          <Link href={lp(lang, `legal/#l3`)}>{tr.privacy}</Link>
           {EXAMPLES_URL && (
             <a href={EXAMPLES_URL} target="_blank" rel="noreferrer">
               GitHub

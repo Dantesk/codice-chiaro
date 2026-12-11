@@ -18,5 +18,8 @@ export const LEGAL_UPDATED = "2026-12-11";
  */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3200").replace(/\/+$/, "");
 
-/** Absolute URL of a path of the site ("/it/p/slug/"). */
+/** Absolute URL of a path of the site ("/p/slug/", "/en/p/slug/"). */
 export const abs = (path: string) => `${SITE_URL}${path}`;
+
+/** Site path of a page in a language: Italian is the main version, without prefix ("/p/slug/"); English lives under /en/ ("/en/p/slug/"). */
+export const lp = (lang: "it" | "en", path = "") => (lang === "it" ? `/${path}` : `/en/${path}`);

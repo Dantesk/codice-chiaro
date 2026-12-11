@@ -4,7 +4,7 @@ import { ArticleCard } from "@/components/ArticleCard";
 import { allPosts, CATEGORIES, isLang, toMeta } from "@/lib/content";
 import { CATEGORY_LABEL, t } from "@/lib/i18n";
 import { jsonLd, pageMeta, publisher } from "@/lib/seo";
-import { abs } from "@/lib/site";
+import { abs, lp } from "@/lib/site";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
@@ -22,7 +22,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const counts = CATEGORIES.map((c) => ({ c, n: metas.filter((m) => m.category === c).length })).filter((x) => x.n > 0);
   const files = metas.flatMap((m) => m.files.filter((f) => !/readme|package\.json|compose/i.test(f.name)).slice(0, 2).map((f) => ({ ...f, m })));
   // structured data: the site and its publisher, with the search over the articles archive
-  const site = { "@context": "https://schema.org", "@type": "WebSite", name: "Codice Chiaro", url: abs(`/${lang}/`), inLanguage: lang, description: tr.heroText, publisher: publisher() };
+  const site = { "@context": "https://schema.org", "@type": "WebSite", name: "Codice Chiaro", url: abs(lp(lang)), inLanguage: lang, description: tr.heroText, publisher: publisher() };
   return (
     <div className="page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(site) }} />
@@ -31,10 +31,10 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <h1>{tr.heroTitle}</h1>
         <p className="hero-text">{tr.heroText}</p>
         <div className="hero-cta">
-          <Link href={`/${lang}/articles/`} className="btn primary">
+          <Link href={lp(lang, `articles/`)} className="btn primary">
             {tr.ctaArticles}
           </Link>
-          <Link href={`/${lang}/code/`} className="btn">
+          <Link href={lp(lang, `code/`)} className="btn">
             {tr.ctaCode}
           </Link>
         </div>
@@ -51,7 +51,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <section className="block">
           <div className="block-head">
             <h2 className="block-title">{tr.latest}</h2>
-            <Link href={`/${lang}/articles/`} className="more">
+            <Link href={lp(lang, `articles/`)} className="more">
               {tr.allArticles} →
             </Link>
           </div>
@@ -67,7 +67,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <h2 className="block-title">{tr.topics}</h2>
         <div className="topics">
           {counts.map(({ c, n }) => (
-            <Link key={c} href={`/${lang}/articles/?c=${c}`} className="card topic" data-cat={c}>
+            <Link key={c} href={lp(lang, `articles/?c=${c}`)} className="card topic" data-cat={c}>
               <span className="topic-name">{CATEGORY_LABEL[c][lang]}</span>
               <span className="topic-hint">{CATEGORY_LABEL[c].hint[lang]}</span>
               <span className="topic-n">{n}</span>
@@ -81,7 +81,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <h2 className="block-title">{tr.fromCode}</h2>
           <div className="code-strip">
             {files.slice(0, 8).map((f) => (
-              <Link key={`${f.m.slug}-${f.name}`} href={`/${lang}/p/${f.m.slug}/`} className="card code-chip">
+              <Link key={`${f.m.slug}-${f.name}`} href={lp(lang, `p/${f.m.slug}/`)} className="card code-chip">
                 <span className="code-file">{f.name}</span>
                 <span className="code-from">{f.m[lang].title}</span>
               </Link>

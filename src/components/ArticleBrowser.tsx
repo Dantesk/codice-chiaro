@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Category, Lang, Level, PostMeta } from "@/lib/content";
 import { CATEGORY_LABEL, fmtDate, LEVEL_LABEL, t } from "@/lib/i18n";
 import { ArticleCard } from "./ArticleCard";
+import { lp } from "@/lib/site";
 
 const norm = (s: string) =>
   s
@@ -186,7 +187,7 @@ export function ArticleBrowser({ metas, lang }: { metas: PostMeta[]; lang: Lang 
           <ul className="rows">
             {list.map((m) => (
               <li key={m.slug}>
-                <Link href={`/${lang}/p/${m.slug}/`} className="row" data-cat={m.category}>
+                <Link href={lp(lang, `p/${m.slug}/`)} className="row" data-cat={m.category}>
                   <span className="row-meta">
                     <span className="cat">{CATEGORY_LABEL[m.category][lang]}</span>
                     <span>{fmtDate(m.date, lang)}</span>

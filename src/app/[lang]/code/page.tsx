@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { allPosts, isLang } from "@/lib/content";
 import { CATEGORY_LABEL, t } from "@/lib/i18n";
 import { langOf } from "@/lib/highlight";
+import { lp } from "@/lib/site";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/code">) {
   const { lang } = await params;
@@ -25,13 +26,13 @@ export default async function Code({ params }: PageProps<"/[lang]/code">) {
       </p>
       <p className="code-notice wide">
         {tr.codeNotice}{" "}
-        <Link href={`/${lang}/legal/#l2`}>{tr.codeNoticeLink} →</Link>
+        <Link href={lp(lang, `legal/#l2`)}>{tr.codeNoticeLink} →</Link>
       </p>
       <div className="projects">
         {posts.map((p) => {
           const langs = [...new Set(p.files.map((f) => langOf(f.filename, f.language)))].filter((l) => !["markdown", "json", "yaml", "text"].includes(l));
           return (
-            <Link key={p.slug} href={`/${lang}/p/${p.slug}/`} className="card project" data-cat={p.article.category}>
+            <Link key={p.slug} href={lp(lang, `p/${p.slug}/`)} className="card project" data-cat={p.article.category}>
               <span className="cat">{CATEGORY_LABEL[p.article.category][lang]}</span>
               <span className="card-title">{p.article[lang].title}</span>
               <span className="tree">

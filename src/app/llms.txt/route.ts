@@ -1,6 +1,6 @@
 import { allPosts } from "@/lib/content";
 import { CATEGORY_LABEL } from "@/lib/i18n";
-import { abs } from "@/lib/site";
+import { abs, lp } from "@/lib/site";
 
 /*
  * llms.txt (llmstxt.org): a plain map of the site for AI assistants and agents. Google does not need it;
@@ -17,7 +17,7 @@ export function GET() {
     "",
     "## Articles",
     "",
-    ...allPosts().map((p) => `- [${p.article.en.title}](${abs(`/en/p/${p.slug}/`)}) (${p.date}, ${CATEGORY_LABEL[p.article.category].en}; Italian: ${abs(`/it/p/${p.slug}/`)}): ${p.article.en.subtitle}`),
+    ...allPosts().map((p) => `- [${p.article.en.title}](${abs(lp("en", `p/${p.slug}/`))}) (${p.date}, ${CATEGORY_LABEL[p.article.category].en}; Italian: ${abs(lp("it", `p/${p.slug}/`))}): ${p.article.en.subtitle}`),
     "",
     "## Optional",
     "",

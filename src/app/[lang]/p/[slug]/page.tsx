@@ -1,4 +1,4 @@
-import { abs, OWNER } from "@/lib/site";
+import { abs, OWNER, lp } from "@/lib/site";
 import { author, jsonLd, pageMeta, publisher } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -9,14 +9,14 @@ import { StagePanel } from "@/components/stage/Stage";
 import { Diagram } from "@/components/stage/Diagram";
 import { Figure } from "@/components/figures/Figure";
 import { ReadingBar } from "@/components/ReadingBar";
-import { allPosts, getPost, isLang, LANGS, toMeta } from "@/lib/content";
+import { allPosts, getPost, isLang, toMeta } from "@/lib/content";
 import { highlight, langOf } from "@/lib/highlight";
 import { CATEGORY_LABEL, fmtDate, LEVEL_LABEL, t } from "@/lib/i18n";
 import { mdInline, mdToHtml } from "@/lib/markdown";
 
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return LANGS.flatMap((lang) => allPosts().map((p) => ({ lang, slug: p.slug })));
+  return allPosts().map((p) => ({ lang: "en", slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/p/[slug]">): Promise<Metadata> {
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/p/[slug]">
   const p = getPost(slug);
   if (!p?.article || !isLang(lang)) return {};
   const m = pageMeta(lang, `p/${slug}/`, p.article[lang].title, p.article[lang].subtitle);
-  return { ...m, openGraph: { ...m.openGraph, type: "article", publishedTime: p.date, tags: p.article.tags, images: [{ url: abs(`/${lang}/p/${slug}/og.png`), width: 1200, height: 630, alt: p.article[lang].title }] }, twitter: { card: "summary_large_image" } };
+  return { ...m, openGraph: { ...m.openGraph, type: "article", publishedTime: p.date, tags: p.article.tags, images: [{ url: abs(lp(lang, `p/${slug}/og.png`)), width: 1200, height: 630, alt: p.article[lang].title }] }, twitter: { card: "summary_large_image" } };
 }
 
 export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug]">) {
@@ -63,7 +63,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
     .map((x) => toMeta(x.p));
 
   // structured data: the article (BlogPosting) and its place in the site (breadcrumb)
-  const url = abs(`/${lang}/p/${slug}/`);
+  const url = abs(lp(lang, `p/${slug}/`));
   const ld = [
     {
       "@context": "https://schema.org",
@@ -75,7 +75,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
       inLanguage: lang,
       datePublished: post.date,
       dateModified: post.date,
-      image: abs(`/${lang}/p/${slug}/og.png`),
+      image: abs(lp(lang, `p/${slug}/og.png`)),
       keywords: meta.tags.join(", "),
       articleSection: CATEGORY_LABEL[meta.category][lang],
       timeRequired: `PT${meta.readingMinutes}M`,
@@ -88,8 +88,8 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Codice Chiaro", item: abs(`/${lang}/`) },
-        { "@type": "ListItem", position: 2, name: tr.nav.articles, item: abs(`/${lang}/articles/`) },
+        { "@type": "ListItem", position: 1, name: "Codice Chiaro", item: abs(lp(lang)) },
+        { "@type": "ListItem", position: 2, name: tr.nav.articles, item: abs(lp(lang, `articles/`)) },
         { "@type": "ListItem", position: 3, name: a.title, item: url },
       ],
     },
@@ -114,12 +114,12 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
         {OWNER.name && (
           <p className="byline">
             {lang === "it" ? "a cura di" : "by"} <span translate="no">{OWNER.name}</span> ·{" "}
-            <Link href={`/${lang}/legal/#l6`}>{lang === "it" ? "scritto con l'aiuto dell'IA, rivisto e verificato dall'autore" : "written with AI assistance, reviewed and fact-checked by the author"}</Link>
+            <Link href={lp(lang, `legal/#l6`)}>{lang === "it" ? "scritto con l'aiuto dell'IA, rivisto e verificato dall'autore" : "written with AI assistance, reviewed and fact-checked by the author"}</Link>
           </p>
         )}
         <div className="tags">
           {meta.tags.map((x) => (
-            <Link key={x} href={`/${lang}/articles/?t=${x}`}>
+            <Link key={x} href={lp(lang, `articles/?t=${x}`)}>
               #{x}
             </Link>
           ))}
@@ -140,7 +140,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
           {files.length > 0 && (
             <p className="code-notice mobile-only">
               {tr.codeNotice}{" "}
-              <Link href={`/${lang}/legal/#l2`}>{tr.codeNoticeLink} →</Link>
+              <Link href={lp(lang, `legal/#l2`)}>{tr.codeNoticeLink} →</Link>
             </p>
           )}
           {a.sections.map((s, i) => (
@@ -209,7 +209,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
             {files.length > 0 && (
               <p className="code-notice">
                 {tr.codeNotice}{" "}
-                <Link href={`/${lang}/legal/#l2`}>{tr.codeNoticeLink} →</Link>
+                <Link href={lp(lang, `legal/#l2`)}>{tr.codeNoticeLink} →</Link>
               </p>
             )}
             <StagePanel stage={stage} sections={a.sections.length} files={files} refs={refs} labels={{ diagram: tr.diagram, code: tr.code, copy: tr.copy, copied: tr.copied, lines: tr.lines }} />
@@ -219,7 +219,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
 
       <nav className="prevnext">
         {older ? (
-          <Link href={`/${lang}/p/${older.slug}/`} className="card pn prev">
+          <Link href={lp(lang, `p/${older.slug}/`)} className="card pn prev">
             <span>← {tr.prevArticle}</span>
             <b>{older.article[lang].title}</b>
           </Link>
@@ -227,7 +227,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
           <span />
         )}
         {newer ? (
-          <Link href={`/${lang}/p/${newer.slug}/`} className="card pn next">
+          <Link href={lp(lang, `p/${newer.slug}/`)} className="card pn next">
             <span>{tr.nextArticle} →</span>
             <b>{newer.article[lang].title}</b>
           </Link>

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { allPosts, getPost, isLang, LANGS } from "@/lib/content";
+import { allPosts, getPost, isLang } from "@/lib/content";
 import { CATEGORY_LABEL, LEVEL_LABEL } from "@/lib/i18n";
 
 /* og.png: the share preview of an article (LinkedIn, X, chats): title, category and level on the site's dark card. */
@@ -10,7 +10,7 @@ const size = { width: 1200, height: 630 };
 export const dynamic = "force-static";
 
 export function generateStaticParams() {
-  return LANGS.flatMap((lang) => allPosts().map((p) => ({ lang, slug: p.slug })));
+  return allPosts().map((p) => ({ lang: "en", slug: p.slug }));
 }
 
 // Inter (SIL Open Font License, assets/fonts/Inter-LICENSE.txt), the same typeface as the site

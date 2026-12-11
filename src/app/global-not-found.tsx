@@ -32,7 +32,7 @@ export default function GlobalNotFound() {
         </div>
         <header className="site-header">
           <div className="titlebar">
-            <Link href="/it/" className="brand">
+            <Link href="/" className="brand">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`${BASE}/logo-128.png`}
@@ -65,13 +65,13 @@ export default function GlobalNotFound() {
               article is in the archive.
             </p>
             <div className="hero-cta">
-              <Link href="/it/articles/" className="btn primary">
+              <Link href="/articles/" className="btn primary">
                 Vai agli articoli →
               </Link>
               <Link href="/en/articles/" className="btn">
                 Browse articles (EN)
               </Link>
-              <Link href="/it/" className="btn">
+              <Link href="/" className="btn">
                 Home
               </Link>
             </div>

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { Lang, PostMeta } from "@/lib/content";
 import { CATEGORY_LABEL, fmtDate, LEVEL_LABEL, t } from "@/lib/i18n";
+import { lp } from "@/lib/site";
 
 export function ArticleCard({ meta, lang, big }: { meta: PostMeta; lang: Lang; big?: boolean }) {
   const tr = t(lang);
   return (
-    <Link href={`/${lang}/p/${meta.slug}/`} className={`card article-card ${big ? "big" : ""}`} data-cat={meta.category}>
+    <Link href={lp(lang, `p/${meta.slug}/`)} className={`card article-card ${big ? "big" : ""}`} data-cat={meta.category}>
       <span className="card-top">
         <span className="cat">{CATEGORY_LABEL[meta.category][lang]}</span>
         <span className="lvl">{LEVEL_LABEL[meta.level][lang]}</span>

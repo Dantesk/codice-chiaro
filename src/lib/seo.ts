@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import type { Lang } from "./content";
-import { abs, OWNER } from "./site";
+import { abs, lp, OWNER } from "./site";
 
 /** Canonical URL and language alternates of a page that exists in both languages ("p/slug/", "articles/", ""). */
 export function pageMeta(lang: Lang, path: string, title: string, description?: string): Metadata {
-  const url = abs(`/${lang}/${path}`);
+  const url = abs(lp(lang, path));
   return {
     title,
     description,
     // the RSS feed of the same language is advertised on every page (feed readers and AI crawlers find it here)
-    alternates: { canonical: url, languages: { it: abs(`/it/${path}`), en: abs(`/en/${path}`), "x-default": abs(`/it/${path}`) }, types: { "application/rss+xml": abs(`/${lang}/rss.xml`) } },
+    alternates: { canonical: url, languages: { it: abs(lp("it", path)), en: abs(lp("en", path)), "x-default": abs(lp("it", path)) }, types: { "application/rss+xml": abs(lp(lang, `rss.xml`)) } },
     openGraph: { title, description, url },
   };
 }

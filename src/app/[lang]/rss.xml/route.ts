@@ -1,13 +1,13 @@
-import { allPosts, isLang, LANGS } from "@/lib/content";
+import { allPosts, isLang } from "@/lib/content";
 import { CATEGORY_LABEL, t } from "@/lib/i18n";
-import { abs } from "@/lib/site";
+import { abs, lp } from "@/lib/site";
 
 /* rss.xml: the articles of one language, newest first (static file in the export). */
 
 export const dynamic = "force-static";
 
 export function generateStaticParams() {
-  return LANGS.map((lang) => ({ lang }));
+  return [{ lang: "en" }];
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -19,7 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ lang: s
   const items = posts
     .map((p) => {
       const a = p.article[lang];
-      const url = abs(`/${lang}/p/${p.slug}/`);
+      const url = abs(lp(lang, `p/${p.slug}/`));
       return `    <item>
       <title>${esc(a.title)}</title>
       <link>${url}</link>
@@ -34,10 +34,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ lang: s
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>Codice Chiaro</title>
-    <link>${abs(`/${lang}/`)}</link>
+    <link>${abs(lp(lang))}</link>
     <description>${esc(t(lang).heroText)}</description>
     <language>${lang}</language>
-    <atom:link href="${abs(`/${lang}/rss.xml`)}" rel="self" type="application/rss+xml" />
+    <atom:link href="${abs(lp(lang, `rss.xml`))}" rel="self" type="application/rss+xml" />
 ${posts[0] ? `    <lastBuildDate>${new Date(posts[0].date).toUTCString()}</lastBuildDate>\n` : ""}${items}
   </channel>
 </rss>

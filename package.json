@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3100",
-    "build": "next build",
+    "build": "next build && node scripts/legacy-it-redirects.mjs",
     "export-content": "node scripts/export-from-smcreator.mjs",
     "lint": "eslint src",
     "preview": "node scripts/preview.mjs"
