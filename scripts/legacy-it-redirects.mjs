@@ -38,4 +38,17 @@ for (const rel of walk(OUT)) {
     files++;
   }
 }
-console.log(`legacy /it/ redirects: ${pages} pages, ${files} files`);
+// One root layout serves both languages (client-side language switch) and declares lang="it":
+// the static English pages get lang="en" on <html> for crawlers and screen readers.
+let en = 0;
+for (const rel of walk(path.join(OUT, "en"), "en")) {
+  if (!rel.endsWith(".html")) continue;
+  const f = path.join(OUT, rel);
+  const html = fs.readFileSync(f, "utf8");
+  const fixed = html.replace('<html lang="it"', '<html lang="en"');
+  if (fixed !== html) {
+    fs.writeFileSync(f, fixed);
+    en++;
+  }
+}
+console.log(`legacy /it/ redirects: ${pages} pages, ${files} files; lang="en" on ${en} English pages`);

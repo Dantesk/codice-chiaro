@@ -7,7 +7,6 @@ import { generateMetadata as langMetadata, SiteLayout } from "../[lang]/layout";
  */
 const it = { params: Promise.resolve({ lang: "it" }) } as never;
 
-export { viewport } from "../[lang]/layout";
 export const generateMetadata = () => langMetadata(it);
 
 export default function ItalianLayout({ children }: { children: ReactNode }) {

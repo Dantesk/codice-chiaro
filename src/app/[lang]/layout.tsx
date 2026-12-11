@@ -1,5 +1,4 @@
-import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { LegacyItRedirect } from "@/components/LegacyItRedirect";
@@ -7,13 +6,6 @@ import type { ReactNode } from "react";
 import { isLang, LANGS, type Lang } from "@/lib/content";
 import { t } from "@/lib/i18n";
 import { abs, SITE_URL } from "@/lib/site";
-import "../globals.css";
-
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
-
-/* viewport-fit=cover: the window frame follows the safe areas (see .window-frame); the browser bars use the page color */
-export const viewport: Viewport = { themeColor: "#07080f", viewportFit: "cover" };
 
 export const dynamicParams = false;
 // English pages live under /en/; Italian ones at the root (app/(it)). /it/... only redirects there
@@ -38,12 +30,11 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
 
 /** The page frame of a language: also used by the Italian routes at the root (app/(it)/layout.tsx). */
 export function SiteLayout({ lang, children }: { lang: Lang; children: ReactNode }) {
+  // display: contents: the wrapper only carries the language, it does not affect the layout
   return (
-    <html lang={lang} className={`${inter.variable} ${mono.variable}`}>
-      <body>
-        <Shell lang={lang}>{children}</Shell>
-      </body>
-    </html>
+    <div lang={lang} style={{ display: "contents" }}>
+      <Shell lang={lang}>{children}</Shell>
+    </div>
   );
 }
 
@@ -51,13 +42,6 @@ export function SiteLayout({ lang, children }: { lang: Lang; children: ReactNode
 export default async function LangLayout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLang(lang)) notFound();
-  if (lang === "it")
-    return (
-      <html lang="it">
-        <body>
-          <LegacyItRedirect />
-        </body>
-      </html>
-    );
+  if (lang === "it") return <LegacyItRedirect />;
   return <SiteLayout lang={lang}>{children}</SiteLayout>;
 }

@@ -16,6 +16,11 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
   const pathname = usePathname();
   const tr = t(lang);
 
+  // one root layout serves both languages: keep the document language in step with the page
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   // language switch: the new page is in the DOM, its words morph out of the old ones
   useEffect(() => {
     const old = takePendingMorph();
