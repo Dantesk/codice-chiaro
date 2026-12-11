@@ -1,9 +1,9 @@
 /*
- * Who runs the site (article byline, legal page). Set in .env (committed: public values only):
- * NEXT_PUBLIC_OWNER_NAME (person or business name) and NEXT_PUBLIC_CONTACT_EMAIL.
+ * Who runs the site: name shown in the article byline, the structured data and the legal page.
+ * The contact email comes from NEXT_PUBLIC_CONTACT_EMAIL (deploy workflow), if set.
  */
 export const OWNER = {
-  name: process.env.NEXT_PUBLIC_OWNER_NAME || "",
+  name: "Paolo Lagalante",
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
 };
 
