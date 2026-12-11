@@ -9,14 +9,14 @@ import { StagePanel } from "@/components/stage/Stage";
 import { Diagram } from "@/components/stage/Diagram";
 import { Figure } from "@/components/figures/Figure";
 import { ReadingBar } from "@/components/ReadingBar";
-import { allPosts, getPost, isLang, toMeta } from "@/lib/content";
+import { allPosts, getPost, isLang, LANGS, toMeta } from "@/lib/content";
 import { highlight, langOf } from "@/lib/highlight";
 import { CATEGORY_LABEL, fmtDate, LEVEL_LABEL, t } from "@/lib/i18n";
 import { mdInline, mdToHtml } from "@/lib/markdown";
 
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return allPosts().map((p) => ({ lang: "en", slug: p.slug }));
+  return LANGS.flatMap((lang) => allPosts().map((p) => ({ lang, slug: p.slug })));
 }
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/p/[slug]">): Promise<Metadata> {

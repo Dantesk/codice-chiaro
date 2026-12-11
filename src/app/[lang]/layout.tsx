@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
-import { isLang } from "@/lib/content";
+import { LegacyItRedirect } from "@/components/LegacyItRedirect";
+import { isLang, LANGS } from "@/lib/content";
 import { t } from "@/lib/i18n";
 import { abs, SITE_URL } from "@/lib/site";
 import "../globals.css";
@@ -14,9 +15,10 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 export const viewport: Viewport = { themeColor: "#07080f", viewportFit: "cover" };
 
 export const dynamicParams = false;
-// only English is prefixed (/en/...): Italian pages live at the root, see app/(it)
+// English pages live under /en/; Italian ones at the root (app/(it)). /it/... only redirects there
+// (in the build the redirect pages are rewritten by scripts/legacy-it-redirects.mjs, with a canonical link)
 export function generateStaticParams() {
-  return [{ lang: "en" }];
+  return LANGS.map((lang) => ({ lang }));
 }
 
 export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
@@ -36,6 +38,14 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
 export default async function LangLayout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLang(lang)) notFound();
+  if (lang === "it")
+    return (
+      <html lang="it">
+        <body>
+          <LegacyItRedirect />
+        </body>
+      </html>
+    );
   return (
     <html lang={lang} className={`${inter.variable} ${mono.variable}`}>
       <body>

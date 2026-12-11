@@ -1,4 +1,4 @@
-import { allPosts, isLang } from "@/lib/content";
+import { allPosts, isLang, LANGS } from "@/lib/content";
 import { CATEGORY_LABEL, t } from "@/lib/i18n";
 import { abs, lp } from "@/lib/site";
 
@@ -7,7 +7,7 @@ import { abs, lp } from "@/lib/site";
 export const dynamic = "force-static";
 
 export function generateStaticParams() {
-  return [{ lang: "en" }];
+  return LANGS.map((lang) => ({ lang }));
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
