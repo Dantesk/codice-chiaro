@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import LangLayout, { generateMetadata as langMetadata } from "../[lang]/layout";
+import { generateMetadata as langMetadata, SiteLayout } from "../[lang]/layout";
 
 /*
  * Italian is the main version of the site and has no language prefix ("/", "/p/slug/").
@@ -11,5 +11,5 @@ export { viewport } from "../[lang]/layout";
 export const generateMetadata = () => langMetadata(it);
 
 export default function ItalianLayout({ children }: { children: ReactNode }) {
-  return LangLayout({ ...(it as object), children } as never);
+  return <SiteLayout lang="it">{children}</SiteLayout>;
 }

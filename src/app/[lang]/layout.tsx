@@ -3,7 +3,8 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { LegacyItRedirect } from "@/components/LegacyItRedirect";
-import { isLang, LANGS } from "@/lib/content";
+import type { ReactNode } from "react";
+import { isLang, LANGS, type Lang } from "@/lib/content";
 import { t } from "@/lib/i18n";
 import { abs, SITE_URL } from "@/lib/site";
 import "../globals.css";
@@ -35,6 +36,18 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   };
 }
 
+/** The page frame of a language: also used by the Italian routes at the root (app/(it)/layout.tsx). */
+export function SiteLayout({ lang, children }: { lang: Lang; children: ReactNode }) {
+  return (
+    <html lang={lang} className={`${inter.variable} ${mono.variable}`}>
+      <body>
+        <Shell lang={lang}>{children}</Shell>
+      </body>
+    </html>
+  );
+}
+
+/** /en/... renders the English site; /it/... is an old address and only redirects to the root. */
 export default async function LangLayout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLang(lang)) notFound();
@@ -46,13 +59,5 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
         </body>
       </html>
     );
-  return (
-    <html lang={lang} className={`${inter.variable} ${mono.variable}`}>
-      <body>
-        <Shell lang={lang}>
-          {children}
-        </Shell>
-      </body>
-    </html>
-  );
+  return <SiteLayout lang={lang}>{children}</SiteLayout>;
 }
