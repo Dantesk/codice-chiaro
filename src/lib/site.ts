@@ -4,6 +4,8 @@
  */
 export const OWNER = {
   name: "Paolo Lagalante",
+  /** Partita IVA: required on the home page of a VAT holder's site (art. 35 DPR 633/1972); shown in the footer of every page. */
+  vat: "08703590722",
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
 };
 

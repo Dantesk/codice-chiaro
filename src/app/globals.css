@@ -2205,3 +2205,11 @@ html[data-scrolled] .site-header {
   font-size: 15px;
   color: rgba(203, 213, 225, 0.6);
 }
+
+/* owner and VAT number: on its own line under the site name */
+.foot-owner {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #6f7896;
+}

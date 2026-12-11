@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import type { Lang } from "@/lib/content";
 import { EXAMPLES_URL, t } from "@/lib/i18n";
+import { OWNER } from "@/lib/site";
 import { Backdrop } from "./Backdrop";
 import { morphText, reducedMotion, setPendingMorph, takePendingMorph, visibleTextNodes } from "@/lib/morph";
 
@@ -92,6 +93,9 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
         <span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`${BASE}/logo-64.png`} alt="" width={20} height={20} className="foot-logo" /> Codice Chiaro · {tr.footer}
+          <span className="foot-owner" translate="no">
+            {OWNER.name} · {lang === "it" ? `P. IVA ${OWNER.vat}` : `VAT IT${OWNER.vat}`}
+          </span>
         </span>
         <nav>
           <Link href={`/${lang}/legal/`}>{tr.legal}</Link>

@@ -53,7 +53,7 @@ export default async function Legal({ params }: PageProps<"/[lang]/legal">) {
         <div className="prose legal-body">
           <h2 id="l1">1. Terms of use</h2>
           <p>
-            Codice Chiaro is a personal technical blog run by {owner}. Its content (articles, figures, code examples) is published for <strong>educational and informational purposes</strong> only and does not
+            Codice Chiaro is a personal technical blog run by {owner} (VAT IT{OWNER.vat}). Its content (articles, figures, code examples) is published for <strong>educational and informational purposes</strong> only and does not
             constitute professional advice, an audit or a security assessment of your systems.
           </p>
           <p>
@@ -127,7 +127,7 @@ export default async function Legal({ params }: PageProps<"/[lang]/legal">) {
         <div className="prose legal-body">
           <h2 id="l1">1. Termini d&apos;uso</h2>
           <p>
-            Codice Chiaro è un blog tecnico personale curato da {owner}. I contenuti (articoli, figure, esempi di codice) sono pubblicati <strong>a solo scopo didattico e informativo</strong> e non
+            Codice Chiaro è un blog tecnico personale curato da {owner} (P. IVA {OWNER.vat}). I contenuti (articoli, figure, esempi di codice) sono pubblicati <strong>a solo scopo didattico e informativo</strong> e non
             costituiscono consulenza professionale, audit o valutazione di sicurezza dei tuoi sistemi.
           </p>
           <p>
