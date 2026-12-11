@@ -43,8 +43,6 @@ jobs:
         env:
           NEXT_PUBLIC_REPO_URL: https://github.com/${{ github.repository }}
           NEXT_PUBLIC_EXAMPLES_URL: https://github.com/${{ github.repository_owner }}/codice-chiaro-examples
-          # author of the articles (structured data) and site owner on the legal page
-          NEXT_PUBLIC_OWNER_NAME: Paolo Lagalante
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

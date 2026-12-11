@@ -1,5 +1,5 @@
 /*
- * Who runs the site (shown in the legal page). Set in the deploy workflow or .env:
+ * Who runs the site (article byline, legal page). Set in .env (committed: public values only):
  * NEXT_PUBLIC_OWNER_NAME (person or business name) and NEXT_PUBLIC_CONTACT_EMAIL.
  */
 export const OWNER = {
