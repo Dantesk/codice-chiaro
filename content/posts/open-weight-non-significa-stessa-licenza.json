@@ -1,0 +1,2585 @@
+{
+  "id": 29,
+  "slug": "open-weight-non-significa-stessa-licenza",
+  "date": "2026-12-14",
+  "track": "news",
+  "platform": "linkedin",
+  "series": null,
+  "externalUrl": null,
+  "githubUrl": "https://github.com/Dantesk/codice-chiaro-examples/tree/main/2026-12-11-open-weight-models-don-t-all-share-the-same-license",
+  "sources": [
+    {
+      "title": "EUR-Lex – Regolamento (UE) 2024/1689 (AI Act)",
+      "url": "https://eur-lex.europa.eu/eli/reg/2024/1689/oj"
+    },
+    {
+      "title": "Commissione europea – Guidelines for providers of general-purpose AI models",
+      "url": "https://digital-strategy.ec.europa.eu/en/policies/guidelines-gpai-providers"
+    },
+    {
+      "title": "EUR-Lex – Regolamento (UE) 2026/1744 (Digital Omnibus on AI)",
+      "url": "https://eur-lex.europa.eu/eli/reg/2026/1744/oj?locale=en"
+    },
+    {
+      "title": "Meta – Llama 4 Community License",
+      "url": "https://dev.meta.ai/llama/llama4/license/"
+    },
+    {
+      "title": "Garante Privacy – Provvedimento DeepSeek (docweb 10098477)",
+      "url": "https://www.garanteprivacy.it/web/guest/home/docweb/-/docweb-display/docweb/10098477"
+    },
+    {
+      "title": "Thinking Machines – Introducing Inkling 2 Mini",
+      "url": "https://thinkingmachines.ai/news/inkling-2-mini/"
+    },
+    {
+      "title": "Moonshot AI – Kimi K2 License (Hugging Face)",
+      "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/blob/main/LICENSE"
+    },
+    {
+      "title": "Open Source Initiative – The Open Source AI Definition 1.0",
+      "url": "https://opensource.org/ai/open-source-ai-definition"
+    }
+  ],
+  "scenes": [
+    {
+      "type": "hook"
+    },
+    {
+      "type": "diagram",
+      "kicker": "LICENZE",
+      "items": [
+        {
+          "label": "1 · Permissive OSI",
+          "detail": "Apache 2.0, MIT: solo attribuzione"
+        },
+        {
+          "label": "2 · Con condizioni",
+          "detail": "Kimi K2: obblighi sopra soglia"
+        },
+        {
+          "label": "3 · Custom restrittive",
+          "detail": "Llama 4: nome, soglia 700 mln"
+        }
+      ]
+    },
+    {
+      "type": "iso",
+      "kicker": "ORIGINE E MODALITÀ",
+      "iso": {
+        "components": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "Utenti",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "app",
+            "kind": "app",
+            "label": "App aziendale",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "api",
+            "kind": "cloud",
+            "label": "API ospitata",
+            "detail": "fuori UE",
+            "x": 3,
+            "y": 0
+          },
+          {
+            "id": "local",
+            "kind": "server",
+            "label": "Pesi locali",
+            "detail": "infrastruttura UE",
+            "x": 3,
+            "y": 2
+          },
+          {
+            "id": "lic",
+            "kind": "file",
+            "label": "LICENSE @SHA",
+            "detail": "revisione fissata",
+            "x": 4,
+            "y": 3
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "user",
+            "to": "app"
+          },
+          {
+            "id": "l2",
+            "from": "app",
+            "to": "api"
+          },
+          {
+            "id": "l3",
+            "from": "app",
+            "to": "local"
+          },
+          {
+            "id": "l4",
+            "from": "local",
+            "to": "lic"
+          }
+        ],
+        "status": [
+          {
+            "id": "user",
+            "status": "active"
+          },
+          {
+            "id": "app",
+            "status": "active"
+          },
+          {
+            "id": "api",
+            "status": "busy"
+          },
+          {
+            "id": "local",
+            "status": "safe"
+          },
+          {
+            "id": "lic",
+            "status": "ok"
+          }
+        ],
+        "flows": [
+          {
+            "link": "l1",
+            "kind": "request",
+            "label": "prompt"
+          },
+          {
+            "link": "l2",
+            "kind": "leak",
+            "label": "dati fuori UE"
+          },
+          {
+            "link": "l3",
+            "kind": "data",
+            "label": "resta in UE"
+          }
+        ],
+        "badges": [
+          {
+            "on": "api",
+            "text": "DPIA + trasferimenti",
+            "tone": "warn"
+          },
+          {
+            "on": "local",
+            "text": "test bias e rifiuti",
+            "tone": "info"
+          },
+          {
+            "on": "lic",
+            "text": "letta prima",
+            "tone": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "type": "timeline",
+      "kicker": "AI ACT",
+      "items": [
+        {
+          "label": "2 ago 2025",
+          "detail": "Obblighi fornitori GPAI"
+        },
+        {
+          "label": "2 ago 2026",
+          "detail": "Sanzioni GPAI applicabili"
+        },
+        {
+          "label": "2 ago 2027",
+          "detail": "Scadenza modelli pre-agosto 2025"
+        },
+        {
+          "label": "2 dic 2027",
+          "detail": "Alto rischio, Allegato III"
+        },
+        {
+          "label": "2 ago 2028",
+          "detail": "Alto rischio, Allegato I"
+        }
+      ]
+    },
+    {
+      "type": "checklist",
+      "kicker": "DA INOLTRARE AL TEAM",
+      "items": [
+        {
+          "label": "Registro dei modelli"
+        },
+        {
+          "label": "SHA fissato, mai branch"
+        },
+        {
+          "label": "LICENSE della revisione letto"
+        },
+        {
+          "label": "Livelli 2 e 3 al legale"
+        },
+        {
+          "label": "DPIA o test di comportamento"
+        }
+      ]
+    },
+    {
+      "type": "cta"
+    }
+  ],
+  "it": {
+    "title": "Open-weight non significa stessa licenza",
+    "excerpt": "I modelli open-weight possono avere licenze molto diverse, dalle permissive OSI alle custom restrittive. Il livello della licenza, il vostro ruolo secondo l'AI Act e il modo in cui usate il modello decidono cosa verificare prima della produzione.",
+    "text": "Llama 4 obbliga chi distribuisce un modello derivato a chiamarlo \"Llama…\". Inkling 2 Mini, uscito il 20 novembre, è Apache 2.0: solo attribuzione e avvisi.\n\nSono due modelli open-weight che vivono in due mondi legali diversi.\n\nOpen-weight significa che i pesi sono pubblici. Per l'Open Source AI Definition 1.0 dell'OSI, invece, \"open source\" richiede anche il codice e informazioni dettagliate sui dati di addestramento.\n\nLe licenze si dividono in tre livelli:\n• Permissive OSI (Apache 2.0, MIT): solo attribuzione\n• Con condizioni: la MIT modificata di Kimi K2 impone \"Kimi K2\" visibile sopra 100 mln di utenti mensili o 20 mln $ di ricavi mensili\n• Custom restrittive: Llama 4 richiede \"Built with Llama\" e una licenza separata sopra i 700 mln di utenti\n\nLe licenze di livello 2 e 3 potrebbero non bastare per l'esenzione open source dell'AI Act.\n\nPoi c'è il ruolo. Chi usa un modello al proprio interno è deployer, non fornitore GPAI. Lo diventa se lo modifica in modo significativo (indicativamente, oltre 1/3 del calcolo di addestramento originale) e poi lo immette sul mercato.\n\nInfine conta il modo in cui lo usate. Un'API ospitata fuori UE è un tema di protezione dei dati: servono DPIA e un meccanismo di trasferimento. I pesi in locale non trasferiscono dati, ma il loro comportamento va testato: bias, rifiuti, codice insicuro.\n\nPrima della produzione:\n• registro dei modelli, una voce per revisione\n• SHA del commit fissato, mai un branch\n• file LICENSE di quella revisione letto prima di approvare\n• livelli 2 e 3 sempre al legale\n\nTemplate del registro e script di audit per la CI: link nel primo commento.\n\nNel vostro team chi approva un modello open-weight prima che arrivi in produzione?",
+    "slides": [
+      {
+        "heading": "Open-weight **non** significa stessa licenza",
+        "body": ""
+      },
+      {
+        "heading": "Tre **livelli** di licenza",
+        "body": "Più si sale di livello, più obblighi. I livelli 2 e 3 potrebbero non bastare per l'esenzione open source dell'AI Act.",
+        "kicker": "LICENZE",
+        "items": [
+          {
+            "label": "1 · Permissive OSI",
+            "detail": "Apache 2.0, MIT: solo attribuzione"
+          },
+          {
+            "label": "2 · Con condizioni",
+            "detail": "Kimi K2: obblighi sopra soglia"
+          },
+          {
+            "label": "3 · Custom restrittive",
+            "detail": "Llama 4: nome, soglia 700 mln"
+          }
+        ]
+      },
+      {
+        "heading": "API ospitata o **pesi locali**",
+        "body": "API extra-UE: tema privacy (DPIA, trasferimenti). Pesi in casa: nessun trasferimento, ma comportamento da testare.",
+        "kicker": "ORIGINE E MODALITÀ"
+      },
+      {
+        "heading": "Le **date** da tenere d'occhio",
+        "body": "Date da riverificare sul testo consolidato EUR-Lex prima di ogni decisione di compliance.",
+        "kicker": "AI ACT",
+        "items": [
+          {
+            "label": "2 ago 2025",
+            "detail": "Obblighi fornitori GPAI"
+          },
+          {
+            "label": "2 ago 2026",
+            "detail": "Sanzioni GPAI applicabili"
+          },
+          {
+            "label": "2 ago 2027",
+            "detail": "Scadenza modelli pre-agosto 2025"
+          },
+          {
+            "label": "2 dic 2027",
+            "detail": "Alto rischio, Allegato III"
+          },
+          {
+            "label": "2 ago 2028",
+            "detail": "Alto rischio, Allegato I"
+          }
+        ]
+      },
+      {
+        "heading": "Prima di mettere un modello **in produzione**",
+        "body": "Una voce di registro per ogni modello e revisione, con owner e data di revisione.",
+        "kicker": "DA INOLTRARE AL TEAM",
+        "items": [
+          {
+            "label": "Registro dei modelli"
+          },
+          {
+            "label": "SHA fissato, mai branch"
+          },
+          {
+            "label": "LICENSE della revisione letto"
+          },
+          {
+            "label": "Livelli 2 e 3 al legale"
+          },
+          {
+            "label": "DPIA o test di comportamento"
+          }
+        ]
+      },
+      {
+        "heading": "Salva la checklist e **condividila** col team",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "Registro dei modelli AI (licenza, revisione, origine, uso)",
+        "description": "Template YAML di un registro interno dei modelli: una voce per modello e revisione, con livello di licenza, SHA fissato, origine, modalità di deployment, uso e riferimenti a revisione legale, DPIA e test di comportamento. Contiene tre voci con pesi locali e una API ospitata. La voce Kimi K2 è volutamente 'pending' per mostrare un errore dell'audit. Copiatelo e sostituite i placeholder con i vostri valori."
+      },
+      {
+        "title": "Audit automatico del registro modelli",
+        "description": "Script Python che valida il registro modelli e segnala cosa richiede una revisione umana. Controlla licenza sconosciuta o non letta, livelli 2 e 3 senza approvazione legale, pesi locali non fissati a uno SHA o in formati pickle, API fuori da UE/SEE senza DPIA o meccanismo di trasferimento, fine-tuning ridistribuito senza valutazione dello status di fornitore AI Act e revisioni scadute. Gestisce anche i timestamp YAML, i campi non scalari (liste o mapping) e le date nel futuro, segnalandoli come errori invece di andare in crash. Per provarlo: `pip install pyyaml` e poi `python audit_model_registry.py model-registry.yaml`. Con il registro di esempio la voce Kimi K2 risulta FAIL e lo script esce con codice 1, quindi si può usare come gate in CI."
+      }
+    ]
+  },
+  "en": {
+    "title": "Open-weight doesn't mean the same license",
+    "excerpt": "Open-weight models can carry very different licenses, from OSI permissive to restrictive custom terms. Which tier a model's license falls in, your role under the AI Act and how you deploy the model decide what you need to check before production.",
+    "text": "Llama 4 requires anyone who distributes a derivative model to name it \"Llama…\". Inkling 2 Mini, released on November 20, is Apache 2.0: attribution and notices only.\n\nBoth are open-weight models, but they live in two different legal worlds.\n\nOpen-weight means the weights are public. Under the OSI's Open Source AI Definition 1.0, however, \"open source\" also requires the code and detailed information about the training data.\n\nLicenses fall into three tiers:\n• OSI permissive (Apache 2.0, MIT): attribution only\n• Conditional: Kimi K2's modified MIT license requires \"Kimi K2\" to be displayed above 100 million monthly users or $20 million in monthly revenue\n• Restrictive custom: Llama 4 requires \"Built with Llama\" and a separate license above 700 million users\n\nTier 2 and tier 3 licenses may not qualify for the AI Act's open source exemption.\n\nThen there's your role. If you use a model internally, you are a deployer, not a GPAI provider. You become a provider if you modify the model significantly (roughly, more than 1/3 of the original training compute) and then place it on the market.\n\nFinally, how you use the model matters. An API hosted outside the EU raises data protection issues: you need a DPIA and a transfer mechanism. Local weights don't transfer any data, but you still need to test how the model behaves: bias, refusals, insecure code.\n\nBefore production:\n• a model registry, one entry per revision\n• a pinned commit SHA, never a branch\n• the LICENSE file of that revision read before approval\n• tiers 2 and 3 always go to legal\n\nRegistry template and CI audit script: link in the first comment.\n\nOn your team, who approves an open-weight model before it reaches production?",
+    "slides": [
+      {
+        "heading": "Open-weight does **not** mean the same license",
+        "body": ""
+      },
+      {
+        "heading": "Three license **tiers**",
+        "body": "The higher the tier, the more obligations. Tiers 2 and 3 may not qualify for the AI Act's open source exemption.",
+        "kicker": "LICENSES",
+        "items": [
+          {
+            "label": "1 · OSI permissive",
+            "detail": "Apache 2.0, MIT: attribution only"
+          },
+          {
+            "label": "2 · Conditional",
+            "detail": "Kimi K2: obligations above a threshold"
+          },
+          {
+            "label": "3 · Restrictive custom",
+            "detail": "Llama 4: naming, 700 million threshold"
+          }
+        ]
+      },
+      {
+        "heading": "Hosted API or **local weights**",
+        "body": "Non-EU API: a privacy issue (DPIA, transfers). Weights in-house: no data transfer, but behavior needs testing.",
+        "kicker": "SOURCE AND DEPLOYMENT"
+      },
+      {
+        "heading": "Key **dates** to watch",
+        "body": "Check these dates again against the consolidated text on EUR-Lex before any compliance decision.",
+        "kicker": "AI ACT",
+        "items": [
+          {
+            "label": "2 Aug 2025",
+            "detail": "GPAI provider obligations"
+          },
+          {
+            "label": "2 Aug 2026",
+            "detail": "GPAI penalties apply"
+          },
+          {
+            "label": "2 Aug 2027",
+            "detail": "Deadline for pre-August 2025 models"
+          },
+          {
+            "label": "2 Dec 2027",
+            "detail": "High-risk, Annex III"
+          },
+          {
+            "label": "2 Aug 2028",
+            "detail": "High-risk, Annex I"
+          }
+        ]
+      },
+      {
+        "heading": "Before putting a model **into production**",
+        "body": "One registry entry per model and revision, with an owner and a review date.",
+        "kicker": "FORWARD TO YOUR TEAM",
+        "items": [
+          {
+            "label": "Model registry"
+          },
+          {
+            "label": "Pinned SHA, never a branch"
+          },
+          {
+            "label": "Revision LICENSE read"
+          },
+          {
+            "label": "Tiers 2 and 3 to legal"
+          },
+          {
+            "label": "DPIA or behavior testing"
+          }
+        ]
+      },
+      {
+        "heading": "Save the checklist and **share it** with your team",
+        "body": ""
+      }
+    ],
+    "examples": [
+      {
+        "title": "AI model registry (license, revision, source, usage)",
+        "description": "A YAML template for an internal model registry: one entry per model and revision, with license tier, pinned SHA, source, deployment mode, usage, and references to legal review, DPIA and behavior testing. It contains three local-weights entries and one hosted API. The Kimi K2 entry is left 'pending' on purpose to show an audit failure. Copy it and replace the placeholders with your own values."
+      },
+      {
+        "title": "Automated model registry audit",
+        "description": "A Python script that validates the model registry and flags what needs human review. It checks for unknown or unread licenses, tier 2 and 3 licenses without legal approval, local weights not pinned to a SHA or stored in pickle formats, APIs outside the EU/EEA without a DPIA or transfer mechanism, redistributed fine-tunes without an assessment of AI Act provider status, and overdue reviews. It also handles YAML timestamps, non-scalar fields (lists or mappings) and future dates, reporting them as errors instead of crashing. To try it: `pip install pyyaml`, then `python audit_model_registry.py model-registry.yaml`. With the sample registry, the Kimi K2 entry shows FAIL and the script exits with code 1, so you can use it as a CI gate."
+      }
+    ]
+  },
+  "files": [
+    {
+      "filename": "model-registry.yaml",
+      "language": "yaml",
+      "code": "# Internal AI model registry (example).\n# One entry per model AND pinned revision.\n# All values below are placeholders: replace SHAs, references and owners with your own.\n# Validate with: python audit_model_registry.py model-registry.yaml\n#\n# license.tier:\n#   permissive  -> OSI-approved permissive license (e.g. Apache-2.0, MIT)\n#   conditional -> permissive base with extra conditions (user/revenue thresholds, MaaS clauses)\n#   custom      -> custom restrictive license (naming, attribution, acceptable use policy, user caps)\n# deployment: local | hosted_api\n# use: internal | customer_facing | redistributed\n\nmodels:\n  - id: inkling-2-mini-coding-assistant\n    source: hf://thinkingmachines/Inkling-2-Mini\n    revision: \"0123456789abcdef0123456789abcdef01234567\"  # placeholder: pin the real commit SHA\n    license:\n      name: Apache-2.0\n      tier: permissive\n      license_file_reviewed: true\n    origin:\n      developer: Thinking Machines Lab\n      jurisdiction: US\n    deployment: local\n    weights_format: safetensors\n    use: internal\n    fine_tuned: false\n    data_classification: confidential\n    evaluation:\n      internal_eval_set: evals/coding-v1\n      behavior_tests_date: 2026-12-01  # bias, refusals, insecure code generation\n    owner: platform-team\n    last_review: 2026-12-01\n\n  - id: llama-4-support-assistant\n    source: hf://meta-llama/Llama-4-Scout-17B-16E-Instruct\n    revision: \"89abcdef0123456789abcdef0123456789abcdef\"  # placeholder\n    license:\n      name: Llama 4 Community License\n      tier: custom\n      license_file_reviewed: true\n    legal_review:\n      status: approved\n      reference: LEGAL-0000  # placeholder ticket\n    origin:\n      developer: Meta\n      jurisdiction: US\n    deployment: local\n    weights_format: safetensors\n    use: customer_facing\n    fine_tuned: true\n    ai_act:\n      provider_assessment: LEGAL-0001  # placeholder: assessment of AI Act provider status\n      article_50_checked: true\n    data_classification: internal\n    evaluation:\n      internal_eval_set: evals/support-v2\n      behavior_tests_date: 2026-11-20\n    owner: customer-support-eng\n    last_review: 2026-11-20\n\n  - id: kimi-k2-research-agent\n    source: hf://moonshotai/Kimi-K2-Instruct\n    revision: \"fedcba9876543210fedcba9876543210fedcba98\"  # placeholder\n    license:\n      name: Modified MIT (Kimi K2)\n      tier: conditional\n      license_file_reviewed: true\n    legal_review:\n      status: pending  # the audit will flag this entry until legal approves it\n      reference: LEGAL-0002\n    origin:\n      developer: Moonshot AI\n      jurisdiction: CN\n    deployment: local\n    weights_format: safetensors\n    use: internal\n    fine_tuned: false\n    data_classification: internal\n    evaluation:\n      internal_eval_set: evals/research-v1\n      behavior_tests_date: 2026-12-05\n    owner: ml-research\n    last_review: 2026-12-05\n\n  - id: example-hosted-llm-api\n    source: https://api.example-vendor.invalid/v1\n    revision: model-version-2026-11  # hosted APIs: record the vendor model version string\n    license:\n      name: Vendor Terms of Service\n      tier: custom\n      license_file_reviewed: true\n    legal_review:\n      status: approved\n      reference: LEGAL-0003\n    origin:\n      developer: ExampleVendor\n      jurisdiction: non-EU\n    deployment: hosted_api\n    hosting_region: SG  # ISO 3166-1 alpha-2 code of the processing region\n    privacy:\n      dpia_ref: DPIA-0000            # placeholder\n      transfer_mechanism: SCC        # e.g. adequacy decision, SCC\n    use: internal\n    fine_tuned: false\n    data_classification: public-only\n    owner: data-platform\n    last_review: 2026-12-01\n"
+    },
+    {
+      "filename": "audit_model_registry.py",
+      "language": "python",
+      "code": "#!/usr/bin/env python3\n\"\"\"Audit an internal registry of open-weight and hosted AI models.\n\nChecks every entry for the governance fields a tech lead needs before\napproving a model: license tier, pinned revision, origin, deployment mode\nand intended use. This is not legal advice: the script only flags entries\nthat need a human (legal, privacy or security) review.\n\nUsage:\n    pip install pyyaml\n    python audit_model_registry.py model-registry.yaml [--max-review-age-days 180]\n\nExit codes: 0 = no errors, 1 = errors found, 2 = invalid input.\n\"\"\"\n\nimport argparse\nimport re\nimport sys\nfrom datetime import date, datetime\n\ntry:\n    import yaml\nexcept ImportError:\n    sys.stderr.write(\"PyYAML is required: pip install pyyaml\\n\")\n    sys.exit(2)\n\n# EU member states plus EEA countries (ISO 3166-1 alpha-2).\nEU_EEA = {\n    \"AT\", \"BE\", \"BG\", \"HR\", \"CY\", \"CZ\", \"DK\", \"EE\", \"FI\", \"FR\", \"DE\", \"GR\",\n    \"HU\", \"IE\", \"IT\", \"LV\", \"LT\", \"LU\", \"MT\", \"NL\", \"PL\", \"PT\", \"RO\", \"SK\",\n    \"SI\", \"ES\", \"SE\", \"IS\", \"LI\", \"NO\",\n}\nLICENSE_TIERS = {\"permissive\", \"conditional\", \"custom\"}\nDEPLOYMENTS = {\"local\", \"hosted_api\"}\nUSES = {\"internal\", \"customer_facing\", \"redistributed\"}\n# Formats based on Python pickle can execute code when loaded.\nUNSAFE_FORMATS = {\"pickle\", \"pkl\", \"pt\", \"pth\", \"bin\", \"ckpt\"}\nUNKNOWN_VALUES = {\"\", \"unknown\", \"tbd\", \"n/a\", \"none\"}\nSHA_RE = re.compile(r\"^[0-9a-f]{40}$\")\nREQUIRED_FIELDS = [\n    \"id\", \"source\", \"revision\", \"license\", \"origin\",\n    \"deployment\", \"use\", \"owner\", \"last_review\",\n]\n\n\ndef parse_date(value):\n    \"\"\"Return a date from a YAML date/timestamp or an ISO string, or None if invalid.\n\n    YAML timestamps (e.g. 2026-12-01 10:00:00) are loaded as datetime, which is\n    a subclass of date: convert them to a plain date so that subtracting them\n    from date.today() does not raise TypeError.\n    \"\"\"\n    if isinstance(value, datetime):\n        return value.date()\n    if isinstance(value, date):\n        return value\n    try:\n        return date.fromisoformat(str(value))\n    except ValueError:\n        return None\n\n\ndef is_valid_choice(value, choices):\n    \"\"\"Return True only for a string that belongs to the allowed choices.\n\n    Lists or mappings in the YAML are unhashable: testing them with 'in'\n    against a set would raise TypeError, so non-strings are rejected first.\n    \"\"\"\n    return isinstance(value, str) and value in choices\n\n\ndef get_mapping(entry, key, errors):\n    \"\"\"Return entry[key] if it is a mapping, {} if absent; flag any other type.\"\"\"\n    value = entry.get(key)\n    if value is None:\n        return {}\n    if not isinstance(value, dict):\n        errors.append(f\"{key} must be a mapping\")\n        return {}\n    return value\n\n\ndef check_license(entry, errors, warnings):\n    lic = entry[\"license\"]\n    if not isinstance(lic, dict):\n        errors.append(\"license must be a mapping with 'name' and 'tier'\")\n        return\n    name = str(lic.get(\"name\", \"\")).strip()\n    if name.lower() in UNKNOWN_VALUES:\n        errors.append(\"license is unknown: read the LICENSE file of the pinned revision\")\n    tier = lic.get(\"tier\")\n    if not is_valid_choice(tier, LICENSE_TIERS):\n        errors.append(f\"license.tier must be a string, one of {sorted(LICENSE_TIERS)}\")\n        tier = None\n    if not lic.get(\"license_file_reviewed\"):\n        errors.append(\"the LICENSE file of the pinned revision has not been reviewed\")\n    if tier in {\"conditional\", \"custom\"}:\n        legal_review = get_mapping(entry, \"legal_review\", errors)\n        status = legal_review.get(\"status\")\n        if status != \"approved\":\n            errors.append(\n                f\"license tier '{tier}' requires an approved legal review \"\n                f\"(current status: {status or 'none'})\"\n            )\n    if \"llama\" in name.lower() and is_valid_choice(entry.get(\"use\"), {\"customer_facing\", \"redistributed\"}):\n        warnings.append(\n            \"Llama license: products must display 'Built with Llama' and distributed \"\n            \"derivative models must have names starting with 'Llama'\"\n        )\n\n\ndef check_deployment(entry, max_age_days, today, errors, warnings):\n    deployment = entry[\"deployment\"]\n    if deployment == \"hosted_api\":\n        region = str(entry.get(\"hosting_region\", \"\")).strip().upper()\n        if not region:\n            errors.append(\"hosted_api entries must declare hosting_region (ISO country code)\")\n        elif region not in EU_EEA:\n            privacy = get_mapping(entry, \"privacy\", errors)\n            if not privacy.get(\"dpia_ref\"):\n                errors.append(f\"hosting region {region} is outside the EU/EEA: a DPIA reference is required\")\n            if not privacy.get(\"transfer_mechanism\"):\n                errors.append(f\"hosting region {region} is outside the EU/EEA: declare the data transfer mechanism\")\n    elif deployment == \"local\":\n        revision = str(entry[\"revision\"]).strip().lower()\n        if not SHA_RE.match(revision):\n            errors.append(\"local weights must be pinned to a full 40-character commit SHA, not a branch or tag\")\n        evaluation = get_mapping(entry, \"evaluation\", errors)\n        tested = parse_date(evaluation.get(\"behavior_tests_date\"))\n        if tested is None:\n            errors.append(\"local weights need behavior tests (bias, refusals, insecure code) before approval\")\n        elif tested > today:\n            errors.append(\"behavior_tests_date is in the future: check the date for typos\")\n        elif (today - tested).days > max_age_days:\n            warnings.append(f\"behavior tests are older than {max_age_days} days\")\n        fmt = str(entry.get(\"weights_format\", \"\")).strip().lower()\n        if not fmt:\n            warnings.append(\"weights_format is not declared\")\n        elif fmt in UNSAFE_FORMATS:\n            errors.append(f\"weights_format '{fmt}' can execute code on load: use safetensors or GGUF\")\n\n\ndef check_ai_act_role(entry, errors, warnings):\n    use = entry[\"use\"]\n    if not isinstance(use, str):\n        return  # already reported as an invalid 'use' value\n    ai_act = get_mapping(entry, \"ai_act\", errors)\n    fine_tuned = bool(entry.get(\"fine_tuned\"))\n    if use == \"redistributed\" or (fine_tuned and use != \"internal\"):\n        if not ai_act.get(\"provider_assessment\"):\n            errors.append(\n                \"fine-tuned or redistributed model: document a legal assessment of \"\n                \"AI Act provider status (ai_act.provider_assessment)\"\n            )\n    if use == \"customer_facing\" and not ai_act.get(\"article_50_checked\"):\n        warnings.append(\"customer-facing use: check AI Act Article 50 transparency duties\")\n\n\ndef audit_entry(entry, max_age_days, today):\n    \"\"\"Return (errors, warnings) for a single registry entry.\"\"\"\n    errors, warnings = [], []\n    if not isinstance(entry, dict):\n        return [\"entry is not a mapping\"], warnings\n\n    missing = [f for f in REQUIRED_FIELDS if entry.get(f) in (None, \"\", {})]\n    if missing:\n        errors.append(\"missing required fields: \" + \", \".join(missing))\n        return errors, warnings\n\n    if not isinstance(entry[\"id\"], str):\n        errors.append(\"id must be a string\")\n    if not is_valid_choice(entry[\"deployment\"], DEPLOYMENTS):\n        errors.append(f\"deployment must be a string, one of {sorted(DEPLOYMENTS)}\")\n    if not is_valid_choice(entry[\"use\"], USES):\n        errors.append(f\"use must be a string, one of {sorted(USES)}\")\n\n    origin = entry[\"origin\"]\n    if not isinstance(origin, dict) or not origin.get(\"developer\") or not origin.get(\"jurisdiction\"):\n        errors.append(\"origin must include 'developer' and 'jurisdiction'\")\n\n    check_license(entry, errors, warnings)\n    check_deployment(entry, max_age_days, today, errors, warnings)\n    check_ai_act_role(entry, errors, warnings)\n\n    reviewed = parse_date(entry[\"last_review\"])\n    if reviewed is None:\n        errors.append(\"last_review is not a valid ISO date (YYYY-MM-DD)\")\n    elif reviewed > today:\n        errors.append(\"last_review is in the future: check the date for typos\")\n    elif (today - reviewed).days > max_age_days:\n        warnings.append(f\"last review is older than {max_age_days} days: re-check license and revision\")\n\n    return errors, warnings\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser(description=\"Audit an internal AI model registry.\")\n    parser.add_argument(\"registry\", help=\"path to the registry YAML file\")\n    parser.add_argument(\"--max-review-age-days\", type=int, default=180,\n                        help=\"maximum age of reviews and behavior tests (default: 180)\")\n    args = parser.parse_args(argv)\n\n    try:\n        with open(args.registry, encoding=\"utf-8\") as fh:\n            data = yaml.safe_load(fh)\n    except (OSError, yaml.YAMLError) as exc:\n        print(f\"Cannot read registry: {exc}\", file=sys.stderr)\n        return 2\n\n    models = data.get(\"models\") if isinstance(data, dict) else None\n    if not isinstance(models, list) or not models:\n        print(\"Registry must contain a non-empty 'models' list\", file=sys.stderr)\n        return 2\n\n    today = date.today()\n    total_errors = 0\n    total_warnings = 0\n    seen_ids = set()\n\n    for index, entry in enumerate(models, start=1):\n        model_id = entry.get(\"id\") if isinstance(entry, dict) else None\n        # Only non-empty strings are usable as ids; other types are reported by audit_entry.\n        valid_id = model_id if isinstance(model_id, str) and model_id else None\n        label = valid_id or f\"entry #{index}\"\n        errors, warnings = audit_entry(entry, args.max_review_age_days, today)\n        if valid_id:\n            if valid_id in seen_ids:\n                errors.append(\"duplicate id\")\n            seen_ids.add(valid_id)\n\n        status = \"FAIL\" if errors else (\"WARN\" if warnings else \"OK\")\n        print(f\"[{status}] {label}\")\n        for message in errors:\n            print(f\"    error: {message}\")\n        for message in warnings:\n            print(f\"    warning: {message}\")\n        total_errors += len(errors)\n        total_warnings += len(warnings)\n\n    print(f\"\\nSummary: {len(models)} models, {total_errors} errors, {total_warnings} warnings\")\n    return 1 if total_errors else 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    }
+  ],
+  "article": {
+    "category": "supply-chain",
+    "tags": [
+      "open-weight-models",
+      "ai-act",
+      "software-licensing",
+      "model-registry",
+      "ci-gate",
+      "python"
+    ],
+    "level": "intermediate",
+    "readingMinutes": 14,
+    "it": {
+      "title": "Open-weight non significa stessa licenza: un registro dei modelli e un audit in CI",
+      "subtitle": "Licenza, revisione, ruolo e modalità d'uso di un modello open-weight vanno decisi e documentati prima che arrivi in produzione: ecco un registro YAML e uno script che lo controlla a ogni build.",
+      "tldr": [
+        "\"Open-weight\" vuol dire solo che i pesi sono pubblici: Llama 4, Kimi K2 e Inkling 2 Mini hanno licenze con obblighi molto diversi, e solo le licenze permissive OSI sono a basso attrito.",
+        "Oltre alla licenza contano il ruolo AI Act (deployer o fornitore GPAI) e la modalità d'uso: un'API fuori UE solleva temi di protezione dei dati, i pesi in locale vanno testati sul comportamento e sulla sicurezza del formato.",
+        "Un registro con una voce per ogni modello e revisione, più uno script che lo valida in CI, trasforma queste domande in un controllo ripetibile che segnala cosa deve passare da legale, privacy o sicurezza."
+      ],
+      "sections": [
+        {
+          "heading": "Pesi pubblici, regole diverse",
+          "body": "La licenza della Llama 4 Community License impone, a chi distribuisce un modello derivato, di dargli un nome che inizi con \"Llama\". Inkling 2 Mini di Thinking Machines, uscito il 20 novembre, è invece rilasciato sotto Apache 2.0: attribuzione e avvisi, nient'altro. Sono entrambi modelli **open-weight**, ma dal punto di vista legale non hanno quasi niente in comune.\n\nIl termine \"open-weight\" descrive un fatto tecnico: i pesi del modello sono scaricabili. Non dice nulla su cosa si può fare con quei pesi. E non coincide con \"open source\": l'**Open Source AI Definition 1.0** dell'Open Source Initiative richiede, oltre ai pesi, anche il codice e informazioni dettagliate sui dati di addestramento. Molti modelli che nel linguaggio comune chiamiamo \"aperti\" non rispettano questa definizione.\n\nIn pratica, un modello entra in un'azienda così: uno sviluppatore lo scarica da un hub, lo prova in locale, funziona, e qualche settimana dopo è dietro una feature rivolta ai clienti. Nessuno ha letto il file `LICENSE`, nessuno sa quale commit è stato scaricato e nessuno si è chiesto se i dati degli utenti escono dall'UE.\n\nIn questo articolo costruiamo due cose:\n\n- un **registro dei modelli** in YAML, con una voce per modello *e* per revisione;\n- uno **script di audit** in Python che valida il registro e fa fallire la CI quando una voce richiede una revisione umana mancante.\n\nUna premessa necessaria: niente di quello che segue è una consulenza legale. Lo script non decide se una licenza è compatibile con il vostro uso. Serve a far arrivare le domande giuste alle persone giuste prima del rilascio, non dopo."
+        },
+        {
+          "heading": "Tre livelli di licenza, tre profili di obblighi",
+          "body": "Per decidere chi deve approvare un modello conviene raggruppare le licenze in tre livelli. Più si sale, più obblighi ci sono.\n\n- **Livello 1: permissive approvate OSI** (Apache 2.0, MIT). L'obbligo principale è l'attribuzione, cioè conservare licenza e avvisi. Inkling 2 Mini rientra qui.\n- **Livello 2: base permissiva con condizioni.** La licenza di Kimi K2 di Moonshot AI è una MIT modificata. Se il prodotto supera i 100 milioni di utenti attivi mensili o i 20 milioni di dollari di ricavi mensili, impone di mostrare \"Kimi K2\" in modo visibile. Sotto soglia si comporta quasi come una MIT, sopra no.\n- **Livello 3: licenze custom restrittive.** La Llama 4 Community License richiede di mostrare \"Built with Llama\" nei prodotti e di usare un nome che inizi con \"Llama\" per i modelli derivati distribuiti. Sopra i 700 milioni di utenti attivi mensili serve una licenza separata da Meta. Anche i termini di servizio di un'API commerciale si possono trattare come livello 3: sono un contratto scritto dal fornitore.\n\nI livelli contano anche per una ragione regolatoria. L'AI Act (Regolamento UE 2024/1689) prevede alcune esenzioni per i modelli rilasciati con licenza libera e open source. Le licenze di livello 2 e 3 **potrebbero non bastare** per rientrarci: le condizioni sulle soglie e i vincoli sul nome si allontanano da quello che normalmente si intende per licenza libera. La valutazione spetta al legale. Il nostro processo deve solo garantire che ci arrivi.\n\nC'è poi un dettaglio facile da trascurare: la licenza appartiene a una **revisione** specifica. Il file `LICENSE` di un repository di modelli può cambiare tra un commit e l'altro. Approvare \"Kimi K2\" in generale non vuol dire nulla. Si approva il file `LICENSE` presente in un commit preciso. Per questo il registro avrà una voce per ogni revisione e lo script pretenderà uno SHA fissato."
+        },
+        {
+          "heading": "Ruolo, modalità d'uso e calendario",
+          "body": "La licenza è solo la prima domanda. Le altre due riguardano il **ruolo** dell'azienda e la **modalità** con cui il modello viene usato.\n\n**Il ruolo nell'AI Act.** Chi usa un modello general-purpose (GPAI) dentro i propri sistemi è, in generale, un *deployer* e non un fornitore del modello. Le linee guida della Commissione europea per i fornitori GPAI indicano quando chi modifica un modello diventa a sua volta fornitore. Il criterio indicativo è una modifica significativa, cioè un fine-tuning che usa più di circa un terzo del calcolo di addestramento originale, seguita dall'immissione sul mercato del modello. Quasi nessun team misura questa grandezza prima di distribuire un modello. Ecco perché il registro prevede un campo dedicato alla valutazione del ruolo.\n\n**API ospitata o pesi locali.** Le due modalità hanno rischi diversi:\n\n- un'**API ospitata fuori dall'UE/SEE** pone soprattutto un problema di protezione dei dati: i prompt, che spesso contengono dati personali, vengono trasferiti. Servono una valutazione d'impatto (DPIA) e un meccanismo di trasferimento valido, come una decisione di adeguatezza o le clausole contrattuali standard (SCC). Il provvedimento del Garante Privacy sul caso DeepSeek ricorda che le autorità guardano anche a questo;\n- i **pesi in locale** non trasferiscono dati, ma il comportamento del modello è una vostra responsabilità e va testato: bias, rifiuti, generazione di codice insicuro. A questo si aggiunge un rischio di supply chain: alcuni formati di serializzazione eseguono codice quando vengono caricati.\n\n**Le date da tenere d'occhio.** Il calendario dell'AI Act va letto insieme al Regolamento (UE) 2026/1744 (Digital Omnibus on AI). Prima di ogni decisione di compliance va riverificato sul testo consolidato pubblicato su EUR-Lex:\n\n- 2 agosto 2025: obblighi per i fornitori GPAI;\n- 2 agosto 2026: sanzioni GPAI applicabili;\n- 2 agosto 2027: scadenza per i modelli immessi sul mercato prima di agosto 2025;\n- 2 dicembre 2027: sistemi ad alto rischio dell'Allegato III;\n- 2 agosto 2028: sistemi ad alto rischio dell'Allegato I."
+        },
+        {
+          "heading": "Il registro: una voce per modello e revisione",
+          "body": "Il file `model-registry.yaml` è la fonte di verità. L'intestazione (righe 6-11) fissa il vocabolario: `license.tier` vale `permissive`, `conditional` o `custom`, cioè i tre livelli visti sopra; `deployment` vale `local` o `hosted_api`; `use` vale `internal`, `customer_facing` o `redistributed`. Un vocabolario chiuso permette allo script di prendere decisioni senza interpretare testo libero.\n\nLe due voci evidenziate mostrano i casi più interessanti.\n\n**Llama 4 (righe 35-60).** È di livello `custom`, quindi ha un blocco `legal_review` con `status: approved` e un riferimento a un ticket. L'uso è `customer_facing` e il modello è `fine_tuned: true`, per cui compare anche il blocco `ai_act`:\n\n- `provider_assessment` rimanda al documento legale che valuta se il fine-tuning rende l'azienda fornitore GPAI;\n- `article_50_checked` indica che sono stati verificati gli obblighi di trasparenza dell'articolo 50 dell'AI Act, rilevanti quando il sistema interagisce con persone.\n\n**Kimi K2 (righe 62-84).** È di livello `conditional`, con `legal_review.status: pending`. La voce è volutamente incompleta: il commento alla riga 70 dice che l'audit la segnalerà finché il legale non approva. `origin.jurisdiction: CN` non provoca errori nello script. È un'informazione per chi approva, perché l'origine di un modello può contare per le policy interne anche quando i pesi girano in locale.\n\nGuardate anche il campo `revision`. Lo SHA è **tra virgolette** (righe 37 e 64), e non è un vezzo: YAML interpreta i valori senza virgolette, quindi una stringa composta da sole cifre diventerebbe un intero e uno SHA con un formato particolare potrebbe diventare un numero. Le virgolette lo mantengono stringa. Le date come `last_review: 2026-11-20` invece sono senza virgolette, e YAML le carica già come oggetti data. Lo script gestisce entrambi i casi.\n\nTutti gli SHA, i ticket e gli owner sono **segnaposto**. Il template va adattato ai vostri valori reali, non copiato così com'è.",
+          "code": {
+            "file": "model-registry.yaml",
+            "from": 35,
+            "to": 84,
+            "note": "Confronta la voce Llama (custom, approvata, con blocco ai_act) con la voce Kimi K2 (conditional, revisione legale pending)."
+          }
+        },
+        {
+          "heading": "Costanti e parsing difensivo",
+          "body": "La prima parte dello script raccoglie le regole in costanti, così le policy si leggono in un colpo d'occhio e si cambiano in un solo punto.\n\n- `EU_EEA` contiene i 27 Stati membri più Islanda, Liechtenstein e Norvegia, con codici ISO 3166-1 alpha-2. Serve a capire se una regione di hosting implica un trasferimento extra-SEE.\n- `UNSAFE_FORMATS` elenca le estensioni legate a **pickle**, il formato di serializzazione Python che può eseguire codice arbitrario durante il caricamento. La lista è conservativa: un file `.bin` non è sempre pickle, ma dall'estensione non si può capire, quindi chi lo dichiara deve passare a `safetensors` o GGUF.\n- `UNKNOWN_VALUES` intercetta i classici \"tbd\" e \"n/a\" scritti al posto di una licenza vera.\n- `SHA_RE` accetta solo uno SHA di commit completo da 40 caratteri esadecimali. Branch, tag e SHA abbreviati non passano.\n\nI tre helper esistono perché il registro è scritto a mano e il YAML è permissivo. Lo script deve **segnalare** gli errori di forma, non andare in crash.\n\n- `parse_date` controlla `datetime` **prima** di `date`. L'ordine conta: `datetime` è una sottoclasse di `date`, quindi un timestamp YAML come `2026-12-01 10:00:00` supererebbe anche il secondo controllo e resterebbe un `datetime`. Confrontarlo o sottrarlo con `date.today()` solleverebbe un `TypeError`. Le stringhe vengono interpretate con `date.fromisoformat`. Tutto il resto diventa `None`, che il chiamante trasforma in un errore leggibile.\n- `is_valid_choice` verifica che il valore sia una stringa prima di usare `in`. Una lista o un mapping YAML non è hashable, e controllarne l'appartenenza a un `set` solleverebbe `TypeError`.\n- `get_mapping` restituisce `{}` se la chiave manca e registra un errore se la chiave esiste ma non è un mapping. I controlli successivi possono quindi chiamare `.get()` senza difese aggiuntive.",
+          "code": {
+            "file": "audit_model_registry.py",
+            "from": 27,
+            "to": 80,
+            "note": "Le policy stanno nelle costanti; parse_date controlla datetime prima di date e is_valid_choice esclude i tipi non hashable."
+          }
+        },
+        {
+          "heading": "Licenza e revisione legale",
+          "body": "`check_license` traduce in codice la classificazione a tre livelli.\n\n1. Se `license` non è un mapping, la funzione registra l'errore ed esce subito (righe 85-87): non ha senso cercare `name` e `tier` dentro una stringa.\n2. Il nome viene normalizzato con `str(...).strip()` e confrontato in minuscolo con `UNKNOWN_VALUES`. Una licenza \"tbd\" è un errore, con un messaggio che spiega cosa fare: leggere il `LICENSE` della revisione fissata.\n3. Un `tier` non valido produce un errore e viene azzerato a `None` (riga 94). Così non scatta anche il controllo legale su un valore privo di significato: la voce è già in errore e si evitano messaggi fuorvianti.\n4. `license_file_reviewed` deve essere vero. È il campo che registra che qualcuno ha letto davvero il file.\n5. Per i livelli `conditional` e `custom` serve `legal_review.status == \"approved\"`. Qualsiasi altro valore, compresa l'assenza del blocco, è un errore che riporta lo stato attuale. Per la voce Kimi K2 il messaggio sarà quindi `current status: pending`.\n\nLe righe 105-109 sono di tipo diverso. Se il nome contiene \"llama\" e l'uso è `customer_facing` o `redistributed`, lo script aggiunge un **warning** con gli obblighi di naming della licenza Llama: \"Built with Llama\" nei prodotti e nomi che iniziano con \"Llama\" per i derivati distribuiti. È un warning e non un errore perché il legale ha già approvato. Il messaggio serve a chi implementa la feature, che deve ricordarsi di mostrare l'attribuzione. Il riconoscimento per sottostringa nel nome è un'euristica e ha dei limiti, che vediamo più avanti.",
+          "code": {
+            "file": "audit_model_registry.py",
+            "from": 83,
+            "to": 109,
+            "note": "I tier conditional e custom richiedono legal_review approvato; il caso Llama genera solo un warning operativo."
+          }
+        },
+        {
+          "heading": "Deployment: SHA, formati dei pesi, trasferimenti",
+          "body": "`check_deployment` applica regole diverse alle due modalità.\n\n**API ospitata (righe 114-123).** La regione viene normalizzata in maiuscolo. Se manca, è un errore: senza regione non si può valutare il trasferimento. Se la regione non è in `EU_EEA`, il blocco `privacy` deve contenere sia `dpia_ref` sia `transfer_mechanism`. Nel registro di esempio l'API ospitata ha `hosting_region: SG`, una DPIA e `transfer_mechanism: SCC` (righe 100-103 del YAML), quindi passa. Notate che per le API non si chiede uno SHA: la riga 88 del registro usa la stringa di versione del modello comunicata dal fornitore, che è il massimo che si può fissare per un servizio di terzi.\n\n**Pesi locali (righe 124-140).** Qui i controlli sono tre.\n\n- **Revisione fissata.** Lo SHA viene messo in minuscolo e confrontato con `SHA_RE`. Il motivo è la riproducibilità: un branch come `main` si sposta, e anche un tag può essere spostato. Se il repository del modello cambia i pesi o il file `LICENSE`, la revisione approvata non corrisponde più a quella scaricata in produzione. Con lo SHA completo, ciò che è stato letto e approvato è esattamente ciò che gira.\n- **Test di comportamento.** `behavior_tests_date` deve esistere ed essere una data valida. Una data futura è un errore, perché quasi sempre indica un refuso. Test più vecchi di `max_age_days` generano un warning. I test veri (bias, rifiuti, codice insicuro) restano fuori dallo script, che controlla solo che siano stati fatti e quando.\n- **Formato dei pesi.** Un formato non dichiarato genera un warning, un formato in `UNSAFE_FORMATS` un errore. Caricare un checkpoint pickle equivale a eseguire codice scritto da altri. `safetensors` e GGUF contengono solo tensori e metadati.\n\nAnche i pesi in `safetensors` vanno comunque scaricati e provati prima in un ambiente isolato, non direttamente sulle macchine di produzione.",
+          "code": {
+            "file": "audit_model_registry.py",
+            "from": 112,
+            "to": 140,
+            "note": "Due rami separati: per le API regione, DPIA e trasferimento; per i pesi locali SHA a 40 caratteri, test di comportamento e formato non pickle."
+          }
+        },
+        {
+          "heading": "Ruolo AI Act e controllo della singola voce",
+          "body": "`check_ai_act_role` non prova a calcolare se un fine-tuning supera un terzo del calcolo di addestramento originale. Lo script non ha questa informazione e non deve inventarla. Fa una cosa più modesta e più utile: individua le voci in cui la domanda va posta e pretende che qualcuno abbia risposto.\n\n- Se `use` non è una stringa, la funzione esce subito (righe 145-146). L'errore è già stato registrato in `audit_entry`, e ripeterlo creerebbe solo rumore.\n- La condizione alla riga 149 richiede `ai_act.provider_assessment` quando il modello è `redistributed`, oppure quando è `fine_tuned` e non è solo interno. È volutamente larga: un modello fine-tuned dietro una feature per i clienti non è necessariamente \"immesso sul mercato\" come modello GPAI, ma è proprio il caso su cui serve un parere scritto.\n- Per l'uso `customer_facing` senza `article_50_checked` lo script emette un warning: verificare gli obblighi di trasparenza dell'articolo 50.\n\n`audit_entry` orchestra tutti i controlli di una voce. L'ordine è studiato:\n\n1. scarta subito ciò che non è un mapping;\n2. verifica i campi obbligatori e, se ne manca qualcuno, **esce subito** (riga 168). Le funzioni successive accedono a `entry[\"license\"]` o `entry[\"deployment\"]` senza `.get()`, e questo early return le protegge da `KeyError`;\n3. valida i tipi e le scelte di `id`, `deployment` e `use`, poi `origin`;\n4. chiama i tre controlli tematici;\n5. valida `last_review` con la stessa logica a tre esiti dei test di comportamento: non valida, futura, troppo vecchia.\n\nLa data `today` viene passata come parametro e non calcolata dentro la funzione. Così `audit_entry` si può testare con una data fissa, senza test che smettono di passare col passare dei giorni.",
+          "code": {
+            "file": "audit_model_registry.py",
+            "from": 143,
+            "to": 193,
+            "note": "Il ruolo AI Act richiede un parere documentato, non un calcolo; l'early return sui campi mancanti protegge le funzioni successive."
+          }
+        },
+        {
+          "heading": "Il gate in CI e come provarlo",
+          "body": "`main` collega lo script alla pipeline.\n\n- Il registro si carica con `yaml.safe_load` e non con un loader generico. Il registro è un input modificabile in una pull request, e `safe_load` costruisce solo tipi di base (dizionari, liste, stringhe, numeri, date), non oggetti Python arbitrari.\n- Gli exit code sono tre: `2` per input illeggibile o malformato, `1` se c'è almeno un errore, `0` altrimenti. I warning **non** bloccano la build. Distinguere `2` da `1` permette alla CI di separare \"il registro è rotto\" da \"il registro segnala un problema di governance\".\n- `today` viene calcolato una sola volta, quindi tutte le voci sono valutate rispetto alla stessa data.\n- Gli `id` duplicati sono un errore. L'etichetta usa l'`id` solo se è una stringa non vuota, altrimenti `entry #N`, così l'output resta leggibile anche con voci malformate.\n\nPer provarlo, in un virtualenv dedicato:\n\n```\npip install pyyaml\npython audit_model_registry.py model-registry.yaml\necho $?\n```\n\nCon il registro di esempio e una data di esecuzione vicina alle date di revisione, leggendo il codice ci si aspetta questo risultato:\n\n- `inkling-2-mini-coding-assistant`: **OK**;\n- `llama-4-support-assistant`: **WARN**, per il promemoria sugli obblighi della licenza Llama;\n- `kimi-k2-research-agent`: **FAIL**, perché il tier `conditional` richiede una revisione legale approvata (stato attuale: `pending`);\n- `example-hosted-llm-api`: **OK**;\n- riepilogo con 4 modelli, 1 errore e 1 warning, ed exit code `1`.\n\nI controlli dipendono dalla data: eseguito più di 180 giorni dopo le date nel registro, lo script aggiungerà warning di revisione scaduta. Per vedere gli altri controlli, modificate una copia del registro: mettete `revision: main` su una voce locale, cambiate `weights_format` in `pt` oppure togliete `dpia_ref` dall'API ospitata. Ogni modifica deve produrre un errore specifico.\n\nIn CI basta un passo che esegue lo stesso comando e fallisce con exit code diverso da zero. Abbinatelo a una regola di code owner sul file del registro, così ogni modifica passa da una revisione umana.",
+          "code": {
+            "file": "audit_model_registry.py",
+            "from": 196,
+            "to": 241,
+            "note": "safe_load sul registro, exit code 0/1/2 distinti, id duplicati e riepilogo finale che fa da gate."
+          }
+        },
+        {
+          "heading": "Trade-off, limiti e alternative",
+          "body": "Lo script è utile proprio perché è piccolo. Proprio per questo ha limiti che conviene conoscere prima di fidarsene.\n\n- **Verifica la coerenza, non la verità.** Il registro è autodichiarato. Lo script non controlla che lo SHA esista davvero nel repository, che il file `LICENSE` di quella revisione dica quello che c'è scritto nel campo `name`, né che il ticket legale sia davvero chiuso. Un passo successivo naturale è salvare nel registro l'hash del file `LICENSE` letto e confrontarlo con quello della revisione scaricata.\n- **I booleani sono valutati per truthiness.** `license_file_reviewed: \"false\"` tra virgolette è una stringa non vuota, quindi vera. Se volete più rigore, richiedete esplicitamente `is True` per i campi di approvazione.\n- **Alcune euristiche sono grezze.** Il riconoscimento Llama si basa su una sottostringa del nome. Una regione generica come \"EU\" non compare in `EU_EEA` e quindi richiede la DPIA. Per ogni regione extra-SEE la DPIA viene chiesta sempre, anche dove una valutazione più fine potrebbe arrivare a un'altra conclusione. Sono scelte conservative: meglio un falso positivo discusso in review che un trasferimento non documentato.\n- **Le API ospitate non hanno controlli sul comportamento.** Il codice li richiede solo per i pesi locali. Se un'API esterna genera codice o risposte per i clienti, aggiungete lo stesso requisito anche a quel ramo.\n- **Alternative.** Per registri più grandi può convenire uno JSON Schema per la validazione strutturale, affiancato a uno script (o a un motore di policy-as-code) per le regole di governance. Lo schema copre i tipi, il codice copre le relazioni tra campi, come \"tier custom implica revisione legale approvata\".\n\nResta il punto di partenza: lo script non sostituisce né il legale né il DPO. Va capito, adattato alle vostre policy e provato in un ambiente isolato prima di diventare un gate obbligatorio."
+        }
+      ],
+      "takeaways": [
+        "Classificate ogni licenza in uno dei tre livelli (permissive OSI, con condizioni, custom) e mandate sempre al legale i livelli 2 e 3, che potrebbero non bastare per l'esenzione open source dell'AI Act.",
+        "Fissate i pesi locali a uno SHA di commit completo, mai a un branch o a un tag, e leggete il file LICENSE di quella revisione prima di approvare.",
+        "Rifiutate i formati basati su pickle e scaricate i pesi in safetensors o GGUF, testandoli in un ambiente isolato su bias, rifiuti e codice insicuro.",
+        "Per le API ospitate fuori da UE/SEE pretendete nel registro un riferimento alla DPIA e il meccanismo di trasferimento; per i modelli fine-tuned esposti ai clienti o redistribuiti, una valutazione scritta del ruolo AI Act.",
+        "Mettete l'audit del registro in CI con exit code non zero sugli errori e assegnate un owner con una data di revisione a ogni voce, così l'approvazione diventa un passo del processo e non un ricordo."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 7,
+          "title": "audit_entry sulla voce kimi-k2-research-agent",
+          "caption": "L'ordine in cui audit_entry chiama i controlli sull'unica voce che fa fallire il registro di esempio. L'errore nasce in check_license, perché la revisione legale è ancora pending. check_deployment e check_ai_act_role passano senza errori né warning.",
+          "actors": [
+            {
+              "id": "main",
+              "label": "main"
+            },
+            {
+              "id": "audit",
+              "label": "audit_entry"
+            },
+            {
+              "id": "lic",
+              "label": "check_license"
+            },
+            {
+              "id": "dep",
+              "label": "check_deployment"
+            },
+            {
+              "id": "role",
+              "label": "check_ai_act_role"
+            }
+          ],
+          "messages": [
+            {
+              "from": "main",
+              "to": "audit",
+              "kind": "call",
+              "label": "audit_entry(voce kimi-k2-research-agent)",
+              "caption": "main ha già caricato il registro con yaml.safe_load e ha calcolato today una sola volta. Lo passa come parametro insieme a max_age_days. audit_entry controlla che la voce sia un mapping e che ci siano tutti i campi obbligatori. Poi valida id, deployment, use e origin: jurisdiction CN non produce errori."
+            },
+            {
+              "from": "audit",
+              "to": "lic",
+              "kind": "call",
+              "label": "check_license(entry, errors, warnings)",
+              "caption": "Il nome 'Modified MIT (Kimi K2)' non è in UNKNOWN_VALUES. Il tier 'conditional' è valido e license_file_reviewed è true. Visto il tier, la funzione legge il blocco legal_review con get_mapping."
+            },
+            {
+              "from": "lic",
+              "to": "audit",
+              "kind": "error",
+              "label": "errors += \"license tier 'conditional' requires an approved legal review (current status: pending)\"",
+              "caption": "legal_review.status vale pending, non approved. L'errore viene aggiunto alla lista errors che le funzioni condividono, e la funzione termina. Il nome non contiene \"llama\", quindi il warning sulla licenza Llama non scatta."
+            },
+            {
+              "from": "audit",
+              "to": "dep",
+              "kind": "call",
+              "label": "check_deployment(entry, max_age_days, today, errors, warnings)",
+              "caption": "deployment vale local: si entra nel ramo dei pesi locali e il ramo hosted_api con regione, DPIA e transfer_mechanism non viene eseguito."
+            },
+            {
+              "from": "dep",
+              "to": "audit",
+              "kind": "return",
+              "label": "nessun errore né warning",
+              "caption": "La revisione è uno SHA di 40 caratteri esadecimali e quindi rispetta SHA_RE. Con una data di esecuzione vicina a quelle del registro, behavior_tests_date (2026-12-05) non è nel futuro e non supera max_age_days. safetensors non è in UNSAFE_FORMATS."
+            },
+            {
+              "from": "audit",
+              "to": "role",
+              "kind": "call",
+              "label": "check_ai_act_role(entry, errors, warnings)",
+              "caption": "use è una stringa valida, quindi la funzione non esce subito."
+            },
+            {
+              "from": "role",
+              "to": "audit",
+              "kind": "return",
+              "label": "nessun requisito",
+              "caption": "La voce ha use: internal e fine_tuned: false, quindi la condizione della riga 149 non richiede ai_act.provider_assessment. L'uso non è customer_facing, per cui non scatta neppure il warning sull'articolo 50."
+            },
+            {
+              "from": "audit",
+              "to": "main",
+              "kind": "return",
+              "label": "1 errore, 0 warning → FAIL",
+              "caption": "Anche last_review (2026-12-05) è valida. main stampa FAIL per questa voce. Il riepilogo riporta 4 modelli, 1 errore (questo) e 1 warning (il promemoria Llama), quindi main esce con exit code 1 e la CI fallisce."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "Registro dei modelli e audit in CI",
+        "components": [
+          {
+            "id": "hub",
+            "kind": "cloud",
+            "label": "Hub modelli",
+            "detail": "hf://, pesi pubblici",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "weights",
+            "kind": "package",
+            "label": "Pesi + LICENSE",
+            "detail": "revisione per commit",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "registry",
+            "kind": "file",
+            "label": "Registro modelli",
+            "detail": "model-registry.yaml",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "legal",
+            "kind": "user",
+            "label": "Legale / DPO",
+            "detail": "revisione umana",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "audit",
+            "kind": "terminal",
+            "label": "Script audit",
+            "detail": "audit_model_registry.py",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "ci",
+            "kind": "ci",
+            "label": "Gate CI",
+            "detail": "exit code 0/1/2",
+            "x": 3,
+            "y": 1
+          },
+          {
+            "id": "prod",
+            "kind": "app",
+            "label": "Feature prodotto",
+            "detail": "interna o clienti",
+            "x": 4,
+            "y": 1
+          },
+          {
+            "id": "api",
+            "kind": "api",
+            "label": "API ospitata",
+            "detail": "fornitore, regione SG",
+            "x": 4,
+            "y": 2
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "hub",
+            "to": "weights",
+            "label": "download"
+          },
+          {
+            "id": "l8",
+            "from": "weights",
+            "to": "prod",
+            "label": "pesi in produzione"
+          },
+          {
+            "id": "l2",
+            "from": "weights",
+            "to": "registry",
+            "label": "voce per SHA"
+          },
+          {
+            "id": "l6",
+            "from": "legal",
+            "to": "registry",
+            "label": "legal_review"
+          },
+          {
+            "id": "l3",
+            "from": "registry",
+            "to": "audit",
+            "label": "safe_load"
+          },
+          {
+            "id": "l4",
+            "from": "audit",
+            "to": "ci",
+            "label": "exit code"
+          },
+          {
+            "id": "l5",
+            "from": "ci",
+            "to": "prod",
+            "label": "rilascio"
+          },
+          {
+            "id": "l7",
+            "from": "prod",
+            "to": "api",
+            "label": "prompt"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Il percorso tipico: pesi scaricati da un hub, provati in locale e finiti dietro una feature per i clienti, senza passare da registro, audit e CI. Nessuno ha letto il LICENSE, sa quale commit gira o si è chiesto se i dati degli utenti escono dall'UE.",
+            "status": [
+              {
+                "id": "hub",
+                "status": "active"
+              },
+              {
+                "id": "weights",
+                "status": "danger"
+              },
+              {
+                "id": "prod",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "registry",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "legal",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "pesi open-weight"
+              },
+              {
+                "link": "l8",
+                "kind": "data",
+                "label": "dritto in produzione"
+              },
+              {
+                "link": "l7",
+                "kind": "leak",
+                "label": "dati utenti fuori UE?"
+              }
+            ],
+            "badges": [
+              {
+                "on": "weights",
+                "text": "LICENSE non letto",
+                "tone": "danger"
+              },
+              {
+                "on": "weights",
+                "text": "commit ignoto",
+                "tone": "warn"
+              },
+              {
+                "on": "hub",
+                "text": "open-weight ≠ open source",
+                "tone": "info"
+              },
+              {
+                "on": "prod",
+                "text": "feature per clienti",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "La licenza appartiene al file LICENSE di un commit preciso e si classifica in tre livelli: più si sale, più obblighi. Livelli 2 e 3 passano dal legale e potrebbero non bastare per le esenzioni open source dell'AI Act.",
+            "status": [
+              {
+                "id": "hub",
+                "status": "active"
+              },
+              {
+                "id": "weights",
+                "status": "active"
+              },
+              {
+                "id": "legal",
+                "status": "active"
+              },
+              {
+                "id": "registry",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "idle"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "prod",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "LICENSE @ commit"
+              }
+            ],
+            "badges": [
+              {
+                "on": "weights",
+                "text": "L1 Inkling: Apache 2.0",
+                "tone": "ok"
+              },
+              {
+                "on": "weights",
+                "text": "L2 Kimi K2: MIT modificata",
+                "tone": "warn"
+              },
+              {
+                "on": "weights",
+                "text": "L3 Llama 4: custom",
+                "tone": "danger"
+              },
+              {
+                "on": "api",
+                "text": "ToS: livello 3",
+                "tone": "danger"
+              },
+              {
+                "on": "legal",
+                "text": "esenzione AI Act?",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Oltre alla licenza contano ruolo e modalità: l'API extra-SEE trasferisce i prompt (servono DPIA e un meccanismo di trasferimento), i pesi locali vanno testati e alcuni formati eseguono codice al caricamento.",
+            "status": [
+              {
+                "id": "prod",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "busy"
+              },
+              {
+                "id": "weights",
+                "status": "active"
+              },
+              {
+                "id": "legal",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "registry",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "data",
+                "label": "prompt con dati personali"
+              }
+            ],
+            "badges": [
+              {
+                "on": "api",
+                "text": "extra-SEE: DPIA + SCC/adeguatezza",
+                "tone": "warn"
+              },
+              {
+                "on": "weights",
+                "text": "test: bias, rifiuti, codice",
+                "tone": "info"
+              },
+              {
+                "on": "weights",
+                "text": "formati che eseguono codice",
+                "tone": "danger"
+              },
+              {
+                "on": "prod",
+                "text": "deployer o fornitore GPAI?",
+                "tone": "info"
+              },
+              {
+                "on": "legal",
+                "text": "fine-tuning > ~1/3 calcolo?",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "model-registry.yaml è la fonte di verità: una voce per modello e revisione, con vocabolario chiuso per tier, deployment e use. Llama 4 è approvato, Kimi K2 resta pending.",
+            "status": [
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "weights",
+                "status": "active"
+              },
+              {
+                "id": "legal",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "prod",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "revision: \"SHA\""
+              },
+              {
+                "link": "l6",
+                "kind": "data",
+                "label": "approved / pending"
+              }
+            ],
+            "badges": [
+              {
+                "on": "registry",
+                "text": "4 voci",
+                "tone": "info"
+              },
+              {
+                "on": "registry",
+                "text": "SHA tra virgolette",
+                "tone": "info"
+              },
+              {
+                "on": "registry",
+                "text": "Kimi K2 origin: CN (info)",
+                "tone": "info"
+              },
+              {
+                "on": "legal",
+                "text": "Llama 4: LEGAL-0000 approved",
+                "tone": "ok"
+              },
+              {
+                "on": "legal",
+                "text": "Kimi K2: pending",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "Lo script raccoglie le policy in costanti e legge il YAML in modo difensivo: gli errori di forma diventano messaggi, non crash.",
+            "status": [
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "weights",
+                "status": "dim"
+              },
+              {
+                "id": "legal",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "prod",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "voci YAML"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "EU_EEA: 27 + IS, LI, NO",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "SHA_RE: 40 hex",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "UNSAFE_FORMATS: pickle",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "datetime prima di date",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "check_license: i tier conditional e custom richiedono legal_review approved. Kimi K2 fallisce; Llama 4 customer_facing riceve solo un warning sugli obblighi di naming.",
+            "status": [
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "legal",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "weights",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "prod",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l6",
+                "kind": "data",
+                "label": "Kimi K2: pending"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "license + legal_review"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "Kimi K2: errore, status pending",
+                "tone": "danger"
+              },
+              {
+                "on": "audit",
+                "text": "Llama: warning 'Built with Llama'",
+                "tone": "warn"
+              },
+              {
+                "on": "registry",
+                "text": "license_file_reviewed: true",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "check_deployment: l'API in SG passa con DPIA e SCC; i pesi locali richiedono SHA completo, test di comportamento datati e un formato non pickle, così in produzione gira esattamente la revisione approvata.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "weights",
+                "status": "safe"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "prod",
+                "status": "active"
+              },
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "legal",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "SHA 40 hex"
+              },
+              {
+                "link": "l8",
+                "kind": "data",
+                "label": "stesso SHA in prod"
+              },
+              {
+                "link": "l7",
+                "kind": "data",
+                "label": "prompt → SG"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "deployment"
+              }
+            ],
+            "badges": [
+              {
+                "on": "weights",
+                "text": "safetensors",
+                "tone": "ok"
+              },
+              {
+                "on": "weights",
+                "text": "regola: pt/bin/ckpt = errore",
+                "tone": "info"
+              },
+              {
+                "on": "weights",
+                "text": "test > max_age_days: warning",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "SG: DPIA-0000 + SCC",
+                "tone": "ok"
+              },
+              {
+                "on": "api",
+                "text": "versione, non SHA",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "check_ai_act_role non calcola il terzo del calcolo: pretende provider_assessment per le voci redistributed o fine-tuned non solo interne. Llama 4 ce l'ha, insieme ad article_50_checked.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "legal",
+                "status": "ok"
+              },
+              {
+                "id": "prod",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "weights",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l6",
+                "kind": "data",
+                "label": "provider_assessment"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "audit_entry(today)"
+              }
+            ],
+            "badges": [
+              {
+                "on": "legal",
+                "text": "LEGAL-0001",
+                "tone": "ok"
+              },
+              {
+                "on": "registry",
+                "text": "article_50_checked: true",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "campi mancanti: return subito",
+                "tone": "info"
+              },
+              {
+                "on": "prod",
+                "text": "Llama fine-tuned, clienti",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "main carica il registro con safe_load ed esce con 1: un errore (Kimi K2) e un warning (Llama). La CI blocca il rilascio; i soli warning non lo bloccherebbero.",
+            "status": [
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "prod",
+                "status": "safe"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "weights",
+                "status": "dim"
+              },
+              {
+                "id": "legal",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "yaml.safe_load"
+              },
+              {
+                "link": "l4",
+                "kind": "response",
+                "label": "exit 1"
+              },
+              {
+                "link": "l5",
+                "kind": "blocked",
+                "label": "rilascio bloccato"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "Inkling OK · API OK",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "Llama WARN",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "Kimi K2 FAIL",
+                "tone": "danger"
+              },
+              {
+                "on": "audit",
+                "text": "4 modelli, 1 errore, 1 warning",
+                "tone": "info"
+              },
+              {
+                "on": "ci",
+                "text": "build fallita: exit 1",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "Lo script verifica la coerenza del registro autodichiarato, non la verità: non controlla SHA, LICENSE o ticket e non chiede test di comportamento alle API ospitate. Non sostituisce legale e DPO.",
+            "status": [
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "weights",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "idle"
+              },
+              {
+                "id": "legal",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "idle"
+              },
+              {
+                "id": "prod",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "solo coerenza"
+              }
+            ],
+            "badges": [
+              {
+                "on": "weights",
+                "text": "SHA esiste? non verificato",
+                "tone": "warn"
+              },
+              {
+                "on": "registry",
+                "text": "\"false\" è truthy",
+                "tone": "warn"
+              },
+              {
+                "on": "registry",
+                "text": "regione \"EU\" → DPIA",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "nessun test comportamento",
+                "tone": "warn"
+              },
+              {
+                "on": "legal",
+                "text": "lo script non lo sostituisce",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "en": {
+      "title": "Open-weight doesn't mean the same license: a model registry and a CI audit",
+      "subtitle": "Before an open-weight model reaches production, someone has to decide and document its license, revision, role and deployment mode. This article builds a YAML registry for that and a script that checks it on every build.",
+      "tldr": [
+        "\"Open-weight\" only means the weights are public. Llama 4, Kimi K2 and Inkling 2 Mini have licenses with very different obligations, and only permissive OSI licenses are low-friction.",
+        "License is not the only question. The AI Act role (deployer or GPAI provider) and the deployment mode also matter: an API hosted outside the EU raises data protection issues, and local weights need testing for behavior and for file-format safety.",
+        "A registry with one entry per model and revision, plus a script that validates it in CI, turns these questions into a repeatable check that flags what needs legal, privacy or security review."
+      ],
+      "sections": [
+        {
+          "heading": "Public weights, different rules",
+          "body": "The Llama 4 Community License requires anyone who distributes a derivative model to give it a name that starts with \"Llama\". Inkling 2 Mini from Thinking Machines, released on November 20, uses Apache 2.0 instead: attribution and notices, nothing more. Both are **open-weight** models, but legally they have almost nothing in common.\n\n\"Open-weight\" describes a technical fact: you can download the model's weights. It says nothing about what you're allowed to do with them. It also isn't the same as \"open source\". The Open Source Initiative's **Open Source AI Definition 1.0** requires the weights, the code and detailed information about the training data. Many models people casually call \"open\" don't meet that definition.\n\nIn practice, a model gets into a company like this: a developer downloads it from a hub, tries it locally, it works, and a few weeks later it's behind a customer-facing feature. Nobody has read the `LICENSE` file, nobody knows which commit was downloaded, and nobody has asked whether user data leaves the EU.\n\nIn this article we build two things:\n\n- a **model registry** in YAML, with one entry per model *and* per revision;\n- an **audit script** in Python that validates the registry and fails CI when an entry is missing a required human review.\n\nOne caveat up front: nothing here is legal advice. The script doesn't decide whether a license fits your use. Its job is to get the right questions to the right people before release, not after."
+        },
+        {
+          "heading": "Three license tiers, three sets of obligations",
+          "body": "To decide who has to approve a model, it helps to sort licenses into three tiers. Each tier up brings more obligations.\n\n- **Tier 1: permissive, OSI-approved** (Apache 2.0, MIT). The main obligation is attribution, meaning you keep the license and the notices. Inkling 2 Mini is in this tier.\n- **Tier 2: a permissive base with conditions.** Moonshot AI's license for Kimi K2 is a modified MIT. If your product goes above 100 million monthly active users or 20 million dollars in monthly revenue, you must display \"Kimi K2\" prominently. Below those thresholds it works almost like MIT. Above them, it doesn't.\n- **Tier 3: restrictive custom licenses.** The Llama 4 Community License requires you to display \"Built with Llama\" in products and to give any derivative model you distribute a name that starts with \"Llama\". Above 700 million monthly active users you need a separate license from Meta. You can treat the terms of service of a commercial API as tier 3 too: they're a contract written by the vendor.\n\nThe tiers matter for regulatory reasons as well. The AI Act (EU Regulation 2024/1689) has some exemptions for models released under a free and open-source license. Tier 2 and tier 3 licenses **may not be enough** to qualify: usage thresholds and naming requirements are a long way from what people normally mean by a free license. That's for legal to assess. Our process only has to make sure the question reaches them.\n\nOne more detail is easy to miss: a license belongs to a specific **revision**. The `LICENSE` file in a model repository can change from one commit to the next. Approving \"Kimi K2\" in general means nothing. What you approve is the `LICENSE` file in a specific commit. That's why the registry has one entry per revision and the script requires a pinned SHA."
+        },
+        {
+          "heading": "Role, deployment mode and timeline",
+          "body": "The license is only the first question. The other two are the company's **role** and the **mode** in which the model is used.\n\n**The AI Act role.** A company that uses a general-purpose AI (GPAI) model inside its own systems is generally a *deployer*, not a provider of the model. The European Commission's guidelines for GPAI providers explain when someone who modifies a model becomes a provider in turn. The indicative criterion is a significant modification, meaning fine-tuning that uses more than roughly a third of the original training compute, followed by placing the model on the market. Almost no team measures this before shipping a model. That's why the registry has a dedicated field for the role assessment.\n\n**Hosted API or local weights.** The two modes carry different risks:\n\n- an **API hosted outside the EU/EEA** is mainly a data protection problem: prompts, which often contain personal data, get transferred. You need a data protection impact assessment (DPIA) and a valid transfer mechanism, such as an adequacy decision or standard contractual clauses (SCCs). The Italian data protection authority's (Garante Privacy) decision on DeepSeek shows that regulators look at this too;\n- **local weights** don't transfer data, but the model's behavior is your responsibility and you have to test it: bias, refusals, insecure code generation. There's also a supply chain risk: some serialization formats execute code when they're loaded.\n\n**Dates to watch.** Read the AI Act timeline together with Regulation (EU) 2026/1744 (Digital Omnibus on AI). Check it again against the consolidated text on EUR-Lex before any compliance decision:\n\n- August 2, 2025: obligations for GPAI providers;\n- August 2, 2026: GPAI penalties apply;\n- August 2, 2027: deadline for models placed on the market before August 2025;\n- December 2, 2027: Annex III high-risk systems;\n- August 2, 2028: Annex I high-risk systems."
+        },
+        {
+          "heading": "The registry: one entry per model and revision",
+          "body": "The `model-registry.yaml` file is the source of truth. The header (lines 6-11) sets the vocabulary: `license.tier` is `permissive`, `conditional` or `custom`, matching the three tiers above; `deployment` is `local` or `hosted_api`; `use` is `internal`, `customer_facing` or `redistributed`. Because the vocabulary is closed, the script can make decisions without interpreting free text.\n\nThe two highlighted entries cover the most interesting cases.\n\n**Llama 4 (lines 35-60).** It's in the `custom` tier, so it has a `legal_review` block with `status: approved` and a ticket reference. Its use is `customer_facing` and the model is `fine_tuned: true`, so the `ai_act` block appears as well:\n\n- `provider_assessment` points to the legal document that assesses whether the fine-tuning makes the company a GPAI provider;\n- `article_50_checked` records that the transparency obligations in Article 50 of the AI Act have been checked. They apply when the system interacts with people.\n\n**Kimi K2 (lines 62-84).** It's in the `conditional` tier, with `legal_review.status: pending`. This entry is deliberately incomplete: the comment on line 70 says the audit will flag it until legal approves. `origin.jurisdiction: CN` doesn't cause any error in the script. It's information for the approver, because a model's origin can matter for internal policies even when the weights run locally.\n\nAlso look at the `revision` field. The SHA is **in quotes** (lines 37 and 64), and that's on purpose: YAML interprets unquoted values, so a string made only of digits would become an integer, and a SHA with an unusual shape could become a number. The quotes keep it a string. Dates such as `last_review: 2026-11-20` are unquoted, and YAML loads them directly as date objects. The script handles both cases.\n\nAll SHAs, tickets and owners are **placeholders**. Adapt the template to your real values instead of copying it as is.",
+          "code": {
+            "file": "model-registry.yaml",
+            "from": 35,
+            "to": 84,
+            "note": "Compare the Llama entry (custom, approved, with an ai_act block) with the Kimi K2 entry (conditional, legal review pending)."
+          }
+        },
+        {
+          "heading": "Constants and defensive parsing",
+          "body": "The first part of the script puts the rules in constants. That way you can read the policies at a glance and change them in one place.\n\n- `EU_EEA` holds the 27 member states plus Iceland, Liechtenstein and Norway, as ISO 3166-1 alpha-2 codes. It tells the script whether a hosting region means a transfer outside the EEA.\n- `UNSAFE_FORMATS` lists the extensions associated with **pickle**, the Python serialization format that can execute arbitrary code while loading. The list is conservative: a `.bin` file isn't always pickle, but you can't tell from the extension, so anyone who declares it has to switch to `safetensors` or GGUF.\n- `UNKNOWN_VALUES` catches the usual \"tbd\" and \"n/a\" written in place of a real license.\n- `SHA_RE` accepts only a full 40-character hexadecimal commit SHA. Branches, tags and short SHAs fail.\n\nThe three helpers exist because the registry is written by hand and YAML is permissive. The script has to **report** shape errors, not crash on them.\n\n- `parse_date` checks for `datetime` **before** `date`. The order matters: `datetime` is a subclass of `date`, so a YAML timestamp like `2026-12-01 10:00:00` would also pass the second check and stay a `datetime`. Comparing it with `date.today()` or subtracting one from the other would raise a `TypeError`. Strings are parsed with `date.fromisoformat`. Anything else becomes `None`, which the caller turns into a readable error.\n- `is_valid_choice` checks that the value is a string before using `in`. A YAML list or mapping isn't hashable, and checking whether it belongs to a `set` would raise `TypeError`.\n- `get_mapping` returns `{}` if the key is missing and records an error if the key exists but isn't a mapping. Later checks can then call `.get()` without any extra guards.",
+          "code": {
+            "file": "audit_model_registry.py",
+            "from": 27,
+            "to": 80,
+            "note": "Policies live in the constants; parse_date checks datetime before date, and is_valid_choice rules out unhashable types."
+          }
+        },
+        {
+          "heading": "License and legal review",
+          "body": "`check_license` turns the three-tier classification into code.\n\n1. If `license` isn't a mapping, the function records the error and returns right away (lines 85-87): there's no point looking for `name` and `tier` inside a string.\n2. The name is normalized with `str(...).strip()` and compared in lowercase against `UNKNOWN_VALUES`. A \"tbd\" license is an error, and the message says what to do: read the `LICENSE` of the pinned revision.\n3. An invalid `tier` produces an error and is reset to `None` (line 94). That stops the legal check from also firing on a meaningless value: the entry is already in error, and this avoids misleading messages.\n4. `license_file_reviewed` must be true. This field records that someone actually read the file.\n5. The `conditional` and `custom` tiers require `legal_review.status == \"approved\"`. Any other value, including a missing block, is an error that reports the current status. For the Kimi K2 entry, the message will therefore say `current status: pending`.\n\nLines 105-109 do something different. If the name contains \"llama\" and the use is `customer_facing` or `redistributed`, the script adds a **warning** with the Llama license's naming obligations: \"Built with Llama\" in products and names that start with \"Llama\" for distributed derivatives. It's a warning, not an error, because legal has already approved. The message is for whoever builds the feature, who has to remember to display the attribution. Matching a substring in the name is a heuristic with limits, which we'll cover later.",
+          "code": {
+            "file": "audit_model_registry.py",
+            "from": 83,
+            "to": 109,
+            "note": "The conditional and custom tiers require an approved legal_review; the Llama case only produces an operational warning."
+          }
+        },
+        {
+          "heading": "Deployment: SHAs, weight formats, transfers",
+          "body": "`check_deployment` applies different rules to the two modes.\n\n**Hosted API (lines 114-123).** The region is normalized to uppercase. A missing region is an error: without it, you can't assess the transfer. If the region isn't in `EU_EEA`, the `privacy` block must contain both `dpia_ref` and `transfer_mechanism`. In the sample registry, the hosted API has `hosting_region: SG`, a DPIA and `transfer_mechanism: SCC` (lines 100-103 of the YAML), so it passes. Note that APIs don't need a SHA: line 88 of the registry uses the model version string published by the vendor, which is the most you can pin for a third-party service.\n\n**Local weights (lines 124-140).** Three checks apply here.\n\n- **Pinned revision.** The SHA is lowercased and matched against `SHA_RE`. The reason is reproducibility: a branch like `main` moves, and even a tag can be moved. If the model repository changes the weights or the `LICENSE` file, the approved revision no longer matches the one downloaded in production. With the full SHA, what was read and approved is exactly what runs.\n- **Behavior tests.** `behavior_tests_date` must exist and be a valid date. A future date is an error, because it's almost always a typo. Tests older than `max_age_days` produce a warning. The actual tests (bias, refusals, insecure code) stay outside the script, which only checks that they were run and when.\n- **Weight format.** An undeclared format produces a warning, and a format in `UNSAFE_FORMATS` produces an error. Loading a pickle checkpoint means running code someone else wrote. `safetensors` and GGUF contain only tensors and metadata.\n\nEven `safetensors` weights should be downloaded and tried in an isolated environment first, not straight on production machines.",
+          "code": {
+            "file": "audit_model_registry.py",
+            "from": 112,
+            "to": 140,
+            "note": "Two separate branches: region, DPIA and transfer mechanism for APIs; a 40-character SHA, behavior tests and a non-pickle format for local weights."
+          }
+        },
+        {
+          "heading": "AI Act role and checking a single entry",
+          "body": "`check_ai_act_role` doesn't try to work out whether a fine-tune exceeds a third of the original training compute. The script doesn't have that information and shouldn't make it up. It does something more modest and more useful: it finds the entries where the question has to be asked and requires that someone has answered it.\n\n- If `use` isn't a string, the function returns right away (lines 145-146). `audit_entry` has already recorded that error, and repeating it would only add noise.\n- The condition on line 149 requires `ai_act.provider_assessment` when the model is `redistributed`, or when it's `fine_tuned` and not purely internal. It's deliberately broad: a fine-tuned model behind a customer feature isn't necessarily \"placed on the market\" as a GPAI model, but that's exactly the case where you need a written opinion.\n- For `customer_facing` use without `article_50_checked`, the script emits a warning: check the Article 50 transparency obligations.\n\n`audit_entry` runs all the checks for a single entry, in a deliberate order:\n\n1. reject anything that isn't a mapping right away;\n2. check the required fields and, if any are missing, **return right away** (line 168). The later functions access `entry[\"license\"]` or `entry[\"deployment\"]` without `.get()`, and this early return protects them from `KeyError`;\n3. validate the types and choices for `id`, `deployment` and `use`, then `origin`;\n4. call the three topic checks;\n5. validate `last_review` with the same three outcomes as the behavior tests: invalid, in the future, too old.\n\nThe `today` date is passed in as a parameter instead of being computed inside the function. That lets you test `audit_entry` with a fixed date, without tests that start failing as the days go by.",
+          "code": {
+            "file": "audit_model_registry.py",
+            "from": 143,
+            "to": 193,
+            "note": "The AI Act role requires a documented opinion, not a calculation; the early return on missing fields protects the later functions."
+          }
+        },
+        {
+          "heading": "The CI gate and how to try it",
+          "body": "`main` connects the script to the pipeline.\n\n- The registry is loaded with `yaml.safe_load`, not a generic loader. Anyone can change the registry in a pull request, and `safe_load` only builds basic types (dicts, lists, strings, numbers, dates), not arbitrary Python objects.\n- There are three exit codes: `2` for unreadable or malformed input, `1` if there's at least one error, and `0` otherwise. Warnings do **not** fail the build. Keeping `2` separate from `1` lets CI tell \"the registry is broken\" apart from \"the registry is flagging a governance problem\".\n- `today` is computed once, so every entry is checked against the same date.\n- Duplicate `id`s are an error. The label uses the `id` only if it's a non-empty string, and `entry #N` otherwise, so the output stays readable even with malformed entries.\n\nTo try it, in a dedicated virtualenv:\n\n```\npip install pyyaml\npython audit_model_registry.py model-registry.yaml\necho $?\n```\n\nWith the sample registry and a run date close to the review dates, reading the code, you should expect this result:\n\n- `inkling-2-mini-coding-assistant`: **OK**;\n- `llama-4-support-assistant`: **WARN**, for the reminder about the Llama license obligations;\n- `kimi-k2-research-agent`: **FAIL**, because the `conditional` tier requires an approved legal review (current status: `pending`);\n- `example-hosted-llm-api`: **OK**;\n- a summary with 4 models, 1 error and 1 warning, and exit code `1`.\n\nThe checks depend on the date: if you run the script more than 180 days after the dates in the registry, it will add stale-review warnings. To see the other checks, edit a copy of the registry: set `revision: main` on a local entry, change `weights_format` to `pt`, or remove `dpia_ref` from the hosted API. Each change should produce a specific error.\n\nIn CI, all you need is a step that runs the same command and fails on a non-zero exit code. Pair it with a code owner rule on the registry file so that every change goes through human review.",
+          "code": {
+            "file": "audit_model_registry.py",
+            "from": 196,
+            "to": 241,
+            "note": "safe_load on the registry, separate exit codes 0/1/2, duplicate ids and a final summary that acts as the gate."
+          }
+        },
+        {
+          "heading": "Trade-offs, limits and alternatives",
+          "body": "The script is useful because it's small. For the same reason, it has limits you should know about before you rely on it.\n\n- **It checks consistency, not truth.** The registry is self-declared. The script doesn't check that the SHA actually exists in the repository, that the `LICENSE` file at that revision says what the `name` field claims, or that the legal ticket is actually closed. A natural next step is to store the hash of the `LICENSE` file you read in the registry and compare it with the one in the downloaded revision.\n- **Booleans are evaluated for truthiness.** `license_file_reviewed: \"false\"` in quotes is a non-empty string, so it's true. For stricter checks, require `is True` explicitly on approval fields.\n- **Some heuristics are crude.** Llama detection relies on a substring of the name. A generic region like \"EU\" isn't in `EU_EEA`, so it requires a DPIA. The script asks for a DPIA for every region outside the EEA, even where a more detailed assessment might reach a different conclusion. These are conservative choices: a false positive discussed in review is better than an undocumented transfer.\n- **Hosted APIs have no behavior checks.** The code only requires them for local weights. If an external API generates code or answers for customers, add the same requirement to that branch.\n- **Alternatives.** For larger registries, a JSON Schema for structural validation can make sense, alongside a script (or a policy-as-code engine) for the governance rules. The schema covers types. The code covers relationships between fields, such as \"a custom tier requires an approved legal review\".\n\nThe starting point still holds: the script replaces neither your lawyer nor your DPO. Understand it, adapt it to your policies and test it in an isolated environment before you make it a required gate."
+        }
+      ],
+      "takeaways": [
+        "Put every license in one of the three tiers (permissive OSI, conditional, custom) and always send tiers 2 and 3 to legal, since they may not qualify for the AI Act's open-source exemption.",
+        "Pin local weights to a full commit SHA, never a branch or a tag, and read the LICENSE file at that revision before approving.",
+        "Reject pickle-based formats and download weights in safetensors or GGUF, then test them in an isolated environment for bias, refusals and insecure code.",
+        "For APIs hosted outside the EU/EEA, require a DPIA reference and the transfer mechanism in the registry. For fine-tuned models that are customer-facing or redistributed, require a written assessment of the AI Act role.",
+        "Run the registry audit in CI with a non-zero exit code on errors, and give every entry an owner and a review date, so approval becomes a step in the process instead of something someone remembers."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 7,
+          "title": "audit_entry on the kimi-k2-research-agent entry",
+          "caption": "The order in which audit_entry calls the checks on the only entry that makes the sample registry fail. The error comes from check_license, because the legal review is still pending. check_deployment and check_ai_act_role pass with no errors or warnings.",
+          "actors": [
+            {
+              "id": "main",
+              "label": "main"
+            },
+            {
+              "id": "audit",
+              "label": "audit_entry"
+            },
+            {
+              "id": "lic",
+              "label": "check_license"
+            },
+            {
+              "id": "dep",
+              "label": "check_deployment"
+            },
+            {
+              "id": "role",
+              "label": "check_ai_act_role"
+            }
+          ],
+          "messages": [
+            {
+              "from": "main",
+              "to": "audit",
+              "kind": "call",
+              "label": "audit_entry(kimi-k2-research-agent entry)",
+              "caption": "main has already loaded the registry with yaml.safe_load and computed today just once. It passes it in as a parameter along with max_age_days. audit_entry checks that the entry is a mapping and that all required fields are present. Then it validates id, deployment, use and origin: jurisdiction CN produces no errors."
+            },
+            {
+              "from": "audit",
+              "to": "lic",
+              "kind": "call",
+              "label": "check_license(entry, errors, warnings)",
+              "caption": "The name 'Modified MIT (Kimi K2)' is not in UNKNOWN_VALUES. The tier 'conditional' is valid and license_file_reviewed is true. Because of the tier, the function reads the legal_review block with get_mapping."
+            },
+            {
+              "from": "lic",
+              "to": "audit",
+              "kind": "error",
+              "label": "errors += \"license tier 'conditional' requires an approved legal review (current status: pending)\"",
+              "caption": "legal_review.status is pending, not approved. The error is appended to the errors list the functions share, and the function returns. The name doesn't contain \"llama\", so the Llama license warning doesn't fire."
+            },
+            {
+              "from": "audit",
+              "to": "dep",
+              "kind": "call",
+              "label": "check_deployment(entry, max_age_days, today, errors, warnings)",
+              "caption": "deployment is local: execution enters the local-weights branch, and the hosted_api branch with region, DPIA and transfer_mechanism doesn't run."
+            },
+            {
+              "from": "dep",
+              "to": "audit",
+              "kind": "return",
+              "label": "no errors or warnings",
+              "caption": "The revision is a 40-character hexadecimal SHA, so it matches SHA_RE. With a run date close to the dates in the registry, behavior_tests_date (2026-12-05) is not in the future and doesn't exceed max_age_days. safetensors is not in UNSAFE_FORMATS."
+            },
+            {
+              "from": "audit",
+              "to": "role",
+              "kind": "call",
+              "label": "check_ai_act_role(entry, errors, warnings)",
+              "caption": "use is a valid string, so the function doesn't return early."
+            },
+            {
+              "from": "role",
+              "to": "audit",
+              "kind": "return",
+              "label": "no requirements",
+              "caption": "The entry has use: internal and fine_tuned: false, so the condition on line 149 doesn't require ai_act.provider_assessment. The use isn't customer_facing, so the Article 50 warning doesn't fire either."
+            },
+            {
+              "from": "audit",
+              "to": "main",
+              "kind": "return",
+              "label": "1 error, 0 warnings → FAIL",
+              "caption": "last_review (2026-12-05) is valid too. main prints FAIL for this entry. The summary reports 4 models, 1 error (this one) and 1 warning (the Llama reminder), so main exits with exit code 1 and CI fails."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "Model registry and CI audit",
+        "components": [
+          {
+            "id": "hub",
+            "kind": "cloud",
+            "label": "Model hub",
+            "detail": "hf://, public weights",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "weights",
+            "kind": "package",
+            "label": "Weights + LICENSE",
+            "detail": "revision by commit",
+            "x": 1,
+            "y": 0
+          },
+          {
+            "id": "registry",
+            "kind": "file",
+            "label": "Model registry",
+            "detail": "model-registry.yaml",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "legal",
+            "kind": "user",
+            "label": "Legal / DPO",
+            "detail": "human review",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "audit",
+            "kind": "terminal",
+            "label": "Audit script",
+            "detail": "audit_model_registry.py",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "ci",
+            "kind": "ci",
+            "label": "CI gate",
+            "detail": "exit code 0/1/2",
+            "x": 3,
+            "y": 1
+          },
+          {
+            "id": "prod",
+            "kind": "app",
+            "label": "Product feature",
+            "detail": "internal or customer-facing",
+            "x": 4,
+            "y": 1
+          },
+          {
+            "id": "api",
+            "kind": "api",
+            "label": "Hosted API",
+            "detail": "vendor, SG region",
+            "x": 4,
+            "y": 2
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "hub",
+            "to": "weights",
+            "label": "download"
+          },
+          {
+            "id": "l8",
+            "from": "weights",
+            "to": "prod",
+            "label": "weights in production"
+          },
+          {
+            "id": "l2",
+            "from": "weights",
+            "to": "registry",
+            "label": "entry per SHA"
+          },
+          {
+            "id": "l6",
+            "from": "legal",
+            "to": "registry",
+            "label": "legal_review"
+          },
+          {
+            "id": "l3",
+            "from": "registry",
+            "to": "audit",
+            "label": "safe_load"
+          },
+          {
+            "id": "l4",
+            "from": "audit",
+            "to": "ci",
+            "label": "exit code"
+          },
+          {
+            "id": "l5",
+            "from": "ci",
+            "to": "prod",
+            "label": "release"
+          },
+          {
+            "id": "l7",
+            "from": "prod",
+            "to": "api",
+            "label": "prompt"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "The typical path: weights are downloaded from a hub, tried locally and end up behind a customer-facing feature without going through registry, audit or CI. Nobody has read the LICENSE, knows which commit is running or has asked whether user data leaves the EU.",
+            "status": [
+              {
+                "id": "hub",
+                "status": "active"
+              },
+              {
+                "id": "weights",
+                "status": "danger"
+              },
+              {
+                "id": "prod",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "active"
+              },
+              {
+                "id": "registry",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "legal",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "open-weight weights"
+              },
+              {
+                "link": "l8",
+                "kind": "data",
+                "label": "straight to production"
+              },
+              {
+                "link": "l7",
+                "kind": "leak",
+                "label": "user data outside EU?"
+              }
+            ],
+            "badges": [
+              {
+                "on": "weights",
+                "text": "LICENSE not read",
+                "tone": "danger"
+              },
+              {
+                "on": "weights",
+                "text": "unknown commit",
+                "tone": "warn"
+              },
+              {
+                "on": "hub",
+                "text": "open-weight ≠ open source",
+                "tone": "info"
+              },
+              {
+                "on": "prod",
+                "text": "customer-facing feature",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "The license is the LICENSE file at a specific commit, and it falls into one of three tiers: the higher the tier, the more obligations. Tiers 2 and 3 go through legal and may not qualify for the AI Act's open-source exemptions.",
+            "status": [
+              {
+                "id": "hub",
+                "status": "active"
+              },
+              {
+                "id": "weights",
+                "status": "active"
+              },
+              {
+                "id": "legal",
+                "status": "active"
+              },
+              {
+                "id": "registry",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "idle"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "prod",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "data",
+                "label": "LICENSE @ commit"
+              }
+            ],
+            "badges": [
+              {
+                "on": "weights",
+                "text": "T1 Inkling: Apache 2.0",
+                "tone": "ok"
+              },
+              {
+                "on": "weights",
+                "text": "T2 Kimi K2: modified MIT",
+                "tone": "warn"
+              },
+              {
+                "on": "weights",
+                "text": "T3 Llama 4: custom",
+                "tone": "danger"
+              },
+              {
+                "on": "api",
+                "text": "ToS: tier 3",
+                "tone": "danger"
+              },
+              {
+                "on": "legal",
+                "text": "AI Act exemption?",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Beyond the license, role and deployment mode matter: a non-EEA API transfers prompts (requiring a DPIA and a transfer mechanism), local weights need testing, and some formats execute code on load.",
+            "status": [
+              {
+                "id": "prod",
+                "status": "active"
+              },
+              {
+                "id": "api",
+                "status": "busy"
+              },
+              {
+                "id": "weights",
+                "status": "active"
+              },
+              {
+                "id": "legal",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "registry",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l7",
+                "kind": "data",
+                "label": "prompts with personal data"
+              }
+            ],
+            "badges": [
+              {
+                "on": "api",
+                "text": "non-EEA: DPIA + SCCs/adequacy",
+                "tone": "warn"
+              },
+              {
+                "on": "weights",
+                "text": "tests: bias, refusals, code",
+                "tone": "info"
+              },
+              {
+                "on": "weights",
+                "text": "formats that execute code",
+                "tone": "danger"
+              },
+              {
+                "on": "prod",
+                "text": "deployer or GPAI provider?",
+                "tone": "info"
+              },
+              {
+                "on": "legal",
+                "text": "fine-tuning > ~1/3 compute?",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "model-registry.yaml is the source of truth: one entry per model and revision, with a closed vocabulary for tier, deployment and use. Llama 4 is approved; Kimi K2 is still pending.",
+            "status": [
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "weights",
+                "status": "active"
+              },
+              {
+                "id": "legal",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "idle"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "prod",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "revision: \"SHA\""
+              },
+              {
+                "link": "l6",
+                "kind": "data",
+                "label": "approved / pending"
+              }
+            ],
+            "badges": [
+              {
+                "on": "registry",
+                "text": "4 entries",
+                "tone": "info"
+              },
+              {
+                "on": "registry",
+                "text": "SHA in quotes",
+                "tone": "info"
+              },
+              {
+                "on": "registry",
+                "text": "Kimi K2 origin: CN (info)",
+                "tone": "info"
+              },
+              {
+                "on": "legal",
+                "text": "Llama 4: LEGAL-0000 approved",
+                "tone": "ok"
+              },
+              {
+                "on": "legal",
+                "text": "Kimi K2: pending",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "The script keeps its policies in constants and reads the YAML defensively: malformed entries produce messages, not crashes.",
+            "status": [
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "weights",
+                "status": "dim"
+              },
+              {
+                "id": "legal",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "prod",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "YAML entries"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "EU_EEA: 27 + IS, LI, NO",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "SHA_RE: 40 hex",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "UNSAFE_FORMATS: pickle",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "datetime before date",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "check_license: the conditional and custom tiers require an approved legal_review. Kimi K2 fails; customer-facing Llama 4 only gets a warning about naming obligations.",
+            "status": [
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "legal",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "weights",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "prod",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l6",
+                "kind": "data",
+                "label": "Kimi K2: pending"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "license + legal_review"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "Kimi K2: error, status pending",
+                "tone": "danger"
+              },
+              {
+                "on": "audit",
+                "text": "Llama: 'Built with Llama' warning",
+                "tone": "warn"
+              },
+              {
+                "on": "registry",
+                "text": "license_file_reviewed: true",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "check_deployment: the API in SG passes with a DPIA and SCCs; local weights require a full SHA, dated behavior tests and a non-pickle format, so production runs exactly the approved revision.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "weights",
+                "status": "safe"
+              },
+              {
+                "id": "api",
+                "status": "ok"
+              },
+              {
+                "id": "prod",
+                "status": "active"
+              },
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "legal",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l2",
+                "kind": "data",
+                "label": "40-hex SHA"
+              },
+              {
+                "link": "l8",
+                "kind": "data",
+                "label": "same SHA in prod"
+              },
+              {
+                "link": "l7",
+                "kind": "data",
+                "label": "prompts → SG"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "deployment"
+              }
+            ],
+            "badges": [
+              {
+                "on": "weights",
+                "text": "safetensors",
+                "tone": "ok"
+              },
+              {
+                "on": "weights",
+                "text": "rule: pt/bin/ckpt = error",
+                "tone": "info"
+              },
+              {
+                "on": "weights",
+                "text": "tests > max_age_days: warning",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "SG: DPIA-0000 + SCCs",
+                "tone": "ok"
+              },
+              {
+                "on": "api",
+                "text": "version, not SHA",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "check_ai_act_role doesn't compute the one-third compute threshold: it requires provider_assessment for redistributed or fine-tuned entries that aren't internal-only. Llama 4 has one, along with article_50_checked.",
+            "status": [
+              {
+                "id": "audit",
+                "status": "busy"
+              },
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "legal",
+                "status": "ok"
+              },
+              {
+                "id": "prod",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "weights",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l6",
+                "kind": "data",
+                "label": "provider_assessment"
+              },
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "audit_entry(today)"
+              }
+            ],
+            "badges": [
+              {
+                "on": "legal",
+                "text": "LEGAL-0001",
+                "tone": "ok"
+              },
+              {
+                "on": "registry",
+                "text": "article_50_checked: true",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "missing fields: early return",
+                "tone": "info"
+              },
+              {
+                "on": "prod",
+                "text": "Llama fine-tuned, customers",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "main loads the registry with safe_load and exits with 1: one error (Kimi K2) and one warning (Llama). CI blocks the release; warnings alone wouldn't block it.",
+            "status": [
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "prod",
+                "status": "safe"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "weights",
+                "status": "dim"
+              },
+              {
+                "id": "legal",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "yaml.safe_load"
+              },
+              {
+                "link": "l4",
+                "kind": "response",
+                "label": "exit 1"
+              },
+              {
+                "link": "l5",
+                "kind": "blocked",
+                "label": "release blocked"
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "Inkling OK · API OK",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "Llama WARN",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "Kimi K2 FAIL",
+                "tone": "danger"
+              },
+              {
+                "on": "audit",
+                "text": "4 models, 1 error, 1 warning",
+                "tone": "info"
+              },
+              {
+                "on": "ci",
+                "text": "build failed: exit 1",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "The script checks that the self-declared registry is consistent, not that it is true: it doesn't verify SHAs, LICENSE files or tickets, and doesn't require behavior tests for hosted APIs. It doesn't replace legal and the DPO.",
+            "status": [
+              {
+                "id": "registry",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              },
+              {
+                "id": "weights",
+                "status": "idle"
+              },
+              {
+                "id": "api",
+                "status": "idle"
+              },
+              {
+                "id": "legal",
+                "status": "active"
+              },
+              {
+                "id": "hub",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "idle"
+              },
+              {
+                "id": "prod",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l3",
+                "kind": "data",
+                "label": "consistency only"
+              }
+            ],
+            "badges": [
+              {
+                "on": "weights",
+                "text": "SHA exists? not verified",
+                "tone": "warn"
+              },
+              {
+                "on": "registry",
+                "text": "\"false\" is truthy",
+                "tone": "warn"
+              },
+              {
+                "on": "registry",
+                "text": "region \"EU\" → DPIA",
+                "tone": "info"
+              },
+              {
+                "on": "api",
+                "text": "no behavior tests",
+                "tone": "warn"
+              },
+              {
+                "on": "legal",
+                "text": "the script doesn't replace them",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "safety": {
+      "safe": true,
+      "issues": []
+    },
+    "figureReview": [
+      "Ho tenuto l'unica figura, il sequence diagram, e l'ho lasciata legata alla sezione 7 (audit_entry che coordina i controlli). Mostra in quale controllo nasce l'unico FAIL del registro, cosa che il testo da solo non fa vedere. Non ho aggiunto grafici: le fonti non contengono serie numeriche, e le soglie (100M MAU, 20M $, 700M MAU) sono regole di licenza, non dati da mettere in un grafico.",
+      "Ho verificato i messaggi sul codice e sul registro. Lo SHA di Kimi ha 40 caratteri hex. Il nome della licenza non è in UNKNOWN_VALUES e non contiene 'llama'. Il tier conditional porta al controllo di legal_review, e il messaggio d'errore coincide con la f-string del codice ('current status: pending'). Il ramo local controlla SHA, behavior_tests_date e safetensors. In check_ai_act_role la condizione della riga 149 è falsa per use internal con fine_tuned false.",
+      "Primo messaggio: l'etichetta inventava una firma 'audit_entry(voce, today)'. Il codice mostrato si interrompe prima di audit_entry, e la funzione riceve anche max_age_days, che le serve per last_review. Ho tolto la firma dall'etichetta e nella didascalia ho scritto che today e max_age_days arrivano come parametri.",
+      "Il ritorno di check_license era presentato come se la funzione restituisse un errore. In realtà aggiunge il messaggio alla lista errors condivisa e restituisce None. Ho cambiato etichetta (errors += ...) e didascalia di conseguenza.",
+      "Ritorno di check_deployment: l'etichetta diceva 'nessun errore', ma test troppo vecchi generano un warning e non un errore. Ora dice 'nessun errore né warning', e la didascalia specifica che dipende da una data di esecuzione vicina a quelle del registro, come fa l'articolo.",
+      "Nella didascalia di check_license ho aggiunto il controllo su UNKNOWN_VALUES e la lettura di legal_review tramite get_mapping. In quella di audit_entry ho aggiunto che origin.jurisdiction CN non produce errori, coerente con la sezione 3.",
+      "Messaggio finale: il riepilogo diventa preciso, cioè 4 modelli, 1 errore (Kimi) e 1 warning (Llama), con exit code 1, come nella sezione 8. La vecchia frase 'unico errore dei 4 modelli' ometteva il warning. Ho scritto anche che è main a stampare FAIL.",
+      "Avvertenza: il codice incluso nel materiale si interrompe dentro check_ai_act_role. Per l'ordine dei passi di audit_entry, per la condizione della riga 149 e per l'ordine check_license → check_deployment → check_ai_act_role mi sono basato sulla descrizione dell'articolo (sezione 7) e sull'ordine in cui le funzioni sono definite. Va riscontrato sul file completo prima della pubblicazione."
+    ],
+    "stageReview": [
+      "Ho aggiunto il link l8 weights→prod (‘pesi in produzione’). Senza questo link la sezione 0 non poteva mostrare il percorso che l'articolo descrive: scaricato, provato e finito in produzione senza passare da registro, audit e CI. Nella sezione 6 lo stesso link mostra che in produzione gira esattamente lo SHA approvato. Il collegamento da (1,0) a (4,1) non ne incrocia altri.",
+      "Sezione 0: nella didascalia e nel flusso l7 ‘prompt’ è diventato ‘dati degli utenti’, come scrive l'articolo. Ho aggiunto il badge ‘feature per clienti’ su prod.",
+      "Sezione 1: ho aggiunto il badge ‘ToS: livello 3’ sull'API, perché l'articolo tratta i termini di servizio come livello 3. La didascalia ora collega i livelli 2 e 3 sia al legale sia alle esenzioni dell'AI Act.",
+      "Sezione 2: ‘DPIA + SCC’ era troppo specifico. L'articolo chiede la DPIA più un meccanismo di trasferimento valido, cioè una decisione di adeguatezza oppure le SCC. A questa altezza l'articolo non nomina ancora pickle, quindi il badge parla genericamente di ‘formati che eseguono codice’. Ho aggiunto i test di comportamento per i pesi locali e il ‘~1/3’ (l'articolo dice ‘circa un terzo’).",
+      "Sezione 3: ho aggiunto il badge su origin CN di Kimi K2, che nel registro è solo un'informazione e non un errore. L'etichetta del flusso l6 è ora più corta (massimo 4 parole).",
+      "In tutti gli stati il flusso registry→audit è ora di tipo ‘data’ e non ‘request’: è il registro che viene letto, non una richiesta.",
+      "Sezione 5: il badge dell'errore di Kimi K2 ora dice chiaramente che è un errore con status pending, e quello di Llama che è un warning, come nel codice.",
+      "Sezione 6: il badge ‘pt/bin/ckpt → errore’ aveva tono danger su un componente in stato safe, e si contraddicevano. Ora è una regola con tono info. Ho aggiunto il warning per i test più vecchi di max_age_days.",
+      "Sezione 7: ho aggiunto il badge sull'uscita anticipata di audit_entry quando mancano campi obbligatori (riga 168).",
+      "Sezione 8: la CI non è compromessa, sta facendo il suo lavoro. L'ho portata da danger ad active e ho aggiunto il badge ‘build fallita: exit 1’. Il riepilogo ‘4 modelli, 1 errore, 1 warning’ è stato spostato sullo script, perché è lui a stamparlo.",
+      "Sezione 9: il registro è passato da busy ad active e ho aggiunto l'euristica della regione generica ‘EU’, che fa scattare comunque la richiesta della DPIA. La didascalia ora ricorda che lo script non sostituisce legale e DPO."
+    ]
+  }
+}
