@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import { useReadingSection } from "@/lib/reading";
 import type { Stage as StageData } from "@/lib/content";
 import { GuidedCode, type CodeFile, type CodeRef } from "../GuidedCode";
 import { Diagram } from "./Diagram";
@@ -22,21 +23,10 @@ export function StagePanel({
   refs: CodeRef[];
   labels: { diagram: string; code: string; copy: string; copied: string; lines: string };
 }) {
-  const [current, setCurrent] = useState(0);
+  // same reading position as the reading bar (one shared computation)
+  const ids = useMemo(() => Array.from({ length: sections }, (_, i) => `s-${i}`), [sections]);
+  const current = useReadingSection(ids);
   const [manual, setManual] = useState<{ view: "diagram" | "code"; at: number } | null>(null);
-
-  useEffect(() => {
-    const els = Array.from({ length: sections }, (_, i) => document.getElementById(`s-${i}`)).filter(Boolean) as HTMLElement[];
-    const io = new IntersectionObserver(
-      (entries) => {
-        const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (seen) setCurrent(Number(seen.target.id.slice(2)));
-      },
-      { rootMargin: "-35% 0px -55% 0px" },
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [sections]);
 
   const ref = refs.find((r) => r.section === current) ?? null;
   // the diagram state of a section is the last one defined at or before it

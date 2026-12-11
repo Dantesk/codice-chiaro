@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useReadingSection } from "@/lib/reading";
 
 /**
  * Appears under the header once the reader is into the article: reading progress, the current section
@@ -8,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
  */
 export function ReadingBar({ sections, labels }: { sections: { id: string; title: string }[]; labels: { toc: string; top: string } }) {
   const [show, setShow] = useState(false);
-  const [current, setCurrent] = useState(0);
+  const current = useReadingSection(useMemo(() => sections.map((s) => s.id), [sections]));
   const [open, setOpen] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
 
@@ -29,19 +30,6 @@ export function ReadingBar({ sections, labels }: { sections: { id: string; title
       removeEventListener("resize", onScroll);
     };
   }, []);
-
-  useEffect(() => {
-    const els = sections.map((s) => document.getElementById(s.id)).filter(Boolean) as HTMLElement[];
-    const io = new IntersectionObserver(
-      (entries) => {
-        const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (seen) setCurrent(Math.max(0, sections.findIndex((s) => s.id === seen.target.id)));
-      },
-      { rootMargin: "-20% 0px -70% 0px" },
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [sections]);
 
   return (
     <div className="readbar" data-show={show} aria-hidden={!show}>
