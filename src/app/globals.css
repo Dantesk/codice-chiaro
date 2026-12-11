@@ -501,6 +501,15 @@ main {
   line-height: 1.5;
   color: #b4bcd8;
 }
+.byline {
+  margin-top: 12px;
+  font-size: 15px;
+  color: #8b93b0;
+}
+.byline span {
+  color: #d6dcf0;
+  font-weight: 500;
+}
 .tags {
   display: flex;
   flex-wrap: wrap;

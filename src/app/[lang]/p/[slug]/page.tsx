@@ -1,4 +1,4 @@
-import { abs } from "@/lib/site";
+import { abs, OWNER } from "@/lib/site";
 import { author, jsonLd, pageMeta, publisher } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -111,6 +111,11 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
         </p>
         <h1>{a.title}</h1>
         <p className="subtitle">{a.subtitle}</p>
+        {OWNER.name && (
+          <p className="byline">
+            {lang === "it" ? "a cura di" : "by"} <span translate="no">{OWNER.name}</span>
+          </p>
+        )}
         <div className="tags">
           {meta.tags.map((x) => (
             <Link key={x} href={`/${lang}/articles/?t=${x}`}>
