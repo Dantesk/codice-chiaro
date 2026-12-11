@@ -1,5 +1,5 @@
 import { abs } from "@/lib/site";
-import { jsonLd, pageMeta, publisher } from "@/lib/seo";
+import { author, jsonLd, pageMeta, publisher } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -80,7 +80,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
       articleSection: CATEGORY_LABEL[meta.category][lang],
       timeRequired: `PT${meta.readingMinutes}M`,
       isAccessibleForFree: true,
-      author: publisher(),
+      author: author(),
       publisher: publisher(),
       ...(post.githubUrl ? { isBasedOn: post.githubUrl } : {}),
     },

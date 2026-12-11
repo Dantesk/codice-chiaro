@@ -122,14 +122,17 @@ export interface PostMeta {
 
 const DIR = path.join(process.cwd(), "content", "posts");
 
-/** Published articles: posts that have a long-form article, newest first. */
+/** Today in Italy (YYYY-MM-DD): articles dated later stay hidden until their day (the deploy workflow rebuilds every morning). */
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+
+/** Published articles: posts that have a long-form article and whose date has come, newest first. */
 export function allPosts(): (Post & { article: NonNullable<Post["article"]> })[] {
   if (!fs.existsSync(DIR)) return [];
   return fs
     .readdirSync(DIR)
     .filter((f) => f.endsWith(".json"))
     .map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")) as Post)
-    .filter((p): p is Post & { article: NonNullable<Post["article"]> } => Boolean(p.article))
+    .filter((p): p is Post & { article: NonNullable<Post["article"]> } => Boolean(p.article) && p.date <= today())
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 }
 

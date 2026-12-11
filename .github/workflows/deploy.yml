@@ -3,6 +3,9 @@ name: Deploy site to GitHub Pages
 on:
   push:
     branches: [main]
+  # every morning (05:30 UTC): articles scheduled for today appear without a push
+  schedule:
+    - cron: "30 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -40,6 +43,8 @@ jobs:
         env:
           NEXT_PUBLIC_REPO_URL: https://github.com/${{ github.repository }}
           NEXT_PUBLIC_EXAMPLES_URL: https://github.com/${{ github.repository_owner }}/codice-chiaro-examples
+          # author of the articles (structured data) and site owner on the legal page
+          NEXT_PUBLIC_OWNER_NAME: Paolo Lagalante
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
