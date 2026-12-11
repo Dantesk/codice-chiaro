@@ -42,7 +42,7 @@ export default async function Legal({ params }: PageProps<"/[lang]/legal">) {
       </p>
 
       <nav className="legal-toc">
-        {(lang === "en" ? ["Terms of use", "The code on this site", "Privacy", "Cookies", "Licenses and trademarks", "Contacts"] : ["Termini d'uso", "Il codice di questo sito", "Privacy", "Cookie", "Licenze e marchi", "Contatti"]).map((x, i) => (
+        {(lang === "en" ? ["Terms of use", "The code on this site", "Privacy", "Cookies", "Licenses and trademarks", "Use of artificial intelligence", "Contacts"] : ["Termini d'uso", "Il codice di questo sito", "Privacy", "Cookie", "Licenze e marchi", "Uso dell'intelligenza artificiale", "Contatti"]).map((x, i) => (
           <a key={x} href={`#l${i + 1}`}>
             {x}
           </a>
@@ -111,7 +111,16 @@ export default async function Legal({ params }: PageProps<"/[lang]/legal">) {
             mentioned in the articles are trademarks of their respective owners and are cited for informational purposes only.
           </p>
 
-          <h2 id="l6">6. Contacts</h2>
+          <h2 id="l6">6. Use of artificial intelligence</h2>
+          <p>
+            Articles, figures, code examples and social posts are <strong>drafted with the help of generative AI</strong> (Claude, by Anthropic), starting from the cited sources. Every piece is then
+            reviewed by {owner}, who checks facts, sources and code, changes or discards what does not hold up, and takes <strong>editorial responsibility</strong> for what is published.
+          </p>
+          <p>
+            The voice that narrates the videos on social networks is a <strong>synthetic voice generated with AI</strong>: this is stated in the video and in the caption. The site does not publish
+            AI-generated images or audio that imitate real people.
+          </p>
+          <h2 id="l7">7. Contacts</h2>
           <p>For reports, corrections or privacy requests: {contact(lang)}.</p>
         </div>
       ) : (
@@ -177,7 +186,17 @@ export default async function Legal({ params }: PageProps<"/[lang]/legal">) {
             articoli sono marchi dei rispettivi titolari e sono usati solo a scopo informativo.
           </p>
 
-          <h2 id="l6">6. Contatti</h2>
+          <h2 id="l6">6. Uso dell&apos;intelligenza artificiale</h2>
+          <p>
+            Articoli, figure, esempi di codice e post social sono <strong>scritti con l&apos;aiuto dell&apos;intelligenza artificiale generativa</strong> (Claude, di Anthropic), partendo dalle fonti
+            citate. Ogni contenuto è poi rivisto da {owner}, che verifica fatti, fonti e codice, corregge o scarta ciò che non regge e si assume la <strong>responsabilità editoriale</strong> di
+            ciò che viene pubblicato.
+          </p>
+          <p>
+            La voce che racconta i video sui social è una <strong>voce sintetica generata con l&apos;IA</strong>: è indicato nel video e nella didascalia. Il sito non pubblica immagini o audio
+            generati con l&apos;IA che imitano persone reali.
+          </p>
+          <h2 id="l7">7. Contatti</h2>
           <p>Per segnalazioni, correzioni o richieste sulla privacy: {contact(lang)}.</p>
         </div>
       )}

@@ -113,7 +113,8 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
         <p className="subtitle">{a.subtitle}</p>
         {OWNER.name && (
           <p className="byline">
-            {lang === "it" ? "a cura di" : "by"} <span translate="no">{OWNER.name}</span>
+            {lang === "it" ? "a cura di" : "by"} <span translate="no">{OWNER.name}</span> ·{" "}
+            <Link href={`/${lang}/legal/#l6`}>{lang === "it" ? "scritto con l'aiuto dell'IA, rivisto e verificato dall'autore" : "written with AI assistance, reviewed and fact-checked by the author"}</Link>
           </p>
         )}
         <div className="tags">

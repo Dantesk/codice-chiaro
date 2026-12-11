@@ -8,7 +8,7 @@ export const OWNER = {
 };
 
 /** Last update of the legal texts (change it when they change). */
-export const LEGAL_UPDATED = "2026-12-02";
+export const LEGAL_UPDATED = "2026-12-11";
 
 /*
  * Public address of the site, for sitemap, canonical links and share previews.

@@ -510,6 +510,15 @@ main {
   color: #d6dcf0;
   font-weight: 500;
 }
+.byline a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(139, 147, 176, 0.4);
+  text-underline-offset: 3px;
+}
+.byline a:hover {
+  color: #d6dcf0;
+}
 .tags {
   display: flex;
   flex-wrap: wrap;
