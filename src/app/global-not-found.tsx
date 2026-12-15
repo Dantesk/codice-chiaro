@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { IntentLink as Link } from "@/components/IntentLink";
 import { Backdrop } from "@/components/Backdrop";
 import "./globals.css";
 
-/* The 404 page for any unknown URL. The language is not known here, so it speaks both. */
+/*
+ * The 404 page for any unknown URL. The language is not known here, so it speaks both.
+ * It has its own root layout: links are plain <a> (full page load). A client-side navigation can't swap root
+ * layouts on the static export: the URL changed but the 404 stayed on screen.
+ */
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
@@ -32,7 +35,7 @@ export default function GlobalNotFound() {
         </div>
         <header className="site-header">
           <div className="titlebar">
-            <Link href="/" className="brand">
+            <a href={`${BASE}/`} className="brand">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`${BASE}/logo-128.png`}
@@ -42,7 +45,7 @@ export default function GlobalNotFound() {
                 className="brand-logo"
               />
               Codice Chiaro
-            </Link>
+            </a>
           </div>
         </header>
         <main id="content">
@@ -65,15 +68,15 @@ export default function GlobalNotFound() {
               article is in the archive.
             </p>
             <div className="hero-cta">
-              <Link href="/articles/" className="btn primary">
+              <a href={`${BASE}/articles/`} className="btn primary">
                 Vai agli articoli →
-              </Link>
-              <Link href="/en/articles/" className="btn">
+              </a>
+              <a href={`${BASE}/en/articles/`} className="btn">
                 Browse articles (EN)
-              </Link>
-              <Link href="/" className="btn">
+              </a>
+              <a href={`${BASE}/`} className="btn">
                 Home
-              </Link>
+              </a>
             </div>
           </div>
         </main>
