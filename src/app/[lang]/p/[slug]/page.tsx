@@ -155,7 +155,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
               </h2>
               <div className="prose" dangerouslySetInnerHTML={{ __html: mdToHtml(s.body) }} />
               {views.some((v) => v.section === i) ? (
-                <figure className="stage-inline">
+                <figure className="view-inline">
                   <SectionView view={views.find((v) => v.section === i)!} labels={tr.view} headingLevel="p" />
                 </figure>
               ) : stage && stage.states.some((st) => st.section === i) && (

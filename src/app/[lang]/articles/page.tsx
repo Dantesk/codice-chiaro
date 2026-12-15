@@ -16,7 +16,7 @@ export default async function Articles({ params }: PageProps<"/[lang]/articles">
   return (
     <div className="page">
       <h1 className="page-title">{t(lang).nav.articles}</h1>
-      <p className="page-text">{lang === "en" ? "In-depth articles with the code that explains them. Filter by topic, level or tag." : "Articoli di approfondimento con il codice che li spiega. Filtra per argomento, livello o tag."}</p>
+      <p className="page-text">{lang === "en" ? "Every article, newest first. Filter them by topic, level or tag." : "Tutti gli articoli, dal più recente. Puoi filtrarli per argomento, livello o tag."}</p>
       <Suspense>
         <ArticleBrowser metas={allPosts().map(toMeta)} lang={lang} />
       </Suspense>

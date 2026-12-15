@@ -44,9 +44,9 @@ export function StagePanel({
   const mode = manual && manual.at === current && available.includes(manual.view) ? manual.view : auto;
   const lastCode = ref ?? refs.findLast((r) => r.section <= current) ?? refs[0] ?? null;
   const tabLabel: Record<Mode, string> = {
-    diagram: `◇ ${labels.diagram}`,
-    view: `▤ ${sectionView ? labels.view[sectionView.kind] : labels.view.tab}`,
-    code: `</> ${labels.code}`,
+    diagram: labels.diagram,
+    view: sectionView ? labels.view[sectionView.kind] : labels.view.tab,
+    code: labels.code,
   };
 
   return (

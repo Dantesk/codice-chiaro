@@ -194,13 +194,12 @@ export function ArticleBrowser({ metas, lang }: { metas: PostMeta[]; lang: Lang 
                     <span>
                       {m.minutes} {tr.minutes}
                     </span>
-                    <span>{LEVEL_LABEL[m.level][lang]}</span>
                   </span>
                   <span className="row-title">{m[lang].title}</span>
                   <span className="row-excerpt">{m[lang].excerpt}</span>
                   {m.files.length > 0 && (
                     <span className="row-files">
-                      {"</>"} {m.files.map((f) => f.name.split("/").pop()).join(" · ")}
+                      {m.files.map((f) => f.name.split("/").pop()).join(" · ")}
                     </span>
                   )}
                 </Link>

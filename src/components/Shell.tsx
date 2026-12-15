@@ -6,7 +6,7 @@ import { useEffect, type ReactNode } from "react";
 import type { Lang } from "@/lib/content";
 import { EXAMPLES_URL, t } from "@/lib/i18n";
 import { OWNER, lp } from "@/lib/site";
-import { Backdrop } from "./Backdrop";
+import { ThemeToggle } from "./ThemeToggle";
 import { morphText, reducedMotion, setPendingMorph, takePendingMorph, visibleTextNodes } from "@/lib/morph";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -26,14 +26,6 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
     const old = takePendingMorph();
     if (old) requestAnimationFrame(() => morphText(old));
   }, [pathname]);
-
-  // the header is transparent over the top band (one piece with the card frame); once scrolled it gets a background
-  useEffect(() => {
-    const onScroll = () => document.documentElement.toggleAttribute("data-scrolled", scrollY > 24);
-    onScroll();
-    addEventListener("scroll", onScroll, { passive: true });
-    return () => removeEventListener("scroll", onScroll);
-  }, []);
 
   // the language link keeps the scroll position and morphs the words instead of jumping to the top
   useEffect(() => {
@@ -61,23 +53,12 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
       <a href="#content" className="skip">
         {tr.skip}
       </a>
-      <Backdrop />
-      {/* the card window, fixed: rounded border, the three buttons, nothing visible outside it */}
-      <div className="edge edge-top" aria-hidden />
-      <div className="edge edge-bottom" aria-hidden />
-      <div className="window-frame" aria-hidden>
-        <i />
-        <i />
-        <i />
-      </div>
       <header className="site-header">
-        <div className="titlebar">
-          <Link href={lp(lang)} className="brand" translate="no">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`${BASE}/logo-128.png`} alt="" width={34} height={34} className="brand-logo" />
-            Codice Chiaro
-          </Link>
-        </div>
+        <Link href={lp(lang)} className="brand" translate="no">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`${BASE}/logo-64.png`} alt="" width={28} height={28} className="brand-logo" />
+          Codice Chiaro
+        </Link>
         <nav className="site-nav">
           <Link href={lp(lang, `articles/`)} className={active("/articles")}>
             {tr.nav.articles}
@@ -93,6 +74,7 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
           <Link href={otherHref} hrefLang={other} className="lang">
             {other.toUpperCase()}
           </Link>
+          <ThemeToggle label={tr.darkTheme} />
         </nav>
       </header>
       <main id="content">{children}</main>
