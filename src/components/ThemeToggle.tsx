@@ -31,7 +31,7 @@ export function ThemeToggle({ label }: { label: string }) {
     dispatchEvent(new Event(EVENT));
   };
   return (
-    <button type="button" className="theme-toggle" aria-pressed={theme === "dark"} aria-label={label} title={label} onClick={toggle}>
+    <button type="button" className="theme-toggle" aria-pressed={theme === "dark"} aria-label={label} onClick={toggle}>
       <svg className="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden>
         <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
       </svg>

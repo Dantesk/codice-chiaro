@@ -144,8 +144,9 @@ export function ArticleBrowser({ metas, lang }: { metas: PostMeta[]; lang: Lang 
           </span>
           <div className="active">
             {active.map((a) => (
-              <button key={a.k} onClick={a.clear} title={ui.remove}>
-                {a.label} ✕
+              <button key={a.k} onClick={a.clear}>
+                {a.label} <span aria-hidden>✕</span>
+                <span className="sr-only">, {ui.remove.toLowerCase()}</span>
               </button>
             ))}
             {active.length > 1 && (
