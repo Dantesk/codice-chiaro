@@ -1,0 +1,57 @@
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  # every morning (05:30 UTC): articles scheduled for today appear without a push
+  schedule:
+    - cron: "30 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # A repository named <user>.github.io is served at the domain root; any other one under /<repository>.
+      - name: Site address
+        run: |
+          owner="${{ github.repository_owner }}"
+          repo="${{ github.event.repository.name }}"
+          if [ "$(echo "$repo" | tr 'A-Z' 'a-z')" = "$(echo "$owner.github.io" | tr 'A-Z' 'a-z')" ]; then
+            echo "NEXT_PUBLIC_BASE_PATH=" >> "$GITHUB_ENV"
+            echo "NEXT_PUBLIC_SITE_URL=https://$(echo "$owner" | tr 'A-Z' 'a-z').github.io" >> "$GITHUB_ENV"
+          else
+            echo "NEXT_PUBLIC_BASE_PATH=/$repo" >> "$GITHUB_ENV"
+            echo "NEXT_PUBLIC_SITE_URL=https://$(echo "$owner" | tr 'A-Z' 'a-z').github.io/$repo" >> "$GITHUB_ENV"
+          fi
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_REPO_URL: https://github.com/${{ github.repository }}
+          NEXT_PUBLIC_EXAMPLES_URL: https://github.com/${{ github.repository_owner }}/codice-chiaro-examples
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,14 @@
+import type { ReactNode } from "react";
+import { generateMetadata as langMetadata, SiteLayout } from "../[lang]/layout";
+
+/*
+ * Italian is the main version of the site and has no language prefix ("/", "/p/slug/").
+ * These routes reuse the [lang] pages with lang = "it"; English stays under /en/.
+ */
+const it = { params: Promise.resolve({ lang: "it" }) } as never;
+
+export const generateMetadata = () => langMetadata(it);
+
+export default function ItalianLayout({ children }: { children: ReactNode }) {
+  return <SiteLayout lang="it">{children}</SiteLayout>;
+}

@@ -1,0 +1,2280 @@
+{
+  "slug": "un-file-pth-che-ruba-credenziali",
+  "date": "2026-12-16",
+  "githubUrl": "https://github.com/Dantesk/codice-chiaro-examples/tree/main/2026-12-01-audit-agent-framework-pth-lockfiles",
+  "sources": [
+    {
+      "title": "StepSecurity – Microsoft agent-framework PyPI package compromised",
+      "url": "https://www.stepsecurity.io/blog/microsoft-agent-framework-pypi-package-compromised"
+    },
+    {
+      "title": "Wiz – Malicious version of Microsoft's agent-framework published to PyPI",
+      "url": "https://www.wiz.io/blog/malicious-version-of-microsofts-agent-framework-published-to-pypi"
+    },
+    {
+      "title": "Aikido – Two malicious agent-framework releases hit PyPI in 33 minutes",
+      "url": "https://aikido.dev/blog/two-malicious-agent-framework-releases-hit-pypi-in-33-minutes"
+    },
+    {
+      "title": "BleepingComputer – Microsoft's agent-framework PyPI package compromised",
+      "url": "https://bleepingcomputer.com/news/security/microsofts-agent-framework-pypi-package-compromised-to-steal-credentials"
+    },
+    {
+      "title": "InfoWorld – Attackers hijack Microsoft's agent-framework package",
+      "url": "https://www.infoworld.com/article/4250167/attackers-hijack-microsofts-agent-framework-package-to-steal-azure-and-ci-credentials-2.html"
+    },
+    {
+      "title": "Python docs – site: Site-specific configuration hook (.pth files)",
+      "url": "https://docs.python.org/3/library/site.html"
+    }
+  ],
+  "files": [
+    {
+      "filename": "audit_agent_framework.py",
+      "language": "python",
+      "code": "#!/usr/bin/env python3\n\"\"\"\naudit_agent_framework.py\n\nDefensive audit for the agent-framework supply chain incident on PyPI\n(malicious versions 1.26.1 and 1.26.2; last known clean version: 1.26.0).\n\nWhat it checks:\n  1. lockfiles and requirements files that pin agent-framework to 1.26.1 / 1.26.2\n  2. installed *.dist-info folders with those versions\n  3. .pth files in site-packages / dist-packages that contain executable lines\n     (the site module executes every line that starts with \"import\")\n\nRecommended usage, from a clean machine against a mounted filesystem:\n    python3 -I -S audit_agent_framework.py /mnt/image /path/to/project\n\n  -S  does not import the site module: .pth files are NOT processed,\n      so the audit does not execute any code that may have been planted.\n  -I  isolated mode: ignores PYTHON* variables and the current directory.\n\nThe script uses only the standard library and does not modify anything.\nExit code: 0 = no findings, 1 = findings that need review.\n\"\"\"\n\nimport hashlib\nimport os\nimport re\nimport sys\nimport sysconfig\nfrom pathlib import Path\n\n# Versions published maliciously on November 17, 2026\nCOMPROMISED_VERSIONS = {\"1.26.1\", \"1.26.2\"}\n\n# Common and generally legitimate .pth files: they are still shown,\n# but at INFO level. Always compare them against a known baseline.\nCOMMON_PTH = {\"distutils-precedence.pth\", \"_virtualenv.pth\"}\n\n# Directories to skip during traversal (noise or excessive size)\nEXCLUDED_DIRS = {\".git\", \"node_modules\", \"__pycache__\", \".tox\", \".mypy_cache\", \"proc\", \"sys\"}\n\n# Supported lockfiles\nLOCKFILES = {\"uv.lock\", \"poetry.lock\", \"pdm.lock\", \"Pipfile.lock\", \"pylock.toml\"}\n\n# Patterns for the \"agent-framework\" meta-package only (not agent-framework-core etc.)\n# requirements.txt / constraints: agent-framework==1.26.1\nRE_REQ = re.compile(r\"^\\s*agent[-_.]framework\\s*===?\\s*([0-9][^\\s;#,]*)\", re.I | re.M)\n# uv.lock / poetry.lock / pdm.lock: name = \"agent-framework\" followed by version = \"...\"\nRE_TOML = re.compile(r'name\\s*=\\s*\"agent[-_.]framework\"\\s*\\r?\\nversion\\s*=\\s*\"([^\"]+)\"', re.I)\n# Pipfile.lock (JSON): \"agent-framework\": { ... \"version\": \"==1.26.1\" }\nRE_PIPFILE = re.compile(r'\"agent[-_.]framework\"\\s*:\\s*\\{[^}]*?\"version\"\\s*:\\s*\"==([^\"]+)\"', re.I | re.S)\n# Installed folder: agent_framework-1.26.1.dist-info\nRE_DIST = re.compile(r\"^agent[-_.]framework-([0-9][^-]*)\\.dist-info$\", re.I)\n\nMAX_BYTES = 20 * 1024 * 1024  # do not read huge files\n\nfindings = []  # tuples (level, path, message)\n\n\ndef report(level, path, message):\n    findings.append((level, str(path), message))\n\n\ndef read_text(path):\n    \"\"\"Reads a file as text without ever executing it; returns None if unreadable.\"\"\"\n    try:\n        if path.stat().st_size > MAX_BYTES:\n            return None\n        return path.read_text(encoding=\"utf-8\", errors=\"replace\")\n    except OSError:\n        return None\n\n\ndef sha256(path):\n    h = hashlib.sha256()\n    with open(path, \"rb\") as f:\n        for chunk in iter(lambda: f.read(65536), b\"\"):\n            h.update(chunk)\n    return h.hexdigest()\n\n\ndef check_lockfile(path):\n    text = read_text(path)\n    if text is None:\n        return\n    for regex in (RE_REQ, RE_TOML, RE_PIPFILE):\n        for m in regex.finditer(text):\n            version = m.group(1).strip()\n            if version in COMPROMISED_VERSIONS:\n                report(\"CRITICAL\", path, f\"agent-framework pinned to compromised version {version}\")\n\n\ndef check_dist_info(dir_path, version):\n    if version in COMPROMISED_VERSIONS:\n        report(\"CRITICAL\", dir_path,\n               f\"agent-framework {version} installed: isolate the host, rebuild it and rotate credentials\")\n\n\ndef check_pth(path):\n    text = read_text(path)\n    if text is None:\n        return\n    # The site module executes lines that start with \"import \" or \"import\\t\"\n    executable_lines = [line for line in text.splitlines() if line.startswith((\"import \", \"import\\t\"))]\n    if not executable_lines:\n        return  # .pth that only adds paths: normal behaviour\n    name = path.name\n    common = name in COMMON_PTH or name.startswith(\"__editable__\")\n    level = \"INFO\" if common else \"NEEDS REVIEW\"\n    preview = executable_lines[0][:100]\n    report(level, path,\n           f\"{len(executable_lines)} executable line(s), sha256={sha256(path)[:16]}..., first line: {preview!r}\")\n\n\ndef scan(root):\n    root = Path(root)\n    if not root.exists():\n        print(f\"[!] Path does not exist: {root}\", file=sys.stderr)\n        return\n    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):\n        dirnames[:] = [d for d in dirnames if d not in EXCLUDED_DIRS]\n        folder = Path(dirpath)\n        in_site = \"site-packages\" in dirpath or \"dist-packages\" in dirpath\n\n        for d in dirnames:\n            m = RE_DIST.match(d)\n            if m:\n                check_dist_info(folder / d, m.group(1))\n\n        for f in filenames:\n            p = folder / f\n            if f.endswith(\".pth\") and in_site:\n                check_pth(p)\n            elif f in LOCKFILES or (f.startswith((\"requirements\", \"constraints\")) and f.endswith(\".txt\")):\n                check_lockfile(p)\n\n\ndef default_paths():\n    \"\"\"Without arguments: site-packages of the current interpreter + current directory.\"\"\"\n    paths = {sysconfig.get_paths().get(k) for k in (\"purelib\", \"platlib\")}\n    paths.add(os.getcwd())\n    return [p for p in paths if p]\n\n\ndef main():\n    roots = sys.argv[1:] or default_paths()\n    for r in roots:\n        print(f\"[*] Scanning {r}\")\n        scan(r)\n\n    if not findings:\n        print(\"[OK] No compromised versions and no .pth files with executable lines found.\")\n        return 0\n\n    order = {\"CRITICAL\": 0, \"NEEDS REVIEW\": 1, \"INFO\": 2}\n    for level, path, message in sorted(findings, key=lambda x: order[x[0]]):\n        print(f\"[{level}] {path}\\n    {message}\")\n\n    actionable = any(l != \"INFO\" for l, _, _ in findings)\n    if actionable:\n        print(\"\\nNext steps: isolate the host, rebuild it from a clean base, \"\n              \"pin agent-framework==1.26.0 and rotate all reachable credentials \"\n              \"(Azure, Azure DevOps, GitHub Actions, OIDC federated identities).\")\n    return 1 if actionable else 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+      "filename": "dependabot.yml",
+      "language": "yaml",
+      "code": "# .github/dependabot.yml\n# Goal: avoid adopting a Python dependency right after it is published.\n# Many malicious packages are detected and quarantined\n# within a few hours or days: a waiting period reduces exposure.\nversion: 2\nupdates:\n  - package-ecosystem: \"pip\"        # also covers projects managed with requirements/pyproject\n    directory: \"/\"                   # folder containing the dependency manifests\n    schedule:\n      interval: \"weekly\"\n\n    # Cooldown: Dependabot proposes a new version only N days\n    # after it was published. The agent-framework incident involved a patch\n    # release (1.26.0 -> 1.26.1): that is why patches have a waiting period too.\n    cooldown:\n      default-days: 7\n      semver-major-days: 14\n      semver-minor-days: 7\n      semver-patch-days: 7\n\n    # Explicitly exclude the known compromised versions.\n    ignore:\n      - dependency-name: \"agent-framework\"\n        versions: [\"1.26.1\", \"1.26.2\"]\n\n    # Group updates to reduce noise during review.\n    groups:\n      python-deps:\n        patterns:\n          - \"*\"\n\n    labels:\n      - \"dependencies\"\n      - \"supply-chain-review\"       # label for manual review\n"
+    }
+  ],
+  "article": {
+    "category": "supply-chain",
+    "tags": [
+      "pypi",
+      "python",
+      "pth-files",
+      "dependabot",
+      "incident-response",
+      "oidc"
+    ],
+    "level": "intermediate",
+    "readingMinutes": 12,
+    "it": {
+      "title": "Un file .pth che ruba credenziali",
+      "subtitle": "Due release malevole di agent-framework in 33 minuti hanno sfruttato un file .pth: vediamo come funziona e come verificare i propri sistemi senza far partire il codice malevolo.",
+      "tldr": [
+        "Le versioni 1.26.1 e 1.26.2 di `agent-framework` su PyPI installavano un file `.pth`. Python lo esegue a ogni avvio, anche se il framework non viene mai importato.",
+        "Il payload cerca credenziali Azure, Azure DevOps e GitHub Actions e prova a ottenere token OIDC. Per questo la rotazione deve comprendere anche le identità federate.",
+        "Su un host sospetto non avviate `python` né `pip`. L'analisi va fatta da una macchina pulita con `python3 -I -S` su un disco montato. In più servono il pin a 1.26.0 e un periodo di attesa (cooldown) prima di adottare le nuove versioni."
+      ],
+      "sections": [
+        {
+          "heading": "17 novembre: due release malevole in 33 minuti",
+          "body": "Il 17 novembre 2026 alle 20:35 UTC su PyPI esce `agent-framework` 1.26.1, il pacchetto ufficiale Microsoft per costruire agenti AI. Alle 21:06 la release va in quarantena. Alle 21:08 esce la 1.26.2, che va in quarantena alle 21:16. Gli orari vengono dalla cronologia delle release su PyPI riportata da StepSecurity. Secondo le analisi di Wiz, Aikido e StepSecurity, entrambe le versioni contengono codice che ruba credenziali. L'ultima versione pulita nota è la **1.26.0**.\n\nDue dettagli contano per chi difende.\n\n- **Il codice malevolo non era nel repository sorgente**, solo nel pacchetto pubblicato. Chi controllava il codice su GitHub non avrebbe visto niente: il contenuto del wheel non corrispondeva al sorgente.\n- **Il vettore non è confermato.** Si sospetta una credenziale di pubblicazione compromessa, ma le fonti non lo danno per certo. Quindi conviene trattarlo come un'ipotesi e non trarne conclusioni definitive.\n\nPerché ce ne occupiamo in una serie sulla sicurezza degli agenti AI? Un framework per agenti gira quasi sempre dove ci sono identità con molti privilegi: runner di CI che fanno deploy, macchine di sviluppo con sessioni cloud aperte, container con accesso a servizi gestiti. Compromettere la dipendenza giusta vale molto più di un singolo secret.\n\nIl meccanismo usato è poco noto anche tra chi scrive Python ogni giorno: il **file `.pth`**."
+        },
+        {
+          "heading": "Come funziona davvero un file .pth",
+          "body": "All'avvio l'interprete Python importa in automatico il modulo `site`, a meno che non lo si disattivi con `-S`. Tra le altre cose, `site` scorre le directory `site-packages` (o `dist-packages` su Debian e derivate) e legge ogni file con estensione `.pth`.\n\nSecondo la documentazione ufficiale del modulo `site`, ogni riga di un `.pth` viene trattata così:\n\n- **righe vuote e righe che iniziano con `#`**: ignorate;\n- **righe che iniziano con `import` seguito da uno spazio o da un tab**: **eseguite**;\n- **tutte le altre righe**: trattate come percorsi da aggiungere a `sys.path`, se esistono.\n\nIl secondo punto è quello che conta. Il meccanismo esiste per ragioni legittime: alcuni strumenti di packaging lo usano per installazioni editable o per agganciare comportamenti all'avvio. La documentazione stessa avverte che una riga eseguibile in un `.pth` viene eseguita a ogni avvio di Python, che il modulo interessato venga usato o no.\n\nNe derivano tre conseguenze:\n\n1. **Non serve `import agent_framework`.** Basta che il pacchetto sia installato nell'ambiente.\n2. **Qualsiasi avvio dell'interprete fa scattare il codice**: uno script qualunque, `python -c`, la test suite e anche `pip`, che è a sua volta un programma Python. Anche `pip uninstall` lancia l'interprete e quindi processa i `.pth`.\n3. **Una sola riga basta.** Una riga che inizia con `import` è codice Python a tutti gli effetti, quindi può fare molto più di un semplice import. Per questo nell'audit la regola è semplice: qualsiasi riga eseguibile va giustificata."
+        },
+        {
+          "heading": "Il problema: un payload che punta alle identità",
+          "body": "Secondo le analisi citate, il payload raccoglie **credenziali Azure, Azure DevOps e GitHub Actions** e **tenta di ottenere token OIDC**, cioè le identità federate a breve durata che molte pipeline usano al posto dei secret statici.\n\nÈ un dettaglio importante, perché molti team hanno adottato OIDC proprio per eliminare i secret a lunga durata dai runner. È una buona pratica, ma non protegge da codice che gira *dentro* il job. Se il job ha il permesso di chiedere un token federato, lo ha anche qualsiasi processo Python avviato in quel job, compreso un `.pth` malevolo. Il token dura poco, ma per tutta la sua validità dà accesso alle risorse cloud che quell'identità può raggiungere.\n\nDal punto di vista difensivo, quindi:\n\n- **la superficie da considerare compromessa** comprende tutto ciò che era raggiungibile dall'host o dal runner, non solo le variabili d'ambiente con \"SECRET\" nel nome;\n- **la rotazione** deve coprire credenziali Azure, PAT e service connection di Azure DevOps, secret di repository e organizzazione su GitHub Actions, e va **rivista la configurazione delle identità federate**: quali workflow possono ottenere quali ruoli;\n- **il permesso di chiedere token OIDC** va dato solo ai job che ne hanno davvero bisogno. Su GitHub Actions si fa limitando `id-token: write` a livello di singolo job, invece di concederlo a tutto il workflow."
+        },
+        {
+          "heading": "La risposta: prima isolare, poi verificare",
+          "body": "L'ordine delle operazioni conta più del solito. Dato che anche `pip --version` esegue i `.pth`, il riflesso di \"controllare cosa è installato\" sull'host sospetto rischia di far ripartire il payload.\n\nLa sequenza consigliata:\n\n1. **Cercare 1.26.1 e 1.26.2** in lockfile, file requirements, immagini container e runner self-hosted.\n2. **Se le trovate, isolare l'host prima di rilanciare `python` o `pip`**, poi ricostruirlo da una base pulita. Non provate a \"ripulirlo\".\n3. **Fissare la versione a 1.26.0**, l'ultima pulita nota, nei manifest e nei lockfile.\n4. **Ruotare tutte le credenziali raggiungibili**, identità federate incluse.\n5. **Cercare file `.pth` inattesi** in tutti i `site-packages`, non solo per questo incidente.\n6. **Introdurre un cooldown**: aspettare qualche giorno prima di adottare le nuove versioni delle dipendenze.\n\nPer i punti 1 e 5 serve uno strumento che *legga* un filesystem senza *eseguire* niente. È lo scopo dello script `audit_agent_framework.py` che vediamo nelle prossime sezioni. Come per ogni esempio di questo blog, va letto, capito, adattato al vostro contesto e provato in un ambiente isolato. Non è uno strumento da lanciare così com'è in produzione."
+        },
+        {
+          "heading": "Analizzare senza eseguire: le opzioni -I e -S",
+          "body": "La docstring descrive come usare lo script, e qui si gioca tutta la sicurezza dell'audit.\n\n- **`-S`** disattiva l'import del modulo `site`. Niente `site`, niente elaborazione dei `.pth`: anche se l'interprete trovasse un `.pth` malevolo, non lo eseguirebbe. In più `site-packages` non entra in `sys.path`. Non è un problema, perché lo script usa solo la libreria standard (`hashlib`, `os`, `re`, `sys`, `sysconfig`, `pathlib`).\n- **`-I`** attiva la modalità isolata: ignora le variabili `PYTHON*` e non mette in `sys.path` né la directory dello script né il `site-packages` dell'utente. Così un file con il nome di un modulo standard, lasciato nella cartella da cui lanciate lo script, non può sostituirsi al modulo vero.\n\nIl comando consigliato è `python3 -I -S audit_agent_framework.py /mnt/image /path/to/project`, da **una macchina pulita**, con l'interprete di quella macchina, su un disco o un'immagine **montati**. Mai con il Python dell'immagine sospetta. Meglio ancora montare in sola lettura: lo script non modifica nulla, ma la sola lettura protegge da errori umani.\n\nPer un'immagine container potete estrarre il filesystem senza avviare il container. `docker create` crea il container senza eseguire l'entrypoint:\n\n```\ndocker export \"$(docker create IMMAGINE)\" | tar -x -C /tmp/img-audit\n```\n\nLo script si chiude con **codice 0** se non trova niente e con **1** se ci sono risultati da verificare, quindi si può usare anche come controllo in CI.",
+          "code": {
+            "file": "audit_agent_framework.py",
+            "from": 14,
+            "to": 22,
+            "note": "L'uso consigliato da una macchina pulita e il motivo dei flag -S (niente .pth) e -I (ambiente isolato)."
+          }
+        },
+        {
+          "heading": "Trovare le versioni compromesse nei lockfile",
+          "body": "Lo script cerca le versioni compromesse in quattro formati diversi, ciascuno con la sua espressione regolare.\n\n- **`RE_REQ`** copre `requirements*.txt` e `constraints*.txt`. `agent[-_.]framework` accetta le varianti con trattino, underscore o punto, che per PyPI sono nomi equivalenti. `===?` accetta sia `==` sia `===`. Con `re.M`, `^` si aggancia all'inizio di ogni riga. La versione si ferma al primo spazio, `;` (marker), `#` (commento) o virgola.\n- **`RE_TOML`** copre `uv.lock`, `poetry.lock` e `pdm.lock`, dove `name = \"...\"` è seguito subito da `version = \"...\"` sulla riga successiva. `\\r?\\n` regge anche i file salvati con fine riga Windows.\n- **`RE_PIPFILE`** copre `Pipfile.lock`, che è JSON. `[^}]*?` resta dentro il blocco del pacchetto senza sconfinare in quello successivo, e `re.S` permette di attraversare più righe.\n- **`RE_DIST`** riconosce le cartelle installate, come `agent_framework-1.26.1.dist-info`. È il segnale più forte: il pacchetto non è solo dichiarato, è presente su disco.\n\nUna scelta voluta, indicata nel commento a riga 45: le regex cercano **solo il meta-pacchetto `agent-framework`**. Nomi come `agent-framework-core` non vengono intercettati, perché dopo `framework` trovano `-core` e non `=`. È coerente con le fonti, che parlano delle versioni 1.26.1 e 1.26.2 di `agent-framework`. Se le analisi venissero aggiornate e coinvolgessero altri pacchetti, sarebbe questo il punto da estendere.\n\nC'è anche un limite da conoscere: una riga come `agent-framework[extra]==1.26.1` non corrisponde a `RE_REQ`. Prima di affidarvi allo script, aggiungete i formati che usate davvero.",
+          "code": {
+            "file": "audit_agent_framework.py",
+            "from": 45,
+            "to": 53,
+            "note": "Una regex per formato: requirements, lockfile TOML, Pipfile.lock (JSON) e cartelle dist-info installate."
+          }
+        },
+        {
+          "heading": "Riconoscere un .pth con righe eseguibili",
+          "body": "`check_pth` è il cuore della parte generica dell'audit, quella che serve anche oltre questo incidente.\n\n- **Riga 100**: il file viene letto con `read_text`, che non esegue nulla. Salta i file oltre `MAX_BYTES` (20 MB) e usa `errors=\"replace\"`, così un byte non valido non fa fallire l'analisi.\n- **Riga 104**: il criterio è `line.startswith((\"import \", \"import\\t\"))`, la stessa regola che il modulo `site` applica per decidere cosa eseguire. Non serve una regola più larga, che riempirebbe il report di falsi positivi, né una più stretta, che lascerebbe passare righe che Python esegue davvero.\n- **Righe 105-106**: un `.pth` che contiene solo percorsi è normale e non viene segnalato.\n- **Righe 107-109**: alcuni nomi sono comuni e di solito legittimi (`distutils-precedence.pth`, `_virtualenv.pth`, i file `__editable__*` delle installazioni editable). **Non vengono nascosti**: scendono a livello `INFO`. Chi attacca può scegliere un nome che sembra innocuo, quindi un nome familiare non basta a dire che il file è pulito.\n- **Righe 110-112**: il report mostra quante righe sono eseguibili, l'inizio dell'hash SHA-256 e un'anteprima della prima riga. L'anteprima è stampata con `!r`, cioè con `repr()`, che rende visibili i caratteri non stampabili invece di mandarli grezzi al terminale.\n\nL'hash serve per confrontare il file con una **baseline**: se `distutils-precedence.pth` ha lo stesso hash che ha nell'immagine di riferimento, potete chiudere la verifica in fretta. Se l'hash è diverso, il file va aperto e letto, da una macchina pulita.",
+          "code": {
+            "file": "audit_agent_framework.py",
+            "from": 99,
+            "to": 112,
+            "note": "La riga 104 replica la regola del modulo site; i nomi comuni scendono a INFO ma restano nel report, con hash per il confronto."
+          }
+        },
+        {
+          "heading": "Attraversare un'immagine montata senza perdersi",
+          "body": "`scan` percorre il filesystem con `os.walk`. Alcune scelte hanno un motivo preciso.\n\n- **`followlinks=False`** (riga 120): su un'immagine montata un link simbolico assoluto come `/usr/lib/...` punterebbe al filesystem della macchina che fa l'analisi, non a quello dell'immagine. Seguirlo mescolerebbe i risultati e rischierebbe dei cicli.\n- **`dirnames[:] = ...`** (riga 121): modificare la lista *sul posto* è il modo documentato per dire a `os.walk` di non scendere in certe directory. `EXCLUDED_DIRS` comprende `.git`, `node_modules` e le cache, oltre a `proc` e `sys`: quando si analizza la radice di un sistema, queste due sono pseudo-filesystem. Il compromesso è che una cartella che si chiama `sys` viene saltata ovunque si trovi.\n- **`in_site`** (riga 123): i `.pth` vengono controllati solo sotto `site-packages` o `dist-packages`, cioè dove `site` li cerca. Il controllo è una sottostringa del percorso completo, quindi copre anche i `site-packages` utente dentro le home.\n- **Righe 125-128**: le cartelle `*.dist-info` vengono riconosciute dal nome, senza leggerne il contenuto.\n- **Righe 130-135**: i lockfile vengono riconosciuti dal nome esatto (`LOCKFILES`), i requirements da prefisso e suffisso.\n\nIn `main` i risultati vengono ordinati per gravità: `CRITICAL`, poi `NEEDS REVIEW`, poi `INFO`. Il codice di uscita vale 1 solo se c'è almeno un risultato diverso da `INFO`. Senza argomenti, `default_paths()` analizza il `site-packages` dell'interprete corrente e la directory di lavoro. È comodo per un controllo periodico su una macchina di sviluppo pulita, ma **non va usato su un host sospetto**.",
+          "code": {
+            "file": "audit_agent_framework.py",
+            "from": 115,
+            "to": 135,
+            "note": "followlinks=False, potatura sul posto di dirnames e controllo dei .pth limitato alle directory site-packages/dist-packages."
+          }
+        },
+        {
+          "heading": "Cooldown ed esclusioni con Dependabot",
+          "body": "La seconda parte dell'esempio è preventiva: ridurre la probabilità di adottare una release malevola nelle ore in cui è ancora disponibile. In questo incidente le due versioni sono rimaste pubblicate pochi minuti ciascuna prima della quarantena. Chi le ha installate lo ha fatto subito dopo la pubblicazione.\n\n- **`cooldown`**: Dependabot propone una nuova versione solo dopo un certo numero di giorni dalla pubblicazione. `default-days: 7` è il valore di base, mentre le chiavi `semver-*` lo regolano per tipo di aggiornamento. Le major aspettano 14 giorni. Le patch ne aspettano 7 come le minor, e il commento spiega il perché: l'incidente era una patch (1.26.0 → 1.26.1). L'idea che una patch sia \"sicura per definizione\" è proprio quella che questi attacchi sfruttano.\n- **`ignore`**: le versioni 1.26.1 e 1.26.2 di `agent-framework` vengono escluse in modo esplicito, così Dependabot non le propone nemmeno a cooldown scaduto.\n\nAttenzione al limite principale, già indicato nella descrizione dell'esempio: **il cooldown vale per le PR di Dependabot, non per i `pip install` manuali** né per una risoluzione delle dipendenze fatta da uno sviluppatore in locale. Per questo va abbinato a:\n\n- un pin o un vincolo esplicito nei manifest, come `agent-framework==1.26.0` oppure `agent-framework!=1.26.1,!=1.26.2`;\n- lockfile con hash e installazioni in CI **solo da lockfile**, ad esempio `pip install --require-hashes -r requirements.txt`.\n\nIl raggruppamento (`groups` con pattern `*`) riduce il rumore, ma concentra molte modifiche in una sola PR. L'etichetta `supply-chain-review` serve a non farla approvare in automatico. Dopo aver copiato il file in `.github/dependabot.yml`, controllate in **Insights > Dependency graph > Dependabot** che la configurazione venga letta senza errori.",
+          "code": {
+            "file": "dependabot.yml",
+            "from": 12,
+            "to": 24,
+            "note": "Cooldown anche sulle patch e versioni compromesse escluse esplicitamente con ignore."
+          }
+        },
+        {
+          "heading": "Trade-off, alternative e come provarlo",
+          "body": "**Cosa lo script non fa.** Non analizza il contenuto dei payload e non sostituisce le analisi forensi né gli indicatori di compromissione pubblicati dalle fonti. Non guarda `pyproject.toml` senza pin e non trova un pacchetto installato in posizioni fuori dallo standard. Mostra solo i primi 16 caratteri dell'hash: bastano per una lettura veloce, ma per una baseline vera conviene salvare l'hash completo. E un esito \"nessun risultato\" non dimostra che l'host sia pulito. Dice solo che quei controlli non hanno trovato niente.\n\n**Hash e cooldown proteggono da cose diverse.** Un lockfile con hash garantisce che installiate *esattamente* ciò che avete bloccato. Se però avete bloccato la 1.26.1, installerete la 1.26.1 malevola in modo perfettamente riproducibile. Il cooldown riduce la probabilità di bloccare quella versione. Servono tutti e due.\n\n**Alternative e complementi.** Con `uv` l'opzione `exclude-newer` limita la risoluzione ai pacchetti pubblicati prima di una certa data e ha un effetto simile al cooldown anche per le installazioni manuali. Chi pubblica pacchetti può usare i Trusted Publishers di PyPI per non tenere token di pubblicazione a lunga durata. Visto che il vettore di questo incidente non è confermato, consideratelo un rafforzamento generale e non *la* contromisura a questo caso.\n\n**Come provarlo in laboratorio.** Non serve nessun pacchetto reale. Basta un albero di cartelle finto in una macchina o VM di test:\n\n```\nmkdir -p /tmp/lab/proj /tmp/lab/img/usr/lib/python3/dist-packages/agent_framework-1.26.1.dist-info\necho 'agent-framework==1.26.1' > /tmp/lab/proj/requirements.txt\nprintf 'import os\\n' > /tmp/lab/img/usr/lib/python3/dist-packages/test-audit.pth\npython3 -I -S audit_agent_framework.py /tmp/lab/img /tmp/lab/proj; echo \"exit: $?\"\n```\n\nIl `.pth` di prova contiene un innocuo `import os`, e comunque non viene elaborato perché non si trova nei percorsi dell'interprete. Vi aspettate due risultati `CRITICAL` (requirements e `dist-info`), uno `NEEDS REVIEW` (il `.pth`) e codice di uscita 1. Provate poi a rinominare il `.pth` in `_virtualenv.pth`: deve scendere a `INFO` e il codice di uscita, se resta solo quello, deve diventare 0."
+        }
+      ],
+      "takeaways": [
+        "Su un host sospetto non avviate `python` né `pip`, perché ogni avvio dell'interprete esegue i `.pth`. Isolate l'host, analizzatelo da una macchina pulita con `python3 -I -S` su un disco o un'immagine montati in sola lettura, poi ricostruitelo da una base pulita.",
+        "Fate l'inventario dei `.pth` con righe che iniziano con `import` in tutti i `site-packages` e confrontate il loro SHA-256 con una baseline delle vostre immagini. Un nome familiare non basta a considerarli puliti.",
+        "Ruotate tutto ciò che era raggiungibile: credenziali Azure, PAT e service connection di Azure DevOps, secret di GitHub Actions. Poi rivedete le identità federate OIDC e date `id-token: write` solo ai job che ne hanno bisogno.",
+        "Fissate `agent-framework==1.26.0` o escludete 1.26.1 e 1.26.2 direttamente nei manifest e nei lockfile, non solo nella configurazione di Dependabot.",
+        "Impostate un cooldown, anche sulle patch, e abbinatelo a lockfile con hash e installazioni in CI solo da lockfile: il cooldown di Dependabot non copre i `pip install` manuali."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 2,
+          "title": "Dal successivo avvio di Python al token OIDC: cosa succede in un job CI",
+          "caption": "Dopo l'installazione basta che il job avvii di nuovo l'interprete, anche solo per pip: il modulo site esegue la riga import del .pth e il payload, che gira dentro il job, prova a ottenere un token federato. OIDC toglie dal runner i secret a lunga durata, ma non ferma il codice che gira nel job.",
+          "actors": [
+            {
+              "id": "job",
+              "label": "Job CI (GitHub Actions)"
+            },
+            {
+              "id": "py",
+              "label": "Interprete Python"
+            },
+            {
+              "id": "site",
+              "label": "Modulo site"
+            },
+            {
+              "id": "pth",
+              "label": "Payload (riga import del .pth)"
+            },
+            {
+              "id": "oidc",
+              "label": "Provider OIDC"
+            }
+          ],
+          "messages": [
+            {
+              "from": "job",
+              "to": "py",
+              "kind": "call",
+              "label": "python -c / pytest / pip … (dopo l'installazione)",
+              "caption": "Va bene qualsiasi avvio successivo dell'interprete, anche pip, che è a sua volta un programma Python. Non serve import agent_framework: basta che il pacchetto sia installato."
+            },
+            {
+              "from": "py",
+              "to": "site",
+              "kind": "call",
+              "label": "import site (automatico, senza -S)",
+              "caption": "All'avvio l'interprete importa site, a meno che non lo si disattivi con -S."
+            },
+            {
+              "from": "site",
+              "to": "site",
+              "kind": "call",
+              "label": "scorre site-packages / dist-packages, legge ogni *.pth",
+              "caption": "Righe vuote o che iniziano con # vengono ignorate. Le righe che iniziano con import seguito da spazio o tab vengono eseguite. Tutte le altre sono percorsi, aggiunti a sys.path se esistono."
+            },
+            {
+              "from": "site",
+              "to": "pth",
+              "kind": "call",
+              "label": "esegue la riga che inizia con \"import \"",
+              "caption": "È codice Python a tutti gli effetti e viene eseguito a ogni avvio, che il modulo venga usato o no."
+            },
+            {
+              "from": "pth",
+              "to": "pth",
+              "kind": "call",
+              "label": "raccoglie credenziali Azure, Azure DevOps, GitHub Actions",
+              "caption": "Il payload gira con gli stessi accessi del job: è a rischio tutto ciò che host e runner possono raggiungere, non solo le variabili d'ambiente con SECRET nel nome."
+            },
+            {
+              "from": "pth",
+              "to": "oidc",
+              "kind": "call",
+              "label": "tenta di ottenere un token OIDC",
+              "caption": "Ci riesce se il job ha id-token: write: quel permesso vale anche per ogni processo Python avviato nel job."
+            },
+            {
+              "from": "oidc",
+              "to": "pth",
+              "kind": "return",
+              "label": "token federato a breve durata (se il job ha id-token: write)",
+              "caption": "Dura poco, ma finché è valido dà accesso alle risorse cloud raggiungibili da quell'identità."
+            }
+          ]
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "section": 8,
+          "title": "Minuti di pubblicazione prima della quarantena",
+          "caption": "Le due versioni malevole sono rimaste disponibili per 31 e 8 minuti. Con la configurazione dell'esempio, Dependabot aspetta 7 giorni (10.080 minuti) anche per le patch, quindi non avrebbe proposto nessuna delle due prima della quarantena. Il cooldown però non vale per i pip install manuali.",
+          "series": [
+            {
+              "label": "agent-framework 1.26.1 (20:35 → 21:06 UTC)",
+              "value": 31
+            },
+            {
+              "label": "agent-framework 1.26.2 (21:08 → 21:16 UTC)",
+              "value": 8
+            }
+          ],
+          "unit": " min",
+          "source": "Cronologia delle release su PyPI riportata da StepSecurity (17 novembre 2026): minuti tra pubblicazione e quarantena di ciascuna versione."
+        }
+      ],
+      "stage": {
+        "title": "agent-framework su PyPI: un .pth che ruba credenziali",
+        "components": [
+          {
+            "id": "pypi",
+            "kind": "cloud",
+            "label": "PyPI",
+            "detail": "registry pacchetti Python",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Attaccante",
+            "detail": "vettore non confermato",
+            "x": 2,
+            "y": 0
+          },
+          {
+            "id": "runner",
+            "kind": "ci",
+            "label": "Runner / host",
+            "detail": "CI, dev, container",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "pth",
+            "kind": "file",
+            "label": "File .pth",
+            "detail": "in site-packages",
+            "x": 3,
+            "y": 1
+          },
+          {
+            "id": "cloud",
+            "kind": "cloud",
+            "label": "Azure / GitHub",
+            "detail": "credenziali, token OIDC",
+            "x": 4,
+            "y": 1
+          },
+          {
+            "id": "dependabot",
+            "kind": "shield",
+            "label": "Dependabot",
+            "detail": "cooldown + ignore",
+            "x": 0,
+            "y": 2
+          },
+          {
+            "id": "repo",
+            "kind": "repo",
+            "label": "Repo progetto",
+            "detail": "lockfile, requirements",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "audit",
+            "kind": "terminal",
+            "label": "Macchina pulita",
+            "detail": "python3 -I -S",
+            "x": 3,
+            "y": 2
+          }
+        ],
+        "links": [
+          {
+            "id": "l_pub",
+            "from": "attacker",
+            "to": "pypi",
+            "label": "pubblica release"
+          },
+          {
+            "id": "l_install",
+            "from": "pypi",
+            "to": "runner",
+            "label": "pip install"
+          },
+          {
+            "id": "l_start",
+            "from": "runner",
+            "to": "pth",
+            "label": "avvio Python"
+          },
+          {
+            "id": "l_token",
+            "from": "pth",
+            "to": "cloud",
+            "label": "chiede token"
+          },
+          {
+            "id": "l_exfil",
+            "from": "pth",
+            "to": "attacker",
+            "label": "esfiltrazione"
+          },
+          {
+            "id": "l_dep_watch",
+            "from": "pypi",
+            "to": "dependabot",
+            "label": "nuove versioni"
+          },
+          {
+            "id": "l_dep_pr",
+            "from": "dependabot",
+            "to": "repo",
+            "label": "PR"
+          },
+          {
+            "id": "l_lock",
+            "from": "repo",
+            "to": "runner",
+            "label": "installa da lockfile"
+          },
+          {
+            "id": "l_audit_lock",
+            "from": "audit",
+            "to": "repo",
+            "label": "cerca versioni"
+          },
+          {
+            "id": "l_audit_disk",
+            "from": "audit",
+            "to": "runner",
+            "label": "disco montato"
+          },
+          {
+            "id": "l_audit_pth",
+            "from": "audit",
+            "to": "pth",
+            "label": "legge .pth"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Il 17 novembre 2026 escono su PyPI agent-framework 1.26.1 (20:35 UTC) e 1.26.2 (21:08 UTC), entrambe con codice che ruba credenziali. Il codice malevolo è solo nel wheel pubblicato, non nel sorgente su GitHub.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "runner",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "cloud",
+                "status": "idle"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_pub",
+                "kind": "attack",
+                "label": "1.26.1 e 1.26.2"
+              },
+              {
+                "link": "l_install",
+                "kind": "data",
+                "label": "1.26.1 / 1.26.2"
+              }
+            ],
+            "badges": [
+              {
+                "on": "attacker",
+                "text": "credenziale di pubblicazione? (ipotesi)",
+                "tone": "warn"
+              },
+              {
+                "on": "pypi",
+                "text": "1.26.1: 20:35 → quarantena 21:06",
+                "tone": "danger"
+              },
+              {
+                "on": "pypi",
+                "text": "1.26.2: 21:08 → quarantena 21:16",
+                "tone": "danger"
+              },
+              {
+                "on": "pypi",
+                "text": "wheel ≠ sorgente GitHub",
+                "tone": "warn"
+              },
+              {
+                "on": "pypi",
+                "text": "ultima pulita nota: 1.26.0",
+                "tone": "ok"
+              },
+              {
+                "on": "runner",
+                "text": "identità con molti privilegi",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "A ogni avvio l'interprete importa il modulo site (salvo -S), che legge i .pth in site-packages ed esegue ogni riga che inizia con import seguito da spazio o tab. Non serve importare agent_framework: basta che sia installato.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "idle"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_start",
+                "kind": "request",
+                "label": "site legge i .pth"
+              }
+            ],
+            "badges": [
+              {
+                "on": "runner",
+                "text": "script, python -c, test, pip",
+                "tone": "info"
+              },
+              {
+                "on": "runner",
+                "text": "anche pip uninstall",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "riga \"import …\" = eseguita",
+                "tone": "danger"
+              },
+              {
+                "on": "pth",
+                "text": "altre righe → sys.path",
+                "tone": "info"
+              },
+              {
+                "on": "pth",
+                "text": "# e righe vuote: ignorate",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Il payload raccoglie credenziali Azure, Azure DevOps e GitHub Actions e tenta di ottenere token OIDC: se il job può chiederli, può farlo anche il .pth che gira dentro il job.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "danger"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_start",
+                "kind": "request",
+                "label": "avvio interprete"
+              },
+              {
+                "link": "l_token",
+                "kind": "attack",
+                "label": "richiesta token OIDC"
+              },
+              {
+                "link": "l_token",
+                "kind": "response",
+                "label": "token (se permesso)",
+                "reverse": true
+              },
+              {
+                "link": "l_exfil",
+                "kind": "leak",
+                "label": "Azure, ADO, GHA, OIDC"
+              }
+            ],
+            "badges": [
+              {
+                "on": "runner",
+                "text": "job con id-token: write",
+                "tone": "warn"
+              },
+              {
+                "on": "runner",
+                "text": "compromesso tutto il raggiungibile",
+                "tone": "danger"
+              },
+              {
+                "on": "cloud",
+                "text": "token breve ma valido",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Anche pip --version esegue i .pth. Si cercano 1.26.1 e 1.26.2; se presenti si isola l'host prima di rilanciare python o pip e lo si ricostruisce. Poi pin a 1.26.0, rotazione delle credenziali, ricerca dei .pth inattesi e cooldown.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "runner",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "busy"
+              },
+              {
+                "id": "dependabot",
+                "status": "active"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_start",
+                "kind": "blocked",
+                "label": "no python / pip"
+              },
+              {
+                "link": "l_exfil",
+                "kind": "blocked",
+                "label": "host isolato"
+              },
+              {
+                "link": "l_audit_lock",
+                "kind": "request",
+                "label": "cerca 1.26.1 / 1.26.2"
+              },
+              {
+                "link": "l_audit_disk",
+                "kind": "request",
+                "label": "immagini, runner"
+              },
+              {
+                "link": "l_audit_pth",
+                "kind": "request",
+                "label": ".pth inattesi"
+              }
+            ],
+            "badges": [
+              {
+                "on": "runner",
+                "text": "isolare e ricostruire, non ripulire",
+                "tone": "danger"
+              },
+              {
+                "on": "repo",
+                "text": "pin a 1.26.0",
+                "tone": "ok"
+              },
+              {
+                "on": "cloud",
+                "text": "ruotare tutto, OIDC incluso",
+                "tone": "warn"
+              },
+              {
+                "on": "dependabot",
+                "text": "cooldown",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "legge, non esegue",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "L'audit gira con l'interprete di una macchina pulita su un disco o un'immagine montati, mai con il Python dell'immagine sospetta: -S non importa site, quindi nessun .pth viene eseguito; -I ignora PYTHON*, la directory dello script e il site-packages utente.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "idle"
+              },
+              {
+                "id": "audit",
+                "status": "safe"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_audit_disk",
+                "kind": "data",
+                "label": "montato, meglio read-only",
+                "reverse": true
+              },
+              {
+                "link": "l_audit_pth",
+                "kind": "data",
+                "label": "letto, non eseguito",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "-S: niente site",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "-I: no PYTHON*, no dir script",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "exit 0 = niente, 1 = da verificare",
+                "tone": "info"
+              },
+              {
+                "on": "runner",
+                "text": "immagine sospetta: mai il suo Python",
+                "tone": "danger"
+              },
+              {
+                "on": "runner",
+                "text": "docker create: entrypoint non eseguito",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "Quattro regex cercano solo il meta-pacchetto agent-framework a 1.26.1 o 1.26.2: RE_REQ nei requirements e constraints, RE_TOML e RE_PIPFILE nei lockfile, RE_DIST nelle cartelle .dist-info installate.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "danger"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_audit_lock",
+                "kind": "request",
+                "label": "RE_REQ, RE_TOML, RE_PIPFILE"
+              },
+              {
+                "link": "l_audit_disk",
+                "kind": "request",
+                "label": "RE_DIST"
+              }
+            ],
+            "badges": [
+              {
+                "on": "repo",
+                "text": "agent-framework==1.26.1 → CRITICAL",
+                "tone": "danger"
+              },
+              {
+                "on": "repo",
+                "text": "[extra]==1.26.1: non rilevato",
+                "tone": "warn"
+              },
+              {
+                "on": "runner",
+                "text": "dist-info 1.26.1 → CRITICAL",
+                "tone": "danger"
+              },
+              {
+                "on": "audit",
+                "text": "solo meta-pacchetto, non -core",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "check_pth legge il .pth come testo e segnala le righe che iniziano con import seguito da spazio o tab, la stessa regola di site. I .pth con soli percorsi non vengono segnalati; i nomi comuni scendono a INFO ma restano nel report.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "idle"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_audit_pth",
+                "kind": "data",
+                "label": "read_text, max 20 MB",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "pth",
+                "text": "righe import → NEEDS REVIEW",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "nomi comuni, __editable__* → INFO",
+                "tone": "info"
+              },
+              {
+                "on": "pth",
+                "text": "sha256 → confronto baseline",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "anteprima con !r (repr)",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "scan percorre l'immagine con os.walk senza seguire i link simbolici, salta EXCLUDED_DIRS e controlla i .pth solo sotto site-packages o dist-packages. main ordina i risultati per gravità.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_audit_disk",
+                "kind": "request",
+                "label": "os.walk followlinks=False"
+              },
+              {
+                "link": "l_audit_pth",
+                "kind": "request",
+                "label": "solo se in_site"
+              },
+              {
+                "link": "l_audit_lock",
+                "kind": "request",
+                "label": "LOCKFILES, requirements*"
+              }
+            ],
+            "badges": [
+              {
+                "on": "runner",
+                "text": "salta proc, sys, .git, node_modules",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "CRITICAL > NEEDS REVIEW > INFO",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "exit 1 solo se non-INFO",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "senza argomenti: mai su host sospetto",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "Dependabot propone una nuova versione solo dopo il cooldown ed esclude 1.26.1 e 1.26.2. Non copre i pip install manuali: servono anche pin nei manifest e installazioni in CI solo da lockfile con hash.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "active"
+              },
+              {
+                "id": "runner",
+                "status": "safe"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "safe"
+              },
+              {
+                "id": "repo",
+                "status": "safe"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_dep_watch",
+                "kind": "data",
+                "label": "nuova release"
+              },
+              {
+                "link": "l_dep_pr",
+                "kind": "request",
+                "label": "PR dopo cooldown"
+              },
+              {
+                "link": "l_lock",
+                "kind": "data",
+                "label": "pip install --require-hashes"
+              }
+            ],
+            "badges": [
+              {
+                "on": "dependabot",
+                "text": "default/minor/patch 7 gg, major 14",
+                "tone": "ok"
+              },
+              {
+                "on": "dependabot",
+                "text": "ignore 1.26.1, 1.26.2",
+                "tone": "ok"
+              },
+              {
+                "on": "repo",
+                "text": "pin ==1.26.0 o !=1.26.1,!=1.26.2",
+                "tone": "ok"
+              },
+              {
+                "on": "repo",
+                "text": "label supply-chain-review",
+                "tone": "info"
+              },
+              {
+                "on": "runner",
+                "text": "pip install manuale: non coperto",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "In laboratorio un albero finto (requirements in proj, dist-info e .pth in img) dà due CRITICAL, un NEEDS REVIEW ed exit 1. \"Nessun risultato\" non prova che l'host sia pulito.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "runner",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "active"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "idle"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_audit_lock",
+                "kind": "request",
+                "label": "/tmp/lab/proj"
+              },
+              {
+                "link": "l_audit_disk",
+                "kind": "request",
+                "label": "/tmp/lab/img"
+              },
+              {
+                "link": "l_audit_pth",
+                "kind": "data",
+                "label": "test-audit.pth",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "2 CRITICAL, 1 NEEDS REVIEW → exit 1",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "import os: innocuo, non eseguito",
+                "tone": "info"
+              },
+              {
+                "on": "pth",
+                "text": "→ _virtualenv.pth: INFO (da solo exit 0)",
+                "tone": "info"
+              },
+              {
+                "on": "repo",
+                "text": "hash e cooldown: servono entrambi",
+                "tone": "info"
+              },
+              {
+                "on": "pypi",
+                "text": "uv exclude-newer, Trusted Publishers",
+                "tone": "ok"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "en": {
+      "title": "A .pth file that steals credentials",
+      "subtitle": "Two malicious agent-framework releases came out 33 minutes apart, and both relied on a .pth file. This article explains how the technique works and how to check your systems without triggering the malicious code.",
+      "tldr": [
+        "Versions 1.26.1 and 1.26.2 of `agent-framework` on PyPI installed a `.pth` file. Python runs it every time it starts, even if the framework is never imported.",
+        "The payload looks for Azure, Azure DevOps and GitHub Actions credentials and tries to get OIDC tokens. That means credential rotation must also cover federated identities.",
+        "Don't start `python` or `pip` on a host you suspect is compromised. Do the analysis from a clean machine, running `python3 -I -S` against a mounted disk. Also pin the package to 1.26.0 and add a waiting period (cooldown) before adopting new versions."
+      ],
+      "sections": [
+        {
+          "heading": "November 17: two malicious releases in 33 minutes",
+          "body": "On November 17, 2026 at 20:35 UTC, `agent-framework` 1.26.1 is published on PyPI. This is Microsoft's official package for building AI agents. At 21:06 the release is quarantined. At 21:08 version 1.26.2 is published, and it is quarantined at 21:16. These times come from the PyPI release history as reported by StepSecurity. According to analyses by Wiz, Aikido and StepSecurity, both versions contain code that steals credentials. The last known clean version is **1.26.0**.\n\nFor defenders, two details matter.\n\n- **The malicious code was not in the source repository.** It was only in the published package. Someone reviewing the code on GitHub would have seen nothing, because the wheel's contents did not match the source.\n- **The attack vector has not been confirmed.** A compromised publishing credential is suspected, but the sources don't treat it as certain. Treat it as a hypothesis, not a settled conclusion.\n\nWhy cover this in a series about AI agent security? An agent framework almost always runs where highly privileged identities live: CI runners that deploy, developer machines with open cloud sessions, and containers with access to managed services. Compromising the right dependency is worth far more than stealing a single secret.\n\nThe technique the attackers used is little known, even among people who write Python every day: the **`.pth` file**."
+        },
+        {
+          "heading": "How a .pth file actually works",
+          "body": "When the Python interpreter starts, it automatically imports the `site` module, unless you turn this off with `-S`. Among other things, `site` goes through the `site-packages` directories (`dist-packages` on Debian and derivatives) and reads every file with a `.pth` extension.\n\nAccording to the official documentation for the `site` module, each line of a `.pth` file is handled like this:\n\n- **blank lines and lines starting with `#`**: ignored;\n- **lines starting with `import` followed by a space or a tab**: **executed**;\n- **all other lines**: treated as paths to add to `sys.path`, if they exist.\n\nThe second rule is the important one. The mechanism exists for legitimate reasons: some packaging tools use it for editable installs or to hook behavior into startup. The documentation itself warns that an executable line in a `.pth` file runs every time Python starts, whether or not the related module is used.\n\nThis has three consequences:\n\n1. **No `import agent_framework` is needed.** The package only has to be installed in the environment.\n2. **Every interpreter start triggers the code**: any script, `python -c`, the test suite, and even `pip`, which is itself a Python program. `pip uninstall` also starts the interpreter, so it processes `.pth` files too.\n3. **One line is enough.** A line starting with `import` is ordinary Python code, so it can do much more than a plain import. That is why the audit rule is simple: every executable line needs a justification."
+        },
+        {
+          "heading": "The problem: a payload that targets identities",
+          "body": "According to the analyses cited above, the payload collects **Azure, Azure DevOps and GitHub Actions credentials** and **tries to obtain OIDC tokens**. These are the short-lived federated identities that many pipelines use instead of static secrets.\n\nThis detail matters because many teams adopted OIDC specifically to remove long-lived secrets from their runners. OIDC is good practice, but it does not protect against code running *inside* the job. If the job is allowed to request a federated token, so is any Python process started in that job, including a malicious `.pth` file. The token is short-lived, but while it is valid it gives access to every cloud resource that identity can reach.\n\nFrom a defensive point of view, this means:\n\n- **everything reachable from the host or runner should be treated as compromised**, not just environment variables with \"SECRET\" in their name;\n- **rotation** must cover Azure credentials, Azure DevOps PATs and service connections, and GitHub Actions repository and organization secrets. You should also **review how federated identities are configured**, meaning which workflows can obtain which roles;\n- **permission to request OIDC tokens** should go only to jobs that really need it. On GitHub Actions, grant `id-token: write` per job instead of to the whole workflow."
+        },
+        {
+          "heading": "The response: isolate first, then verify",
+          "body": "The order of operations matters more than usual. Even `pip --version` processes `.pth` files, so the instinct to \"check what's installed\" on the suspect host can trigger the payload again.\n\nThe recommended sequence:\n\n1. **Search for 1.26.1 and 1.26.2** in lockfiles, requirements files, container images and self-hosted runners.\n2. **If you find them, isolate the host before running `python` or `pip` again**, then rebuild it from a clean base. Don't try to \"clean it up\".\n3. **Pin the version to 1.26.0**, the last known clean version, in your manifests and lockfiles.\n4. **Rotate every reachable credential**, including federated identities.\n5. **Look for unexpected `.pth` files** in every `site-packages` directory. This is worth doing beyond this incident.\n6. **Introduce a cooldown**: wait a few days before adopting new versions of your dependencies.\n\nSteps 1 and 5 call for a tool that *reads* a filesystem without *executing* anything. That is the job of the `audit_agent_framework.py` script covered in the next sections. As with every example on this blog, read it, understand it, adapt it to your environment and test it somewhere isolated. Don't run it as-is in production."
+        },
+        {
+          "heading": "Analyzing without executing: the -I and -S options",
+          "body": "The docstring explains how to run the script, and this is where the safety of the whole audit is decided.\n\n- **`-S`** turns off the import of the `site` module. Without `site`, `.pth` files are not processed: even if the interpreter found a malicious `.pth` file, it would not run it. It also keeps `site-packages` out of `sys.path`. That's not a problem, because the script only uses the standard library (`hashlib`, `os`, `re`, `sys`, `sysconfig`, `pathlib`).\n- **`-I`** turns on isolated mode. It ignores `PYTHON*` environment variables and adds neither the script's directory nor the user `site-packages` to `sys.path`. As a result, a file named like a standard library module that sits in the folder you run the script from cannot replace the real module.\n\nThe recommended command is `python3 -I -S audit_agent_framework.py /mnt/image /path/to/project`. Run it from **a clean machine**, with that machine's interpreter, against a **mounted** disk or image. Never use the Python inside the suspect image. Mounting read-only is even better: the script doesn't modify anything, but read-only protects against human error.\n\nFor a container image, you can extract the filesystem without starting the container. `docker create` creates the container without running its entrypoint:\n\n```\ndocker export \"$(docker create IMAGE)\" | tar -x -C /tmp/img-audit\n```\n\nThe script exits with **code 0** if it finds nothing and **1** if there are findings to check, so you can also use it as a CI check.",
+          "code": {
+            "file": "audit_agent_framework.py",
+            "from": 14,
+            "to": 22,
+            "note": "Recommended usage from a clean machine, and why the -S (no .pth processing) and -I (isolated environment) flags are used."
+          }
+        },
+        {
+          "heading": "Finding compromised versions in lockfiles",
+          "body": "The script looks for the compromised versions in four formats, each with its own regular expression.\n\n- **`RE_REQ`** covers `requirements*.txt` and `constraints*.txt`. `agent[-_.]framework` matches the hyphen, underscore and dot variants, which PyPI treats as the same name. `===?` matches both `==` and `===`. With `re.M`, `^` anchors to the start of each line. The version ends at the first space, `;` (environment marker), `#` (comment) or comma.\n- **`RE_TOML`** covers `uv.lock`, `poetry.lock` and `pdm.lock`, where `name = \"...\"` is followed directly by `version = \"...\"` on the next line. `\\r?\\n` also handles files saved with Windows line endings.\n- **`RE_PIPFILE`** covers `Pipfile.lock`, which is JSON. `[^}]*?` stays inside the package's block without spilling into the next one, and `re.S` lets the match span multiple lines.\n- **`RE_DIST`** recognizes installed folders such as `agent_framework-1.26.1.dist-info`. This is the strongest signal: the package isn't just declared, it is present on disk.\n\nOne deliberate choice, noted in the comment on line 45: the regexes match **only the `agent-framework` meta-package**. Names like `agent-framework-core` are not caught, because after `framework` the regex finds `-core` instead of `=`. This matches the sources, which refer to versions 1.26.1 and 1.26.2 of `agent-framework`. If the analyses are updated to include other packages, this is the place to extend.\n\nThere is also a limitation you should know about: a line like `agent-framework[extra]==1.26.1` does not match `RE_REQ`. Before relying on the script, add the formats you actually use.",
+          "code": {
+            "file": "audit_agent_framework.py",
+            "from": 45,
+            "to": 53,
+            "note": "One regex per format: requirements files, TOML lockfiles, Pipfile.lock (JSON) and installed dist-info folders."
+          }
+        },
+        {
+          "heading": "Spotting a .pth file with executable lines",
+          "body": "`check_pth` is the core of the generic part of the audit, the part that stays useful after this incident.\n\n- **Line 100**: the file is read with `read_text`, which executes nothing. Files larger than `MAX_BYTES` (20 MB) are skipped, and `errors=\"replace\"` means an invalid byte doesn't break the analysis.\n- **Line 104**: the check is `line.startswith((\"import \", \"import\\t\"))`, the same rule the `site` module uses to decide what to execute. A broader rule would fill the report with false positives, and a narrower one would miss lines that Python really executes.\n- **Lines 105-106**: a `.pth` file containing only paths is normal and is not flagged.\n- **Lines 107-109**: some names are common and usually legitimate (`distutils-precedence.pth`, `_virtualenv.pth`, and the `__editable__*` files from editable installs). **They are not hidden**: they are downgraded to `INFO`. An attacker can choose a harmless-looking name, so a familiar name alone doesn't prove the file is clean.\n- **Lines 110-112**: the report shows how many lines are executable, the beginning of the SHA-256 hash and a preview of the first line. The preview is printed with `!r`, which calls `repr()`. Non-printable characters are shown escaped instead of being sent raw to the terminal.\n\nThe hash lets you compare the file against a **baseline**. If `distutils-precedence.pth` has the same hash as in your reference image, you can close the check quickly. If the hash differs, open the file and read it, from a clean machine.",
+          "code": {
+            "file": "audit_agent_framework.py",
+            "from": 99,
+            "to": 112,
+            "note": "Line 104 mirrors the site module's rule; common names are downgraded to INFO but stay in the report, with a hash for comparison."
+          }
+        },
+        {
+          "heading": "Walking a mounted image without getting lost",
+          "body": "`scan` walks the filesystem with `os.walk`. Several choices have a specific reason behind them.\n\n- **`followlinks=False`** (line 120): on a mounted image, an absolute symbolic link like `/usr/lib/...` would point into the filesystem of the machine doing the analysis, not the image's. Following it would mix up the results and could cause loops.\n- **`dirnames[:] = ...`** (line 121): modifying the list *in place* is the documented way to tell `os.walk` not to descend into certain directories. `EXCLUDED_DIRS` includes `.git`, `node_modules` and caches, plus `proc` and `sys`, which are pseudo-filesystems when you scan the root of a system. The trade-off is that any folder named `sys` is skipped wherever it appears.\n- **`in_site`** (line 123): `.pth` files are checked only under `site-packages` or `dist-packages`, which is where `site` looks for them. The check is a substring match on the full path, so it also covers user `site-packages` directories inside home folders.\n- **Lines 125-128**: `*.dist-info` folders are recognized by name, without reading their contents.\n- **Lines 130-135**: lockfiles are recognized by exact name (`LOCKFILES`), and requirements files by prefix and suffix.\n\nIn `main`, results are sorted by severity: `CRITICAL`, then `NEEDS REVIEW`, then `INFO`. The exit code is 1 only if there is at least one result other than `INFO`. With no arguments, `default_paths()` scans the current interpreter's `site-packages` and the working directory. That is handy for a periodic check on a clean development machine, but **it must not be used on a suspect host**.",
+          "code": {
+            "file": "audit_agent_framework.py",
+            "from": 115,
+            "to": 135,
+            "note": "followlinks=False, in-place pruning of dirnames, and .pth checks limited to site-packages/dist-packages directories."
+          }
+        },
+        {
+          "heading": "Cooldowns and exclusions with Dependabot",
+          "body": "The second part of the example is preventive. It lowers the chance of adopting a malicious release during the hours when it is still available. In this incident, each version stayed published only a few minutes before being quarantined. Anyone who installed them did so right after they were published.\n\n- **`cooldown`**: Dependabot proposes a new version only after a set number of days have passed since it was published. `default-days: 7` is the base value, and the `semver-*` keys adjust it by update type. Major updates wait 14 days. Patch updates wait 7 days, the same as minor updates, and the comment explains why: this incident was a patch release (1.26.0 → 1.26.1). The assumption that a patch is \"safe by definition\" is exactly what these attacks exploit.\n- **`ignore`**: versions 1.26.1 and 1.26.2 of `agent-framework` are explicitly excluded, so Dependabot won't propose them even after the cooldown has passed.\n\nNote the main limitation, already mentioned in the example's description: **the cooldown applies to Dependabot PRs, not to manual `pip install` commands**, and not to dependency resolution a developer runs locally. That is why you should combine it with:\n\n- an explicit pin or constraint in your manifests, such as `agent-framework==1.26.0` or `agent-framework!=1.26.1,!=1.26.2`;\n- lockfiles with hashes, and CI installs **from the lockfile only**, for example `pip install --require-hashes -r requirements.txt`.\n\nGrouping (`groups` with the `*` pattern) reduces noise, but it packs many changes into a single PR. The `supply-chain-review` label is there so the PR doesn't get approved automatically. After copying the file to `.github/dependabot.yml`, check under **Insights > Dependency graph > Dependabot** that the configuration loads without errors.",
+          "code": {
+            "file": "dependabot.yml",
+            "from": 12,
+            "to": 24,
+            "note": "Cooldown applied to patch updates too, and the compromised versions explicitly excluded with ignore."
+          }
+        },
+        {
+          "heading": "Trade-offs, alternatives and how to try it",
+          "body": "**What the script doesn't do.** It doesn't analyze payload contents, and it doesn't replace forensic analysis or the indicators of compromise published by the sources. It doesn't check `pyproject.toml` files without pins, and it won't find a package installed in a non-standard location. It shows only the first 16 characters of the hash. That's enough for a quick look, but for a real baseline you should store the full hash. Finally, a \"no findings\" result doesn't prove the host is clean. It only means these checks found nothing.\n\n**Hashes and cooldowns protect against different things.** A lockfile with hashes guarantees that you install *exactly* what you locked. But if you locked 1.26.1, you will install the malicious 1.26.1 in a perfectly reproducible way. A cooldown makes it less likely that you lock that version in the first place. You need both.\n\n**Alternatives and complements.** With `uv`, the `exclude-newer` option restricts resolution to packages published before a given date. Its effect is similar to a cooldown, and it applies to manual installs too. Package publishers can use PyPI Trusted Publishers to avoid keeping long-lived publishing tokens. Because the vector in this incident hasn't been confirmed, treat that as general hardening, not *the* countermeasure for this case.\n\n**How to try it in a lab.** You don't need any real package. A fake folder tree on a test machine or VM is enough:\n\n```\nmkdir -p /tmp/lab/proj /tmp/lab/img/usr/lib/python3/dist-packages/agent_framework-1.26.1.dist-info\necho 'agent-framework==1.26.1' > /tmp/lab/proj/requirements.txt\nprintf 'import os\\n' > /tmp/lab/img/usr/lib/python3/dist-packages/test-audit.pth\npython3 -I -S audit_agent_framework.py /tmp/lab/img /tmp/lab/proj; echo \"exit: $?\"\n```\n\nThe test `.pth` file contains a harmless `import os`, and it isn't processed anyway because it isn't on the interpreter's paths. You should see two `CRITICAL` results (the requirements file and the `dist-info` folder), one `NEEDS REVIEW` (the `.pth` file) and exit code 1. Then rename the `.pth` file to `_virtualenv.pth`. It should drop to `INFO`, and if that is the only finding left, the exit code should become 0."
+        }
+      ],
+      "takeaways": [
+        "Don't start `python` or `pip` on a suspect host, because every interpreter start runs the `.pth` files. Isolate the host, analyze it from a clean machine with `python3 -I -S` against a disk or image mounted read-only, then rebuild it from a clean base.",
+        "Inventory every `.pth` file with lines starting with `import` across all `site-packages` directories, and compare their SHA-256 hashes against a baseline from your images. A familiar name is not enough to consider a file clean.",
+        "Rotate everything that was reachable: Azure credentials, Azure DevOps PATs and service connections, and GitHub Actions secrets. Then review your OIDC federated identities and grant `id-token: write` only to the jobs that need it.",
+        "Pin `agent-framework==1.26.0` or exclude 1.26.1 and 1.26.2 directly in your manifests and lockfiles, not only in your Dependabot configuration.",
+        "Set a cooldown, including for patch releases, and combine it with hashed lockfiles and lockfile-only installs in CI. Dependabot's cooldown doesn't cover manual `pip install` commands."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 2,
+          "title": "From the next Python startup to an OIDC token: what happens in a CI job",
+          "caption": "After installation, the job only has to start the interpreter again, even just to run pip: the site module executes the .pth file's import line, and the payload, running inside the job, tries to obtain a federated token. OIDC removes long-lived secrets from the runner, but it does not stop code that runs inside the job.",
+          "actors": [
+            {
+              "id": "job",
+              "label": "CI job (GitHub Actions)"
+            },
+            {
+              "id": "py",
+              "label": "Python interpreter"
+            },
+            {
+              "id": "site",
+              "label": "site module"
+            },
+            {
+              "id": "pth",
+              "label": "Payload (.pth import line)"
+            },
+            {
+              "id": "oidc",
+              "label": "OIDC provider"
+            }
+          ],
+          "messages": [
+            {
+              "from": "job",
+              "to": "py",
+              "kind": "call",
+              "label": "python -c / pytest / pip … (after installation)",
+              "caption": "Any later interpreter startup will do, including pip, which is itself a Python program. No import agent_framework is needed: the package just has to be installed."
+            },
+            {
+              "from": "py",
+              "to": "site",
+              "kind": "call",
+              "label": "import site (automatic, unless -S)",
+              "caption": "At startup the interpreter imports site, unless it is disabled with -S."
+            },
+            {
+              "from": "site",
+              "to": "site",
+              "kind": "call",
+              "label": "scans site-packages / dist-packages, reads every *.pth",
+              "caption": "Blank lines and lines starting with # are skipped. Lines starting with import followed by a space or tab are executed. All other lines are paths, added to sys.path if they exist."
+            },
+            {
+              "from": "site",
+              "to": "pth",
+              "kind": "call",
+              "label": "executes the line starting with \"import \"",
+              "caption": "It is real Python code, and it runs at every startup, whether or not the module is used."
+            },
+            {
+              "from": "pth",
+              "to": "pth",
+              "kind": "call",
+              "label": "collects Azure, Azure DevOps and GitHub Actions credentials",
+              "caption": "The payload runs with the same access as the job: anything the host and runner can reach is at risk, not just environment variables with SECRET in their name."
+            },
+            {
+              "from": "pth",
+              "to": "oidc",
+              "kind": "call",
+              "label": "tries to obtain an OIDC token",
+              "caption": "It succeeds if the job has id-token: write: that permission also applies to every Python process started in the job."
+            },
+            {
+              "from": "oidc",
+              "to": "pth",
+              "kind": "return",
+              "label": "short-lived federated token (if the job has id-token: write)",
+              "caption": "It doesn't last long, but while it is valid it grants access to the cloud resources that identity can reach."
+            }
+          ]
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "section": 8,
+          "title": "Minutes published before quarantine",
+          "caption": "The two malicious versions stayed available for 31 and 8 minutes. With the example's configuration, Dependabot waits 7 days (10,080 minutes) even for patches, so it would not have proposed either version before quarantine. The cooldown does not apply to manual pip installs, though.",
+          "series": [
+            {
+              "label": "agent-framework 1.26.1 (20:35 → 21:06 UTC)",
+              "value": 31
+            },
+            {
+              "label": "agent-framework 1.26.2 (21:08 → 21:16 UTC)",
+              "value": 8
+            }
+          ],
+          "unit": " min",
+          "source": "PyPI release timeline reported by StepSecurity (November 17, 2026): minutes between publication and quarantine for each version."
+        }
+      ],
+      "stage": {
+        "title": "agent-framework on PyPI: a .pth file that steals credentials",
+        "components": [
+          {
+            "id": "pypi",
+            "kind": "cloud",
+            "label": "PyPI",
+            "detail": "Python package registry",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "attacker",
+            "kind": "attacker",
+            "label": "Attacker",
+            "detail": "vector unconfirmed",
+            "x": 2,
+            "y": 0
+          },
+          {
+            "id": "runner",
+            "kind": "ci",
+            "label": "Runner / host",
+            "detail": "CI, dev, container",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "pth",
+            "kind": "file",
+            "label": ".pth file",
+            "detail": "in site-packages",
+            "x": 3,
+            "y": 1
+          },
+          {
+            "id": "cloud",
+            "kind": "cloud",
+            "label": "Azure / GitHub",
+            "detail": "credentials, OIDC tokens",
+            "x": 4,
+            "y": 1
+          },
+          {
+            "id": "dependabot",
+            "kind": "shield",
+            "label": "Dependabot",
+            "detail": "cooldown + ignore",
+            "x": 0,
+            "y": 2
+          },
+          {
+            "id": "repo",
+            "kind": "repo",
+            "label": "Project repo",
+            "detail": "lockfile, requirements",
+            "x": 1,
+            "y": 2
+          },
+          {
+            "id": "audit",
+            "kind": "terminal",
+            "label": "Clean machine",
+            "detail": "python3 -I -S",
+            "x": 3,
+            "y": 2
+          }
+        ],
+        "links": [
+          {
+            "id": "l_pub",
+            "from": "attacker",
+            "to": "pypi",
+            "label": "publishes release"
+          },
+          {
+            "id": "l_install",
+            "from": "pypi",
+            "to": "runner",
+            "label": "pip install"
+          },
+          {
+            "id": "l_start",
+            "from": "runner",
+            "to": "pth",
+            "label": "Python startup"
+          },
+          {
+            "id": "l_token",
+            "from": "pth",
+            "to": "cloud",
+            "label": "requests tokens"
+          },
+          {
+            "id": "l_exfil",
+            "from": "pth",
+            "to": "attacker",
+            "label": "exfiltration"
+          },
+          {
+            "id": "l_dep_watch",
+            "from": "pypi",
+            "to": "dependabot",
+            "label": "new versions"
+          },
+          {
+            "id": "l_dep_pr",
+            "from": "dependabot",
+            "to": "repo",
+            "label": "PR"
+          },
+          {
+            "id": "l_lock",
+            "from": "repo",
+            "to": "runner",
+            "label": "installs from lockfile"
+          },
+          {
+            "id": "l_audit_lock",
+            "from": "audit",
+            "to": "repo",
+            "label": "searches versions"
+          },
+          {
+            "id": "l_audit_disk",
+            "from": "audit",
+            "to": "runner",
+            "label": "mounted disk"
+          },
+          {
+            "id": "l_audit_pth",
+            "from": "audit",
+            "to": "pth",
+            "label": "reads .pth"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "On November 17, 2026, agent-framework 1.26.1 (20:35 UTC) and 1.26.2 (21:08 UTC) were published on PyPI, both containing credential-stealing code. The malicious code is only in the published wheel, not in the source on GitHub.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "runner",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "cloud",
+                "status": "idle"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_pub",
+                "kind": "attack",
+                "label": "1.26.1 and 1.26.2"
+              },
+              {
+                "link": "l_install",
+                "kind": "data",
+                "label": "1.26.1 / 1.26.2"
+              }
+            ],
+            "badges": [
+              {
+                "on": "attacker",
+                "text": "publishing credential? (hypothesis)",
+                "tone": "warn"
+              },
+              {
+                "on": "pypi",
+                "text": "1.26.1: 20:35 → quarantined 21:06",
+                "tone": "danger"
+              },
+              {
+                "on": "pypi",
+                "text": "1.26.2: 21:08 → quarantined 21:16",
+                "tone": "danger"
+              },
+              {
+                "on": "pypi",
+                "text": "wheel ≠ GitHub source",
+                "tone": "warn"
+              },
+              {
+                "on": "pypi",
+                "text": "last known clean: 1.26.0",
+                "tone": "ok"
+              },
+              {
+                "on": "runner",
+                "text": "highly privileged identity",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "On every startup the interpreter imports the site module (unless -S is used), which reads the .pth files in site-packages and executes every line that starts with import followed by a space or tab. agent_framework never has to be imported: being installed is enough.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "idle"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_start",
+                "kind": "request",
+                "label": "site reads .pth files"
+              }
+            ],
+            "badges": [
+              {
+                "on": "runner",
+                "text": "scripts, python -c, tests, pip",
+                "tone": "info"
+              },
+              {
+                "on": "runner",
+                "text": "even pip uninstall",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "\"import …\" line = executed",
+                "tone": "danger"
+              },
+              {
+                "on": "pth",
+                "text": "other lines → sys.path",
+                "tone": "info"
+              },
+              {
+                "on": "pth",
+                "text": "# and blank lines: ignored",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "The payload collects Azure, Azure DevOps and GitHub Actions credentials and tries to obtain OIDC tokens: if the job can request them, so can the .pth running inside the job.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "danger"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_start",
+                "kind": "request",
+                "label": "interpreter startup"
+              },
+              {
+                "link": "l_token",
+                "kind": "attack",
+                "label": "OIDC token request"
+              },
+              {
+                "link": "l_token",
+                "kind": "response",
+                "label": "token (if allowed)",
+                "reverse": true
+              },
+              {
+                "link": "l_exfil",
+                "kind": "leak",
+                "label": "Azure, ADO, GHA, OIDC"
+              }
+            ],
+            "badges": [
+              {
+                "on": "runner",
+                "text": "job with id-token: write",
+                "tone": "warn"
+              },
+              {
+                "on": "runner",
+                "text": "everything reachable is compromised",
+                "tone": "danger"
+              },
+              {
+                "on": "cloud",
+                "text": "short-lived but valid token",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Even pip --version executes .pth files. Look for 1.26.1 and 1.26.2; if found, isolate the host before running python or pip again, then rebuild it. Next: pin to 1.26.0, rotate credentials, hunt for unexpected .pth files and add a cooldown.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "runner",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "busy"
+              },
+              {
+                "id": "dependabot",
+                "status": "active"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_start",
+                "kind": "blocked",
+                "label": "no python / pip"
+              },
+              {
+                "link": "l_exfil",
+                "kind": "blocked",
+                "label": "host isolated"
+              },
+              {
+                "link": "l_audit_lock",
+                "kind": "request",
+                "label": "find 1.26.1 / 1.26.2"
+              },
+              {
+                "link": "l_audit_disk",
+                "kind": "request",
+                "label": "images, runners"
+              },
+              {
+                "link": "l_audit_pth",
+                "kind": "request",
+                "label": "unexpected .pth files"
+              }
+            ],
+            "badges": [
+              {
+                "on": "runner",
+                "text": "isolate and rebuild, don't clean",
+                "tone": "danger"
+              },
+              {
+                "on": "repo",
+                "text": "pin to 1.26.0",
+                "tone": "ok"
+              },
+              {
+                "on": "cloud",
+                "text": "rotate everything, OIDC included",
+                "tone": "warn"
+              },
+              {
+                "on": "dependabot",
+                "text": "cooldown",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "reads, doesn't execute",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "The audit runs with a clean machine's interpreter against a mounted disk or image, never with the suspect image's Python: -S skips importing site, so no .pth is executed; -I ignores PYTHON* variables, the script's directory and the user site-packages.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "idle"
+              },
+              {
+                "id": "audit",
+                "status": "safe"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_audit_disk",
+                "kind": "data",
+                "label": "mounted, ideally read-only",
+                "reverse": true
+              },
+              {
+                "link": "l_audit_pth",
+                "kind": "data",
+                "label": "read, not executed",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "-S: no site",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "-I: no PYTHON*, no script dir",
+                "tone": "ok"
+              },
+              {
+                "on": "audit",
+                "text": "exit 0 = nothing, 1 = needs checking",
+                "tone": "info"
+              },
+              {
+                "on": "runner",
+                "text": "suspect image: never its Python",
+                "tone": "danger"
+              },
+              {
+                "on": "runner",
+                "text": "docker create: entrypoint not run",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "caption": "Four regexes look only for the agent-framework meta-package at 1.26.1 or 1.26.2: RE_REQ in requirements and constraints files, RE_TOML and RE_PIPFILE in lockfiles, RE_DIST in installed .dist-info folders.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "danger"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "danger"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_audit_lock",
+                "kind": "request",
+                "label": "RE_REQ, RE_TOML, RE_PIPFILE"
+              },
+              {
+                "link": "l_audit_disk",
+                "kind": "request",
+                "label": "RE_DIST"
+              }
+            ],
+            "badges": [
+              {
+                "on": "repo",
+                "text": "agent-framework==1.26.1 → CRITICAL",
+                "tone": "danger"
+              },
+              {
+                "on": "repo",
+                "text": "[extra]==1.26.1: not detected",
+                "tone": "warn"
+              },
+              {
+                "on": "runner",
+                "text": "dist-info 1.26.1 → CRITICAL",
+                "tone": "danger"
+              },
+              {
+                "on": "audit",
+                "text": "meta-package only, not -core",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "check_pth reads the .pth as text and flags lines that start with import followed by a space or tab, the same rule site uses. Path-only .pth files aren't flagged; common names drop to INFO but stay in the report.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "idle"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_audit_pth",
+                "kind": "data",
+                "label": "read_text, max 20 MB",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "pth",
+                "text": "import lines → NEEDS REVIEW",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "common names, __editable__* → INFO",
+                "tone": "info"
+              },
+              {
+                "on": "pth",
+                "text": "sha256 → baseline comparison",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "preview with !r (repr)",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "scan walks the image with os.walk without following symlinks, skips EXCLUDED_DIRS and checks .pth files only under site-packages or dist-packages. main sorts the findings by severity.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "runner",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "danger"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_audit_disk",
+                "kind": "request",
+                "label": "os.walk followlinks=False"
+              },
+              {
+                "link": "l_audit_pth",
+                "kind": "request",
+                "label": "only if in_site"
+              },
+              {
+                "link": "l_audit_lock",
+                "kind": "request",
+                "label": "LOCKFILES, requirements*"
+              }
+            ],
+            "badges": [
+              {
+                "on": "runner",
+                "text": "skips proc, sys, .git, node_modules",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "CRITICAL > NEEDS REVIEW > INFO",
+                "tone": "info"
+              },
+              {
+                "on": "audit",
+                "text": "exit 1 only if non-INFO",
+                "tone": "warn"
+              },
+              {
+                "on": "audit",
+                "text": "no arguments: never on suspect host",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "Dependabot proposes a new version only after the cooldown and excludes 1.26.1 and 1.26.2. It doesn't cover manual pip installs: you also need pins in the manifests and CI installs only from hash-locked lockfiles.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "active"
+              },
+              {
+                "id": "runner",
+                "status": "safe"
+              },
+              {
+                "id": "pth",
+                "status": "dim"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "safe"
+              },
+              {
+                "id": "repo",
+                "status": "safe"
+              },
+              {
+                "id": "audit",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_dep_watch",
+                "kind": "data",
+                "label": "new release"
+              },
+              {
+                "link": "l_dep_pr",
+                "kind": "request",
+                "label": "PR after cooldown"
+              },
+              {
+                "link": "l_lock",
+                "kind": "data",
+                "label": "pip install --require-hashes"
+              }
+            ],
+            "badges": [
+              {
+                "on": "dependabot",
+                "text": "default/minor/patch 7 days, major 14",
+                "tone": "ok"
+              },
+              {
+                "on": "dependabot",
+                "text": "ignore 1.26.1, 1.26.2",
+                "tone": "ok"
+              },
+              {
+                "on": "repo",
+                "text": "pin ==1.26.0 or !=1.26.1,!=1.26.2",
+                "tone": "ok"
+              },
+              {
+                "on": "repo",
+                "text": "supply-chain-review label",
+                "tone": "info"
+              },
+              {
+                "on": "runner",
+                "text": "manual pip install: not covered",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "In the lab, a fake tree (requirements in proj, dist-info and .pth in img) yields two CRITICAL findings, one NEEDS REVIEW and exit 1. \"No findings\" doesn't prove the host is clean.",
+            "status": [
+              {
+                "id": "attacker",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "runner",
+                "status": "active"
+              },
+              {
+                "id": "pth",
+                "status": "active"
+              },
+              {
+                "id": "cloud",
+                "status": "dim"
+              },
+              {
+                "id": "dependabot",
+                "status": "idle"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "audit",
+                "status": "active"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l_audit_lock",
+                "kind": "request",
+                "label": "/tmp/lab/proj"
+              },
+              {
+                "link": "l_audit_disk",
+                "kind": "request",
+                "label": "/tmp/lab/img"
+              },
+              {
+                "link": "l_audit_pth",
+                "kind": "data",
+                "label": "test-audit.pth",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "audit",
+                "text": "2 CRITICAL, 1 NEEDS REVIEW → exit 1",
+                "tone": "warn"
+              },
+              {
+                "on": "pth",
+                "text": "import os: harmless, not executed",
+                "tone": "info"
+              },
+              {
+                "on": "pth",
+                "text": "→ _virtualenv.pth: INFO (alone: exit 0)",
+                "tone": "info"
+              },
+              {
+                "on": "repo",
+                "text": "hashes and cooldown: both needed",
+                "tone": "info"
+              },
+              {
+                "on": "pypi",
+                "text": "uv exclude-newer, Trusted Publishers",
+                "tone": "ok"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
