@@ -213,7 +213,7 @@ export function Diagram({ stage, stateIndex, className }: { stage: Stage; stateI
     );
     if (at) tags.push({ key: `f${i}`, x: at[0], y: at[1], text: f.label, color: FLOW_COLOR[f.kind] });
   }
-  const order = [...stage.components].sort((a, b) => a.x + a.y - (b.x + b.y));
+  const order = stage.components.toSorted((a, b) => a.x + a.y - (b.x + b.y));
 
   return (
     <svg ref={svg} viewBox={view} className={`iso ${className ?? ""}`} role="img" aria-label={`${stage.title}: ${state.caption}`}>

@@ -34,7 +34,7 @@ export function StagePanel({
   const auto: "diagram" | "code" = !stage ? "code" : !files.length ? "diagram" : ref ? "code" : "diagram";
   // a view picked by hand holds until the reader reaches another section
   const view = manual && manual.at === current ? manual.view : auto;
-  const lastCode = ref ?? [...refs].reverse().find((r) => r.section <= current) ?? refs[0] ?? null;
+  const lastCode = ref ?? refs.findLast((r) => r.section <= current) ?? refs[0] ?? null;
 
   return (
     <div className="stage">
