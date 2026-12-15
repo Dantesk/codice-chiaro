@@ -9,36 +9,48 @@ import { ICON_TOP, IsoIcon, P, type Look } from "./iso";
 const CELL = 215;
 const grid = (x: number, y: number): [number, number] => P(x * CELL, y * CELL);
 
+/* Mid tones that read on paper and on the dark page: slate, sage, stone, clay, ochre; green is the accent. */
+const SLATE = "#6f7d89";
+const GRAPHITE = "#5a636b";
+const SAGE = "#5f8a78";
+const TEAL = "#4d7d8a";
+const STONE = "#8c8473";
+const CLAY = "#a5604a";
+const OCHRE = "#c0913a";
+const GREEN = "#2f9469";
+const RED = "#c04f3d";
 const BASE: Record<string, string> = {
-  server: "#3d4670",
-  api: "#4b3fb8",
-  database: "#5b4bd8",
-  cache: "#3f6db8",
-  queue: "#3d5a8a",
-  app: "#3a3f5c",
-  browser: "#3a3f5c",
-  phone: "#2c3150",
-  cloud: "#4a5a86",
-  gateway: "#355b78",
-  firewall: "#8a4a3a",
-  user: "#4f5f8f",
-  attacker: "#b73650",
-  agent: "#5a48d6",
-  terminal: "#2c3150",
-  file: "#6d5dfc",
-  package: "#6d5dfc",
-  repo: "#3a4766",
-  lock: "#6f7894",
-  key: "#e6b84a",
-  shield: "#159a72",
-  secret: "#4a4f6e",
-  vm: "#3d4670",
-  container: "#1f7f9e",
-  ci: "#3a4766",
+  server: SLATE,
+  api: SAGE,
+  database: TEAL,
+  cache: "#6a8d9c",
+  queue: STONE,
+  app: GRAPHITE,
+  browser: GRAPHITE,
+  phone: GRAPHITE,
+  cloud: "#9aa4ab",
+  gateway: "#6c877b",
+  firewall: CLAY,
+  user: "#7e8c98",
+  attacker: RED,
+  agent: GREEN,
+  terminal: GRAPHITE,
+  file: TEAL,
+  package: SAGE,
+  repo: "#66707a",
+  lock: "#848a90",
+  key: OCHRE,
+  shield: GREEN,
+  secret: GRAPHITE,
+  vm: SLATE,
+  container: TEAL,
+  ci: "#66707a",
 };
-const STATUS_COLOR: Partial<Record<StageStatus, string>> = { danger: "#d6455e", safe: "#1fa87a", ok: "#1f9e8a" };
-const FLOW_COLOR: Record<FlowKind, string> = { request: "#22d3ee", data: "#22d3ee", response: "#a99cff", attack: "#ff5c7a", blocked: "#ff5c7a", leak: "#fbbf24" };
-const TONE: Record<string, string> = { info: "#22d3ee", ok: "#34d399", danger: "#ff5c7a", warn: "#fbbf24" };
+const STATUS_COLOR: Partial<Record<StageStatus, string>> = { danger: RED, safe: GREEN, ok: "#3f8a7a" };
+const FLOW_COLOR: Record<FlowKind, string> = { request: GREEN, data: GREEN, response: "#6b7f99", attack: RED, blocked: RED, leak: OCHRE };
+const TONE: Record<string, string> = { info: "#4f7f9e", ok: GREEN, danger: RED, warn: OCHRE };
+/* lights and screen accents on the drawings */
+const GLOW = { normal: "#4fbf90", danger: "#e07a66", safe: "#6fd69a" };
 
 type Pt = [number, number];
 
@@ -82,12 +94,12 @@ function Tag({ x, y, text, color, sub, strong }: { x: number; y: number; text: s
   const [w, h] = tagSize(text, sub);
   return (
     <g transform={`translate(${x},${y})`} className="iso-tag">
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={9} fill="rgba(8,10,20,0.92)" stroke={color} strokeOpacity={strong ? 0.9 : 0.4} />
-      <text y={sub ? -4 : 6} textAnchor="middle" fontSize={18} fontWeight={600} fill="#fff">
+      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={3} stroke={color} strokeWidth={strong ? 1.6 : 1} className={strong ? "strong" : undefined} />
+      <text y={sub ? -4 : 6} textAnchor="middle" fontSize={18} fontWeight={600}>
         {text}
       </text>
       {sub && (
-        <text y={16} textAnchor="middle" fontSize={14} fill="#8b93b0">
+        <text y={16} textAnchor="middle" fontSize={14} className="sub">
           {sub}
         </text>
       )}
@@ -218,17 +230,17 @@ export function Diagram({ stage, stateIndex, className }: { stage: Stage; stateI
   return (
     <svg ref={svg} viewBox={view} className={`iso ${className ?? ""}`} role="img" aria-label={`${stage.title}: ${state.caption}`}>
       {/* ground grid */}
-      <g opacity={0.5}>
+      <g>
         {stage.components.map((c) => {
           const [x, y] = grid(c.x, c.y);
           const d = [P(-60, -60), P(60, -60), P(60, 60), P(-60, 60)].map(([a, b]) => `${(x + a).toFixed(1)},${(y + b).toFixed(1)}`).join(" ");
-          return <polygon key={c.id} points={d} fill="rgba(109,93,252,0.05)" stroke="rgba(160,170,255,0.12)" />;
+          return <polygon key={c.id} points={d} className="iso-ground" />;
         })}
       </g>
 
       {/* links: idle tracks, then the active ones */}
       {stage.links.map((l) => (
-        <path key={l.id} d={pathD(routes.get(l.id)!)} fill="none" stroke={activeLinks.has(l.id) ? "rgba(160,170,255,0.35)" : "rgba(160,170,255,0.18)"} strokeWidth={activeLinks.has(l.id) ? 4 : 3} strokeLinejoin="round" />
+        <path key={l.id} d={pathD(routes.get(l.id)!)} fill="none" className={activeLinks.has(l.id) ? "iso-track on" : "iso-track"} strokeWidth={activeLinks.has(l.id) ? 4 : 3} strokeLinejoin="round" />
       ))}
       {flows.map((f, i) => {
         const r = routes.get(f.link)!;
@@ -250,7 +262,7 @@ export function Diagram({ stage, stateIndex, className }: { stage: Stage; stateI
             ))}
             {blocked && (
               <g transform={`translate(${stop[0]},${stop[1] - 10})`}>
-                <path d="M0,-22 L14,-17 Q14,-2 0,6 Q-14,-2 -14,-17 Z" fill="#1fa87a" stroke="#fff" strokeOpacity={0.6} />
+                <path d="M0,-22 L14,-17 Q14,-2 0,6 Q-14,-2 -14,-17 Z" fill={GREEN} stroke="#fff" strokeOpacity={0.7} />
                 <path d="M-5,-9 L5,1 M5,-9 L-5,1" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" />
               </g>
             )}
@@ -262,15 +274,15 @@ export function Diagram({ stage, stateIndex, className }: { stage: Stage; stateI
       {order.map((c) => {
         const [x, y] = grid(c.x, c.y);
         const st = status.get(c.id) ?? "idle";
-        const base = STATUS_COLOR[st] ?? BASE[c.kind] ?? "#3d4670";
-        const look: Look = { c: base, glow: st === "danger" ? "#ff5c7a" : st === "safe" ? "#34d399" : "#22d3ee" };
-        const ring = st === "active" || st === "busy" ? "#22d3ee" : st === "danger" ? "#ff5c7a" : st === "safe" ? "#34d399" : null;
+        const base = STATUS_COLOR[st] ?? BASE[c.kind] ?? SLATE;
+        const look: Look = { c: base, glow: st === "danger" ? GLOW.danger : st === "safe" ? GLOW.safe : GLOW.normal };
+        const ring = st === "active" || st === "busy" ? GREEN : st === "danger" ? RED : st === "safe" ? GREEN : null;
         return (
           <g key={c.id} transform={`translate(${x.toFixed(1)},${y.toFixed(1)})`} className={`iso-node ${st}`} opacity={st === "dim" ? 0.35 : 1}>
-            <ellipse cx={0} cy={6} rx={46} ry={23} fill="rgba(0,0,0,0.35)" />
+            <ellipse cx={0} cy={6} rx={46} ry={23} className="iso-shadow" />
             {ring && <ellipse cx={0} cy={4} rx={54} ry={27} fill="none" stroke={ring} strokeWidth={2.5} className={st === "busy" ? "iso-busy" : "iso-ring"} />}
             <IsoIcon kind={c.kind} look={look} />
-            <Tag x={0} y={52} text={c.label} sub={detail(c.detail)} color={ring ?? "#a0aaff"} strong={Boolean(ring)} />
+            <Tag x={0} y={52} text={c.label} sub={detail(c.detail)} color={ring ?? "#8a8f94"} strong={Boolean(ring)} />
           </g>
         );
       })}

@@ -7,11 +7,14 @@ export function langOf(filename: string, declared?: string) {
   return (declared || EXT[ext] || ext || "text").toLowerCase();
 }
 
+/* both themes in one pass: each token carries --shiki-light and --shiki-dark, the CSS picks one (see .shiki) */
+const THEMES = { themes: { light: "github-light", dark: "github-dark-default" }, defaultColor: false } as const;
+
 /** Shiki HTML (one <span class="line"> per line), with a plain-text fallback for unknown languages. */
 export async function highlight(code: string, lang: string): Promise<string> {
   try {
-    return await codeToHtml(code, { lang, theme: "github-dark-default" });
+    return await codeToHtml(code, { lang, ...THEMES });
   } catch {
-    return codeToHtml(code, { lang: "text", theme: "github-dark-default" });
+    return codeToHtml(code, { lang: "text", ...THEMES });
   }
 }

@@ -2,11 +2,11 @@
 
 /*
  * Codice Chiaro: a technical journal. Paper and ink, one accent (the green of the logo), serif for reading,
- * sans for the interface, mono for code. The page follows the system theme; diagrams and code sit on dark
- * plates in both themes (they are screens inside the page).
+ * sans for the interface, mono for code. Everything follows the page theme (system, or the nav button):
+ * diagrams use mid tones that read on both, code carries both Shiki themes.
  *
- * Every colour is a token: light values on :root, dark values for the dark theme and for the plates (no
- * light-dark(): the CSS build turns it into variables resolved once on :root, so the plates would not flip).
+ * Every colour is a token: light values on :root, dark values for the dark theme (no light-dark(): the CSS build
+ * turns it into variables resolved once on :root).
  */
 :root {
   color-scheme: light dark;
@@ -23,8 +23,9 @@
   --good: #17703f;
   --bad: #b1261b;
   --warn: #87590a;
-  --plate: #111214;
-  --plate-2: #191a1d;
+  --code-bg: #fbfaf6;
+  --iso-edge: rgb(26 25 22 / 0.35);
+  --hl: rgb(13 102 70 / 0.07);
 
   --wrap: 72rem;
   --measure: 40rem;
@@ -49,6 +50,9 @@
     --good: #6fd69a;
     --bad: #f28b7f;
     --warn: #e9b650;
+    --code-bg: #111213;
+    --iso-edge: rgb(255 255 255 / 0.16);
+    --hl: rgb(98 212 162 / 0.07);
   }
 }
 :root[data-theme="dark"] {
@@ -66,6 +70,9 @@
   --good: #6fd69a;
   --bad: #f28b7f;
   --warn: #e9b650;
+  --code-bg: #111213;
+  --iso-edge: rgb(255 255 255 / 0.16);
+  --hl: rgb(98 212 162 / 0.07);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -117,15 +124,7 @@ summary {
   color: var(--paper);
 }
 
-/* the dark plates: diagrams, code, figures. Same look in both themes. */
-.guided,
-.snippet,
-.fig,
-.stage-diagram,
-.stage-inline,
-.stage-tabs,
-.prose pre,
-.tree,
+/* the 404 terminal: dark in both themes */
 .nf-term {
   color-scheme: dark;
   --paper: #161615;
@@ -141,10 +140,47 @@ summary {
   --good: #6fd69a;
   --bad: #f28b7f;
   --warn: #e9b650;
-  background: var(--plate);
+  --code-bg: #111213;
+  --iso-edge: rgb(255 255 255 / 0.16);
+  --hl: rgb(98 212 162 / 0.07);
+  background: #111213;
   color: var(--text);
   border: 1px solid #2a2b2f;
   border-radius: 6px;
+}
+
+/* panels next to the text (diagram, views, code) and code blocks: on the page, framed by a rule */
+.guided,
+.snippet,
+.fig,
+.stage-diagram,
+.stage-inline,
+.prose pre,
+.tree {
+  background: var(--paper);
+  border: 1px solid var(--rule-2);
+  border-radius: 4px;
+}
+.guided,
+.snippet,
+.prose pre,
+.tree {
+  background: var(--code-bg);
+}
+/* code colours from Shiki: both themes are in the HTML, the page theme picks one */
+.shiki,
+.shiki span {
+  color: var(--shiki-light);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .shiki,
+  :root:not([data-theme="light"]) .shiki span {
+    color: var(--shiki-dark);
+  }
+}
+:root[data-theme="dark"] .shiki,
+:root[data-theme="dark"] .shiki span {
+  color: var(--shiki-dark);
 }
 
 /* ---------- header ---------- */
@@ -1342,24 +1378,27 @@ summary {
 }
 .guided-tabs {
   display: flex;
-  gap: 2px;
-  padding: 0.35rem;
+  gap: 1rem;
+  padding: 0 0.9rem;
   overflow-x: auto;
   border-bottom: 1px solid var(--rule);
-  background: var(--plate-2);
+  background: var(--paper);
 }
 .guided-tabs button {
-  padding: 0.35rem 0.6rem;
-  border-radius: 3px;
+  padding: 0.5rem 0;
+  margin-bottom: -1px;
   font-family: var(--mono);
   font-size: 0.75rem;
   color: var(--muted);
   white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.guided-tabs button:hover {
+  color: var(--ink);
 }
 .guided-tabs button.on {
-  background: var(--plate);
   color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  border-bottom-color: var(--accent);
 }
 .guided-bar {
   display: flex;
@@ -1395,7 +1434,7 @@ summary {
   font-size: 0.8125rem;
   line-height: 1.45;
   color: var(--text);
-  background: var(--plate-2);
+  background: var(--paper);
 }
 .guided-body {
   position: relative;
@@ -1432,13 +1471,14 @@ summary {
   width: 3.2em;
   margin-right: 0.75rem;
   text-align: right;
-  color: #55585f;
+  color: var(--dim);
+  opacity: 0.7;
 }
 .guided-body[data-dim="1"] .line:not(.hl) {
   opacity: 0.4;
 }
 .guided-body .line.hl {
-  background: rgb(98 212 162 / 0.08);
+  background: var(--hl);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .snippet {
@@ -1590,8 +1630,8 @@ summary {
   white-space: nowrap;
   padding: 0.25rem 0.55rem;
   border-radius: 3px;
-  background: rgb(17 18 20 / 0.9);
-  border: 1px solid rgb(255 255 255 / 0.18);
+  background: var(--paper);
+  border: 1px solid var(--rule-2);
   font-family: var(--sans);
   font-size: 0.75rem;
   color: var(--ink);
@@ -1647,7 +1687,7 @@ summary {
   stroke-dasharray: 4 6;
 }
 .seq-actor {
-  fill: var(--plate-2);
+  fill: var(--paper-2);
   stroke: var(--rule-2);
 }
 .seq-actor-label {
@@ -1666,9 +1706,9 @@ summary {
 .seq-msg text {
   font-size: 13px;
   transition: fill 0.4s;
-  /* a halo in the plate colour keeps labels readable over the lifelines */
+  /* a halo in the page colour keeps labels readable over the lifelines */
   paint-order: stroke;
-  stroke: var(--plate);
+  stroke: var(--paper);
   stroke-width: 4px;
   stroke-linejoin: round;
 }
@@ -1735,7 +1775,7 @@ summary {
 }
 .bar-track {
   height: 0.75rem;
-  background: var(--plate-2);
+  background: var(--paper-2);
   overflow: hidden;
 }
 .bar-fill {
@@ -1766,7 +1806,7 @@ summary {
   transition: stroke-dashoffset 1.4s ease;
 }
 .chart-dot {
-  fill: var(--plate);
+  fill: var(--paper);
   stroke: var(--accent);
   stroke-width: 2;
 }
@@ -1791,25 +1831,24 @@ summary {
 }
 .stage-tabs {
   display: flex;
-  gap: 2px;
-  margin-bottom: 0.5rem;
-  padding: 3px;
-  background: var(--plate-2);
+  gap: 1.25rem;
+  margin-bottom: 0.6rem;
+  border-bottom: 1px solid var(--rule-2);
 }
 .stage-tabs button {
-  flex: 1;
-  padding: 0.35rem 0.6rem;
-  border-radius: 3px;
-  font-size: 0.8125rem;
+  padding: 0.4rem 0 0.5rem;
+  margin-bottom: -1px;
+  font-size: 0.875rem;
   color: var(--muted);
+  border-bottom: 2px solid transparent;
 }
 .stage-tabs button:hover {
   color: var(--ink);
 }
 .stage-tabs button.on {
-  background: var(--plate);
   color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
 }
 .stage-diagram {
   display: flex;
@@ -1831,6 +1870,43 @@ summary {
   max-height: 62vh;
   padding: 0.6rem 0.4rem 0;
   font-family: var(--sans);
+}
+/* the parts of the drawing that follow the page */
+.iso-face {
+  stroke: var(--iso-edge);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.iso-screen {
+  fill: #1d2023;
+}
+.iso-ground {
+  fill: var(--paper-2);
+  stroke: var(--rule);
+}
+.iso-track {
+  stroke: var(--rule-2);
+}
+.iso-track.on {
+  stroke: var(--muted);
+  stroke-opacity: 0.6;
+}
+.iso-shadow {
+  fill: var(--ink);
+  opacity: 0.12;
+}
+.iso-tag rect {
+  fill: var(--paper);
+  stroke-opacity: 0.55;
+}
+.iso-tag rect.strong {
+  stroke-opacity: 1;
+}
+.iso-tag text {
+  fill: var(--ink);
+}
+.iso-tag text.sub {
+  fill: var(--muted);
 }
 .stage-caption {
   padding: 0.6rem 0.9rem 0.9rem;
@@ -2090,9 +2166,6 @@ summary {
   border-radius: 50%;
   background: var(--accent);
   border: 2px solid var(--paper);
-}
-.stage-diagram .vw-timeline li::before {
-  border-color: var(--plate);
 }
 .vw-timeline b {
   font-size: 0.8125rem;
