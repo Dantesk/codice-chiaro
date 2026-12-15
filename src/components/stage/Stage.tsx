@@ -2,53 +2,69 @@
 
 import { useMemo, useState } from "react";
 import { useReadingSection } from "@/lib/reading";
-import type { Stage as StageData } from "@/lib/content";
+import type { SectionView as ViewData, Stage as StageData } from "@/lib/content";
 import { GuidedCode, type CodeFile, type CodeRef } from "../GuidedCode";
 import { Diagram } from "./Diagram";
+import { SectionView, type ViewLabels } from "./SectionView";
+
+type Mode = "diagram" | "view" | "code";
 
 /**
- * The stage next to the text: it follows the reading. On narrative sections it shows the isometric diagram in the
- * state of that section; on sections about code it shows the code with the lines being explained.
+ * The stage next to the text: it follows the reading. Each section gets the view that fits its content: its own
+ * view when it has one (tiers, comparison, decision, timeline…), the code with the lines being explained on
+ * sections about code, otherwise the isometric diagram in the state of that section.
  */
 export function StagePanel({
   stage,
+  views,
   sections,
   files,
   refs,
   labels,
 }: {
   stage: StageData | null;
+  views: ViewData[];
   sections: number;
   files: CodeFile[];
   refs: CodeRef[];
-  labels: { diagram: string; code: string; copy: string; copied: string; lines: string };
+  labels: { diagram: string; code: string; copy: string; copied: string; lines: string; view: ViewLabels & Record<ViewData["kind"] | "tab", string> };
 }) {
   // same reading position as the reading bar (one shared computation)
   const ids = useMemo(() => Array.from({ length: sections }, (_, i) => `s-${i}`), [sections]);
   const current = useReadingSection(ids);
-  const [manual, setManual] = useState<{ view: "diagram" | "code"; at: number } | null>(null);
+  const [manual, setManual] = useState<{ view: Mode; at: number } | null>(null);
 
   const ref = refs.find((r) => r.section === current) ?? null;
+  const sectionView = views.find((v) => v.section === current) ?? null;
   // the diagram state of a section is the last one defined at or before it
   const stateIndex = stage ? Math.max(0, stage.states.reduce((k, s, i) => (s.section <= current ? i : k), 0)) : 0;
-  const auto: "diagram" | "code" = !stage ? "code" : !files.length ? "diagram" : ref ? "code" : "diagram";
+  const available: Mode[] = [...(stage ? (["diagram"] as const) : []), ...(sectionView ? (["view"] as const) : []), ...(files.length ? (["code"] as const) : [])];
+  const auto: Mode = sectionView ? "view" : ref || !stage ? (files.length ? "code" : "diagram") : "diagram";
   // a view picked by hand holds until the reader reaches another section
-  const view = manual && manual.at === current ? manual.view : auto;
+  const mode = manual && manual.at === current && available.includes(manual.view) ? manual.view : auto;
   const lastCode = ref ?? refs.findLast((r) => r.section <= current) ?? refs[0] ?? null;
+  const tabLabel: Record<Mode, string> = {
+    diagram: `◇ ${labels.diagram}`,
+    view: `▤ ${sectionView ? labels.view[sectionView.kind] : labels.view.tab}`,
+    code: `</> ${labels.code}`,
+  };
 
   return (
     <div className="stage">
-      {stage && files.length > 0 && (
+      {available.length > 1 && (
         <div className="stage-tabs" role="tablist">
-          <button role="tab" aria-selected={view === "diagram"} className={view === "diagram" ? "on" : ""} onClick={() => setManual({ view: "diagram", at: current })}>
-            ◇ {labels.diagram}
-          </button>
-          <button role="tab" aria-selected={view === "code"} className={view === "code" ? "on" : ""} onClick={() => setManual({ view: "code", at: current })}>
-            {"</>"} {labels.code}
-          </button>
+          {available.map((m) => (
+            <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => setManual({ view: m, at: current })}>
+              {tabLabel[m]}
+            </button>
+          ))}
         </div>
       )}
-      {view === "diagram" && stage ? (
+      {mode === "view" && sectionView ? (
+        <div className="stage-diagram stage-view" aria-live="polite">
+          <SectionView view={sectionView} labels={labels.view} />
+        </div>
+      ) : mode === "diagram" && stage ? (
         <div className="stage-diagram">
           <p className="stage-title">{stage.title}</p>
           <Diagram stage={stage} stateIndex={stateIndex} />
@@ -62,7 +78,7 @@ export function StagePanel({
           </div>
         </div>
       ) : (
-        <GuidedCode files={files} active={view === "code" ? lastCode : null} labels={labels} />
+        <GuidedCode files={files} active={mode === "code" ? lastCode : null} labels={labels} />
       )}
     </div>
   );

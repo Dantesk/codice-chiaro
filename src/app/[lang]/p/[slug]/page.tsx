@@ -7,6 +7,7 @@ import { ArticleCard } from "@/components/ArticleCard";
 import { type CodeFile, type CodeRef } from "@/components/GuidedCode";
 import { StagePanel } from "@/components/stage/Stage";
 import { Diagram } from "@/components/stage/Diagram";
+import { SectionView } from "@/components/stage/SectionView";
 import { Figure } from "@/components/figures/Figure";
 import { ReadingBar } from "@/components/ReadingBar";
 import { allPosts, getPost, isLang, LANGS, toMeta } from "@/lib/content";
@@ -39,6 +40,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
   // the isometric stage explains the mechanism; sequence diagrams and charts stay inline
   const figures = (a.figures ?? []).map((fig, n) => ({ fig, n }));
   const stage = a.stage ?? null;
+  const views = a.views ?? [];
   const refs: CodeRef[] = a.sections.flatMap((s, i) => (s.code ? [{ section: i, ...s.code }] : []));
   // snippets for small screens, where the sticky panel does not fit next to the text
   const snippets = await Promise.all(
@@ -152,7 +154,11 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
                 </a>
               </h2>
               <div className="prose" dangerouslySetInnerHTML={{ __html: mdToHtml(s.body) }} />
-              {stage && stage.states.some((st) => st.section === i) && (
+              {views.some((v) => v.section === i) ? (
+                <figure className="stage-inline">
+                  <SectionView view={views.find((v) => v.section === i)!} labels={tr.view} headingLevel="p" />
+                </figure>
+              ) : stage && stage.states.some((st) => st.section === i) && (
                 <figure className="stage-inline">
                   <Diagram stage={stage} stateIndex={stage.states.findIndex((st) => st.section === i)} />
                   <figcaption>{stage.states.find((st) => st.section === i)?.caption}</figcaption>
@@ -204,7 +210,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
           )}
         </div>
 
-        {(files.length > 0 || stage) && (
+        {(files.length > 0 || stage || views.length > 0) && (
           <div className="article-code">
             {files.length > 0 && (
               <p className="code-notice">
@@ -212,7 +218,7 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/p/[slug
                 <Link href={lp(lang, `legal/#l2`)}>{tr.codeNoticeLink} →</Link>
               </p>
             )}
-            <StagePanel stage={stage} sections={a.sections.length} files={files} refs={refs} labels={{ diagram: tr.diagram, code: tr.code, copy: tr.copy, copied: tr.copied, lines: tr.lines }} />
+            <StagePanel stage={stage} views={views} sections={a.sections.length} files={files} refs={refs} labels={{ diagram: tr.diagram, code: tr.code, copy: tr.copy, copied: tr.copied, lines: tr.lines, view: tr.view }} />
           </div>
         )}
       </div>

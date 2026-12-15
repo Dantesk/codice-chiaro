@@ -1106,7 +1106,182 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 1,
+          "kind": "ladder",
+          "title": "Tre livelli di licenza",
+          "caption": "Più si sale, più obblighi ci sono: le licenze di livello 2 e 3 passano dal legale e potrebbero non bastare per le esenzioni open source dell'AI Act.",
+          "steps": [
+            {
+              "label": "Livello 1",
+              "title": "Permissive approvate OSI",
+              "facts": [
+                {
+                  "label": "Esempi",
+                  "value": "Apache 2.0, MIT"
+                },
+                {
+                  "label": "Modello",
+                  "value": "Inkling 2 Mini"
+                },
+                {
+                  "label": "Obblighi",
+                  "value": "Attribuzione: conservare licenza e avvisi"
+                }
+              ]
+            },
+            {
+              "label": "Livello 2",
+              "title": "Base permissiva con condizioni",
+              "facts": [
+                {
+                  "label": "Esempio",
+                  "value": "Kimi K2 di Moonshot AI, MIT modificata"
+                },
+                {
+                  "label": "Soglie",
+                  "value": "100 mln utenti attivi mensili o 20 mln $ ricavi mensili"
+                },
+                {
+                  "label": "Obblighi",
+                  "value": "Sopra soglia mostrare \"Kimi K2\" in modo visibile; sotto, quasi MIT"
+                },
+                {
+                  "label": "AI Act",
+                  "value": "Potrebbe non bastare per le esenzioni open source: valuta il legale"
+                }
+              ]
+            },
+            {
+              "label": "Livello 3",
+              "title": "Licenze custom restrittive",
+              "facts": [
+                {
+                  "label": "Esempi",
+                  "value": "Llama 4 Community License, termini di servizio di API commerciali"
+                },
+                {
+                  "label": "Obblighi",
+                  "value": "\"Built with Llama\" e derivati distribuiti con nome \"Llama…\""
+                },
+                {
+                  "label": "Soglia",
+                  "value": "Oltre 700 mln utenti attivi mensili: licenza separata da Meta"
+                },
+                {
+                  "label": "AI Act",
+                  "value": "Potrebbe non bastare per le esenzioni open source: valuta il legale"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "section": 2,
+          "kind": "timeline",
+          "title": "Calendario dell'AI Act",
+          "caption": "Le date vanno lette insieme al Regolamento (UE) 2026/1744 (Digital Omnibus on AI) e riverificate sul testo consolidato su EUR-Lex prima di ogni decisione di compliance.",
+          "events": [
+            {
+              "date": "2 ago 2025",
+              "label": "Obblighi per i fornitori GPAI"
+            },
+            {
+              "date": "2 ago 2026",
+              "label": "Sanzioni GPAI applicabili"
+            },
+            {
+              "date": "2 ago 2027",
+              "label": "Scadenza modelli immessi prima di agosto 2025"
+            },
+            {
+              "date": "2 dic 2027",
+              "label": "Alto rischio: sistemi dell'Allegato III"
+            },
+            {
+              "date": "2 ago 2028",
+              "label": "Alto rischio: sistemi dell'Allegato I"
+            }
+          ]
+        },
+        {
+          "section": 8,
+          "kind": "matrix",
+          "title": "Risultato atteso dell'audit",
+          "caption": "Con il registro di esempio e una data vicina alle revisioni, solo kimi-k2-research-agent fa fallire la build: il warning su Llama non blocca, ma basta un errore per avere exit code 1.",
+          "columns": [
+            "Esito",
+            "Motivo"
+          ],
+          "rows": [
+            {
+              "label": "inkling-2-mini-coding-assistant",
+              "cells": [
+                "OK",
+                "—"
+              ]
+            },
+            {
+              "label": "llama-4-support-assistant",
+              "cells": [
+                "WARN",
+                "Promemoria obblighi licenza Llama"
+              ]
+            },
+            {
+              "label": "kimi-k2-research-agent",
+              "cells": [
+                "FAIL",
+                "conditional, legal_review pending"
+              ]
+            },
+            {
+              "label": "example-hosted-llm-api",
+              "cells": [
+                "OK",
+                "—"
+              ]
+            },
+            {
+              "label": "Riepilogo: 4 modelli",
+              "cells": [
+                "1 errore, 1 warning",
+                "Exit code 1"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "Prima di farne un gate",
+          "caption": "Lo script verifica la coerenza del registro autodichiarato, non la verità: questi sono i passi che la sezione suggerisce prima di fidarsene.",
+          "items": [
+            {
+              "label": "Salvare nel registro l'hash del LICENSE letto",
+              "detail": "Confrontarlo con quello della revisione scaricata"
+            },
+            {
+              "label": "Richiedere is True per i campi di approvazione",
+              "detail": "\"false\" tra virgolette è una stringa non vuota, quindi vera"
+            },
+            {
+              "label": "Chiedere test di comportamento anche alle API ospitate",
+              "detail": "Se generano codice o risposte per i clienti"
+            },
+            {
+              "label": "Valutare JSON Schema per registri più grandi",
+              "detail": "Lo schema copre i tipi, il codice le relazioni tra campi"
+            },
+            {
+              "label": "Adattare alle proprie policy e provare in ambiente isolato",
+              "detail": "Lo script non sostituisce né il legale né il DPO"
+            }
+          ]
+        }
+      ]
     },
     "en": {
       "title": "Open-weight doesn't mean the same license",
@@ -2154,7 +2329,182 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 1,
+          "kind": "ladder",
+          "title": "Three tiers of licensing",
+          "caption": "The higher the tier, the more obligations: tier 2 and 3 licenses go through legal and may not qualify for the AI Act's open-source exemptions.",
+          "steps": [
+            {
+              "label": "Tier 1",
+              "title": "OSI-approved permissive",
+              "facts": [
+                {
+                  "label": "Examples",
+                  "value": "Apache 2.0, MIT"
+                },
+                {
+                  "label": "Model",
+                  "value": "Inkling 2 Mini"
+                },
+                {
+                  "label": "Obligations",
+                  "value": "Attribution: keep the license and notices"
+                }
+              ]
+            },
+            {
+              "label": "Tier 2",
+              "title": "Permissive base with conditions",
+              "facts": [
+                {
+                  "label": "Example",
+                  "value": "Moonshot AI's Kimi K2, modified MIT"
+                },
+                {
+                  "label": "Thresholds",
+                  "value": "100M monthly active users or $20M monthly revenue"
+                },
+                {
+                  "label": "Obligations",
+                  "value": "Above threshold, display \"Kimi K2\" prominently; below, nearly MIT"
+                },
+                {
+                  "label": "AI Act",
+                  "value": "May not qualify for open-source exemptions: check with legal"
+                }
+              ]
+            },
+            {
+              "label": "Tier 3",
+              "title": "Restrictive custom licenses",
+              "facts": [
+                {
+                  "label": "Examples",
+                  "value": "Llama 4 Community License, commercial API terms of service"
+                },
+                {
+                  "label": "Obligations",
+                  "value": "\"Built with Llama\"; distributed derivatives named \"Llama…\""
+                },
+                {
+                  "label": "Threshold",
+                  "value": "Over 700M monthly active users: separate license from Meta"
+                },
+                {
+                  "label": "AI Act",
+                  "value": "May not qualify for open-source exemptions: check with legal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "section": 2,
+          "kind": "timeline",
+          "title": "AI Act timeline",
+          "caption": "Read these dates together with Regulation (EU) 2026/1744 (Digital Omnibus on AI) and recheck them against the consolidated text on EUR-Lex before any compliance decision.",
+          "events": [
+            {
+              "date": "2 Aug 2025",
+              "label": "Obligations for GPAI providers"
+            },
+            {
+              "date": "2 Aug 2026",
+              "label": "GPAI penalties become enforceable"
+            },
+            {
+              "date": "2 Aug 2027",
+              "label": "Deadline for models placed before August 2025"
+            },
+            {
+              "date": "2 Dec 2027",
+              "label": "High-risk: Annex III systems"
+            },
+            {
+              "date": "2 Aug 2028",
+              "label": "High-risk: Annex I systems"
+            }
+          ]
+        },
+        {
+          "section": 8,
+          "kind": "matrix",
+          "title": "Expected audit result",
+          "caption": "With the sample registry and a date close to the reviews, only kimi-k2-research-agent fails the build: the Llama warning doesn't block, but a single error is enough for exit code 1.",
+          "columns": [
+            "Result",
+            "Reason"
+          ],
+          "rows": [
+            {
+              "label": "inkling-2-mini-coding-assistant",
+              "cells": [
+                "OK",
+                "—"
+              ]
+            },
+            {
+              "label": "llama-4-support-assistant",
+              "cells": [
+                "WARN",
+                "Llama license obligations reminder"
+              ]
+            },
+            {
+              "label": "kimi-k2-research-agent",
+              "cells": [
+                "FAIL",
+                "conditional, legal_review pending"
+              ]
+            },
+            {
+              "label": "example-hosted-llm-api",
+              "cells": [
+                "OK",
+                "—"
+              ]
+            },
+            {
+              "label": "Summary: 4 models",
+              "cells": [
+                "1 error, 1 warning",
+                "Exit code 1"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "Before making it a gate",
+          "caption": "The script checks that the self-declared registry is consistent, not that it is true: these are the steps the section suggests before relying on it.",
+          "items": [
+            {
+              "label": "Store the hash of the LICENSE read in the registry",
+              "detail": "Compare it with the hash of the downloaded revision"
+            },
+            {
+              "label": "Require is True for approval fields",
+              "detail": "A quoted \"false\" is a non-empty string, so it's truthy"
+            },
+            {
+              "label": "Require behavior tests for hosted APIs too",
+              "detail": "If they generate code or responses for customers"
+            },
+            {
+              "label": "Consider JSON Schema for larger registries",
+              "detail": "The schema covers types; the code covers field relationships"
+            },
+            {
+              "label": "Adapt to your policies and test in isolation",
+              "detail": "The script replaces neither legal counsel nor the DPO"
+            }
+          ]
+        }
+      ]
     }
   }
 }

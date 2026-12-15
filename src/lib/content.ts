@@ -62,6 +62,24 @@ export interface Stage {
   }[];
 }
 
+/* ---------- section views: the view that fits a section's content (tiers, comparison, decision…) ---------- */
+
+interface ViewBase {
+  section: number;
+  title: string;
+  caption: string;
+}
+export type SectionView = ViewBase &
+  (
+    | { kind: "ladder"; steps: { label: string; title: string; facts: { label: string; value: string }[] }[]; focus?: number }
+    | { kind: "matrix"; columns: string[]; rows: { label: string; cells: string[] }[]; focus?: number }
+    | { kind: "decision"; questions: { question: string; yes: string }[]; otherwise: string; focus?: number }
+    | { kind: "timeline"; events: { date: string; label: string; detail?: string }[]; focus?: number }
+    | { kind: "checklist"; items: { label: string; detail?: string }[] }
+    | { kind: "numbers"; items: { value: string; label: string; detail?: string }[] }
+    | { kind: "compare"; before: { label: string; lines: string[] }; after: { label: string; lines: string[] } }
+  );
+
 export interface Article {
   title: string;
   subtitle: string;
@@ -70,6 +88,7 @@ export interface Article {
   takeaways: string[];
   figures?: Figure[];
   stage?: Stage;
+  views?: SectionView[];
 }
 
 export interface Post {

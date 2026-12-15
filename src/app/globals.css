@@ -2213,3 +2213,249 @@ html[data-scrolled] .site-header {
   font-size: 12px;
   color: #6f7896;
 }
+
+/* ---------- section views next to the text: tiers, comparison, decision, timeline, checklist, numbers, before/after ---------- */
+.stage-view {
+  overflow: auto;
+}
+.vw-body {
+  padding: 14px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.vw-caption {
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+  color: #d5dcf0;
+}
+.vw [aria-current="true"] {
+  border-color: var(--cyan);
+  background: rgba(34, 211, 238, 0.08);
+}
+/* tiers: each step sits higher and further right, obligations grow as you climb */
+.vw-ladder {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  list-style: none;
+}
+.vw-ladder li {
+  margin-inline-start: calc(var(--i) * 14px);
+  padding: 10px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: #0a0d1a;
+}
+.vw-step {
+  font-weight: 600;
+  color: #fff;
+}
+.vw-step span {
+  margin-inline-end: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--cyan);
+}
+.vw-ladder dl,
+.vw-numbers {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+.vw-ladder dl div {
+  display: grid;
+  grid-template-columns: minmax(5.5em, auto) 1fr;
+  gap: 8px;
+}
+.vw-ladder dt,
+.vw-numbers dt {
+  color: var(--muted);
+}
+/* comparison table */
+.vw-scroll {
+  overflow-x: auto;
+}
+.vw-matrix {
+  width: 100%;
+  border-collapse: collapse;
+}
+.vw-matrix th,
+.vw-matrix td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+.vw-matrix thead th {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.vw-matrix tbody th {
+  color: #fff;
+  font-weight: 600;
+}
+.vw-matrix tr[aria-current="true"] {
+  outline: 1px solid var(--cyan);
+  outline-offset: -1px;
+}
+.vw-matrix td[data-mark="yes"] {
+  color: #34d399;
+  font-weight: 700;
+}
+.vw-matrix td[data-mark="no"] {
+  color: #f87171;
+  font-weight: 700;
+}
+.vw-matrix td[data-mark="warn"] {
+  color: #fbbf24;
+  font-weight: 700;
+}
+/* decision: questions in order, yes leads out, no goes down */
+.vw-decision {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+}
+.vw-decision li {
+  padding: 10px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: #0a0d1a;
+}
+.vw-q {
+  color: #fff;
+  font-weight: 600;
+}
+.vw-yes {
+  margin-top: 4px;
+  color: #a7f3d0;
+}
+.vw-no {
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.vw-decision .vw-otherwise {
+  color: #fde68a;
+}
+/* timeline */
+.vw-timeline {
+  list-style: none;
+  border-inline-start: 2px solid var(--line2);
+  margin-inline-start: 6px;
+}
+.vw-timeline li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+.vw-timeline li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -7px;
+  top: 11px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--violet);
+  border: 2px solid #070912;
+}
+.vw-timeline b {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--cyan);
+}
+.vw-timeline small,
+.vw-checklist small,
+.vw-numbers .vw-detail {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+/* checklist */
+.vw-checklist {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+.vw-checklist li {
+  display: grid;
+  gap: 2px;
+  padding-inline-start: 26px;
+  position: relative;
+}
+.vw-checklist li::before {
+  content: "✓";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--cyan);
+}
+/* key numbers */
+.vw-numbers {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+.vw-numbers div {
+  padding: 10px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: #0a0d1a;
+}
+.vw-numbers dd:not(.vw-detail) {
+  font-size: 24px;
+  font-weight: 700;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+/* before / after */
+.vw-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.vw-compare figure {
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.vw-compare figcaption {
+  padding: 6px 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  border-bottom: 1px solid var(--line);
+}
+.vw-compare [data-side="before"] figcaption {
+  color: #fca5a5;
+}
+.vw-compare [data-side="after"] figcaption {
+  color: #86efac;
+}
+.vw-compare ul {
+  list-style: none;
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@media (forced-colors: active) {
+  .vw [aria-current="true"],
+  .vw-matrix tr[aria-current="true"] {
+    outline: 2px solid Highlight;
+  }
+}
