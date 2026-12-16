@@ -1067,7 +1067,100 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "numbers",
+          "title": "Il report Infrawatch in cifre",
+          "caption": "Non è stata sfruttata nessuna vulnerabilità del modello: con un'interfaccia di controllo esposta e funzionalità legittime sono state raccolte 77 credenziali.",
+          "items": [
+            {
+              "value": "128",
+              "label": "Intrusioni assistite da AI nel report",
+              "detail": "Report Infrawatch, ripreso da GBHackers il 30 novembre 2026"
+            },
+            {
+              "value": "77",
+              "label": "Credenziali raccolte dai sistemi compromessi",
+              "detail": "Agenti ripuntati verso un finto provider LLM"
+            }
+          ]
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "I cinque controlli",
+          "caption": "Ogni controllo toglie un pezzo alla catena dell'attacco: l'agente va trattato come un collega appena arrivato, non come un admin.",
+          "items": [
+            {
+              "label": "Endpoint di controllo e MCP mai pubblici",
+              "detail": "Bind su 127.0.0.1 o ::1, VPN o tunnel SSH, autenticazione sempre"
+            },
+            {
+              "label": "Segreti fuori dalla portata dell'agente",
+              "detail": "Secret manager al posto del .env, regole deny in aggiunta"
+            },
+            {
+              "label": "Token mai come argomenti CLI",
+              "detail": "claude mcp add-json <nome> - legge da stdin (da 2.1.327)"
+            },
+            {
+              "label": "Niente approvazioni automatiche",
+              "detail": "Allowlist esplicita; fissa permissions.defaultMode (2.1.328: auto mode su Bedrock, Google Cloud, Foundry)"
+            },
+            {
+              "label": "Sandbox ed egress limitato",
+              "detail": "Container o VM, uscita in allowlist; Codex almeno 0.170.0"
+            }
+          ]
+        },
+        {
+          "section": 7,
+          "kind": "numbers",
+          "title": "Le versioni che contano",
+          "caption": "Lo script confronta Claude Code con 2.1.327 e Codex con 0.170.0 (una versione illeggibile dà comunque un warning); la 2.1.328 è il motivo del controllo su defaultMode.",
+          "items": [
+            {
+              "value": "2.1.327",
+              "label": "Claude Code minimo: mcp add-json da stdin"
+            },
+            {
+              "value": "2.1.328",
+              "label": "Claude Code: auto mode senza permission mode",
+              "detail": "Su Bedrock, Google Cloud e Foundry"
+            },
+            {
+              "value": "0.170.0",
+              "label": "Codex minimo: sandbox nei thread figli corretta"
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "Come provarlo in sicurezza",
+          "caption": "Ogni [WARNING] è una domanda da verificare, non un verdetto: prima l'ambiente isolato, poi il progetto vero.",
+          "items": [
+            {
+              "label": "Leggi lo script per intero prima di eseguirlo",
+              "detail": "È breve apposta"
+            },
+            {
+              "label": "Provalo in un container o VM usa e getta",
+              "detail": "Progetto di prova: .env finto, settings senza deny, processo su 0.0.0.0"
+            },
+            {
+              "label": "Eseguilo con bash audit_agent_setup.sh .",
+              "detail": "Leggi le righe [WARNING] una per una"
+            },
+            {
+              "label": "Adatta pattern, esclusioni e soglie",
+              "detail": "Mai in produzione senza averli capiti"
+            }
+          ]
+        }
+      ]
     },
     "en": {
       "title": "5 mistakes that make your coding agent hackable",
@@ -2092,7 +2185,100 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "numbers",
+          "title": "The Infrawatch report in numbers",
+          "caption": "No model vulnerability was exploited: an exposed control interface and legitimate features were enough to harvest 77 credentials.",
+          "items": [
+            {
+              "value": "128",
+              "label": "AI-assisted intrusions in the report",
+              "detail": "Infrawatch report, covered by GBHackers on 30 November 2026"
+            },
+            {
+              "value": "77",
+              "label": "Credentials harvested from compromised systems",
+              "detail": "Agents repointed to a fake LLM provider"
+            }
+          ]
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "The five controls",
+          "caption": "Each control removes one link from the attack chain: treat the agent like a newly arrived colleague, not an admin.",
+          "items": [
+            {
+              "label": "Never expose control endpoints or MCP publicly",
+              "detail": "Bind to 127.0.0.1 or ::1, VPN or SSH tunnel, always authenticate"
+            },
+            {
+              "label": "Keep secrets out of the agent's reach",
+              "detail": "Secret manager instead of .env, plus deny rules"
+            },
+            {
+              "label": "Never pass tokens as CLI arguments",
+              "detail": "claude mcp add-json <name> - reads from stdin (since 2.1.327)"
+            },
+            {
+              "label": "No automatic approvals",
+              "detail": "Explicit allowlist; pin permissions.defaultMode (2.1.328: auto mode on Bedrock, Google Cloud, Foundry)"
+            },
+            {
+              "label": "Sandbox with restricted egress",
+              "detail": "Container or VM, allowlisted outbound traffic; Codex 0.170.0 or later"
+            }
+          ]
+        },
+        {
+          "section": 7,
+          "kind": "numbers",
+          "title": "The versions that matter",
+          "caption": "The script checks Claude Code against 2.1.327 and Codex against 0.170.0 (an unreadable version still triggers a warning); 2.1.328 is why defaultMode gets checked.",
+          "items": [
+            {
+              "value": "2.1.327",
+              "label": "Minimum Claude Code: mcp add-json from stdin"
+            },
+            {
+              "value": "2.1.328",
+              "label": "Claude Code: auto mode without a permission mode",
+              "detail": "On Bedrock, Google Cloud and Foundry"
+            },
+            {
+              "value": "0.170.0",
+              "label": "Minimum Codex: sandbox fixed in child threads"
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "How to try it safely",
+          "caption": "Every [WARNING] is a question to check, not a verdict: isolated environment first, then the real project.",
+          "items": [
+            {
+              "label": "Read the whole script before running it",
+              "detail": "It's short on purpose"
+            },
+            {
+              "label": "Try it in a throwaway container or VM",
+              "detail": "Test project: fake .env, settings without deny rules, process on 0.0.0.0"
+            },
+            {
+              "label": "Run it with bash audit_agent_setup.sh .",
+              "detail": "Read the [WARNING] lines one by one"
+            },
+            {
+              "label": "Adapt patterns, exclusions and thresholds",
+              "detail": "Never in production until you understand them"
+            }
+          ]
+        }
+      ]
     }
   }
 }

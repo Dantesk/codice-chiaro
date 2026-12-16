@@ -1127,7 +1127,179 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "timeline",
+          "title": "17 novembre 2026: due release malevole",
+          "caption": "Tra le due pubblicazioni passano 33 minuti, ed entrambe le versioni rubano credenziali.",
+          "events": [
+            {
+              "date": "20:35 UTC",
+              "label": "Pubblicata la 1.26.1",
+              "detail": "Versione malevola del pacchetto ufficiale agent-framework su PyPI"
+            },
+            {
+              "date": "21:06 UTC",
+              "label": "1.26.1 in quarantena"
+            },
+            {
+              "date": "21:08 UTC",
+              "label": "Pubblicata la 1.26.2",
+              "detail": "Ruba credenziali anche questa"
+            },
+            {
+              "date": "21:16 UTC",
+              "label": "1.26.2 in quarantena",
+              "detail": "L'ultima versione pulita nota resta la 1.26.0"
+            }
+          ]
+        },
+        {
+          "section": 1,
+          "kind": "decision",
+          "title": "Come site legge ogni riga di un .pth",
+          "caption": "Una riga che inizia con \"import\" seguito da spazio o tab viene eseguita a ogni avvio di Python, anche se nessuno importa il pacchetto.",
+          "questions": [
+            {
+              "question": "La riga inizia con #?",
+              "yes": "Commento, ignorata"
+            },
+            {
+              "question": "La riga è vuota?",
+              "yes": "Ignorata"
+            },
+            {
+              "question": "Inizia con \"import\" seguito da spazio o tab?",
+              "yes": "Eseguita a ogni avvio dell'interprete"
+            }
+          ],
+          "otherwise": "Percorso: aggiunto a sys.path se esiste"
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Risposta all'incidente, in ordine",
+          "caption": "L'ordine conta: l'host va isolato prima di rilanciare python o pip, perché anche un pip list esegue i .pth.",
+          "items": [
+            {
+              "label": "Cercare 1.26.1 e 1.26.2",
+              "detail": "Lockfile, immagini container, runner self-hosted con ambienti persistenti"
+            },
+            {
+              "label": "Isolare l'host, poi ricostruirlo",
+              "detail": "Prima di rilanciare python o pip; ripartire da una base pulita"
+            },
+            {
+              "label": "Fissare la versione a 1.26.0",
+              "detail": "L'ultima pulita nota"
+            },
+            {
+              "label": "Ruotare tutte le credenziali raggiungibili",
+              "detail": "Azure, PAT e service connection DevOps, secret GitHub Actions, identità federate OIDC"
+            },
+            {
+              "label": "Cercare file .pth inattesi",
+              "detail": "In site-packages, analizzando da una macchina pulita"
+            },
+            {
+              "label": "Aspettare qualche giorno prima di adottare nuove versioni",
+              "detail": "Prevenzione: meglio con lockfile con hash e --require-hashes in CI"
+            }
+          ]
+        },
+        {
+          "section": 5,
+          "kind": "compare",
+          "title": "Due modi di dividere le righe",
+          "caption": "Lo stesso .pth può avere righe diverse secondo la versione di CPython, quindi lo script controlla l'unione delle due divisioni.",
+          "before": {
+            "label": "CPython ≤3.11 e prime 3.12",
+            "lines": [
+              "universal newlines",
+              "solo \\n, \\r e \\r\\n"
+            ]
+          },
+          "after": {
+            "label": "CPython 3.13+ e 3.12 aggiornate",
+            "lines": [
+              "str.splitlines()",
+              "anche \\x0b, \\x0c",
+              "anche \\x1c-\\x1e, \\x85",
+              "separatori Unicode di riga e paragrafo"
+            ]
+          }
+        },
+        {
+          "section": 6,
+          "kind": "decision",
+          "title": "Come analyze_pth assegna il livello",
+          "caption": "Si scende a INFO solo se il contenuto è identico (fullmatch) a un .pth comune: un nome rassicurante non basta.",
+          "questions": [
+            {
+              "question": "Il nome è tra gli indicatori noti?",
+              "yes": "CRITICAL, anche se illeggibile"
+            },
+            {
+              "question": "Il file non è UTF-8?",
+              "yes": "NEEDS REVIEW, a prescindere dal contenuto"
+            },
+            {
+              "question": "Nessuna riga eseguibile?",
+              "yes": "Normale, salvo caratteri di controllo insoliti"
+            },
+            {
+              "question": "Contenuto identico a un .pth comune, senza caratteri insoliti?",
+              "yes": "INFO"
+            }
+          ],
+          "otherwise": "NEEDS REVIEW, il livello base"
+        },
+        {
+          "section": 8,
+          "kind": "checklist",
+          "title": "Mettere in funzione la configurazione Dependabot",
+          "caption": "Senza l'etichetta creata prima e il blocco giusto, la revisione manuale non scatta o uv.lock resta indietro.",
+          "items": [
+            {
+              "label": "Creare l'etichetta supply-chain-review nel repository",
+              "detail": "Dependabot ignora le etichette che non esistono"
+            },
+            {
+              "label": "Tenere un solo blocco: pip oppure uv",
+              "detail": "Progetti con pyproject.toml e uv.lock usano l'ecosistema uv"
+            },
+            {
+              "label": "Copiare il file in .github/dependabot.yml"
+            },
+            {
+              "label": "Verificarlo nella scheda Dependabot del Dependency graph"
+            },
+            {
+              "label": "Affiancare lockfile con hash e installazioni da lockfile in CI",
+              "detail": "Il cooldown non copre security updates né pip install manuali"
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "decision",
+          "title": "Codici di uscita dello script",
+          "caption": "Il 2 prevale sull'1: in pipeline un'analisi incompleta non deve mai sembrare superata.",
+          "questions": [
+            {
+              "question": "Una radice non esiste o non è una cartella?",
+              "yes": "Uscita 2"
+            },
+            {
+              "question": "C'è almeno un CRITICAL o NEEDS REVIEW?",
+              "yes": "Uscita 1"
+            }
+          ],
+          "otherwise": "Uscita 0: solo INFO; [OK] se nessun risultato"
+        }
+      ]
     },
     "en": {
       "title": "A .pth file that steals credentials",
@@ -2204,7 +2376,179 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "timeline",
+          "title": "17 November 2026: two malicious releases",
+          "caption": "Only 33 minutes pass between the two releases, and both versions steal credentials.",
+          "events": [
+            {
+              "date": "20:35 UTC",
+              "label": "1.26.1 published",
+              "detail": "Malicious version of the official agent-framework package on PyPI"
+            },
+            {
+              "date": "21:06 UTC",
+              "label": "1.26.1 quarantined"
+            },
+            {
+              "date": "21:08 UTC",
+              "label": "1.26.2 published",
+              "detail": "This one steals credentials too"
+            },
+            {
+              "date": "21:16 UTC",
+              "label": "1.26.2 quarantined",
+              "detail": "1.26.0 remains the last known clean version"
+            }
+          ]
+        },
+        {
+          "section": 1,
+          "kind": "decision",
+          "title": "How site reads each line of a .pth",
+          "caption": "A line starting with \"import\" followed by a space or tab runs at every Python startup, even if nothing imports the package.",
+          "questions": [
+            {
+              "question": "Does the line start with #?",
+              "yes": "Comment, ignored"
+            },
+            {
+              "question": "Is the line empty?",
+              "yes": "Ignored"
+            },
+            {
+              "question": "Does it start with \"import\" plus a space or tab?",
+              "yes": "Executed at every interpreter startup"
+            }
+          ],
+          "otherwise": "Path: added to sys.path if it exists"
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Incident response, in order",
+          "caption": "Order matters: isolate the host before running python or pip again, because even pip list executes .pth files.",
+          "items": [
+            {
+              "label": "Search for 1.26.1 and 1.26.2",
+              "detail": "Lockfiles, container images, self-hosted runners with persistent environments"
+            },
+            {
+              "label": "Isolate the host, then rebuild it",
+              "detail": "Before running python or pip again; start from a clean base"
+            },
+            {
+              "label": "Pin the version to 1.26.0",
+              "detail": "The last known clean one"
+            },
+            {
+              "label": "Rotate every reachable credential",
+              "detail": "Azure, DevOps PATs and service connections, GitHub Actions secrets, OIDC federated identities"
+            },
+            {
+              "label": "Look for unexpected .pth files",
+              "detail": "In site-packages, analyzing from a clean machine"
+            },
+            {
+              "label": "Wait a few days before adopting new versions",
+              "detail": "Prevention: ideally with hashed lockfiles and --require-hashes in CI"
+            }
+          ]
+        },
+        {
+          "section": 5,
+          "kind": "compare",
+          "title": "Two ways of splitting lines",
+          "caption": "The same .pth can yield different lines depending on the CPython version, so the script checks the union of both splits.",
+          "before": {
+            "label": "CPython ≤3.11 and early 3.12",
+            "lines": [
+              "universal newlines",
+              "only \\n, \\r and \\r\\n"
+            ]
+          },
+          "after": {
+            "label": "CPython 3.13+ and updated 3.12",
+            "lines": [
+              "str.splitlines()",
+              "also \\x0b, \\x0c",
+              "also \\x1c-\\x1e, \\x85",
+              "Unicode line and paragraph separators"
+            ]
+          }
+        },
+        {
+          "section": 6,
+          "kind": "decision",
+          "title": "How analyze_pth assigns the level",
+          "caption": "A file drops to INFO only if its content exactly matches (fullmatch) a common .pth: a reassuring name is not enough.",
+          "questions": [
+            {
+              "question": "Is the name among the known indicators?",
+              "yes": "CRITICAL, even if unreadable"
+            },
+            {
+              "question": "Is the file not valid UTF-8?",
+              "yes": "NEEDS REVIEW, regardless of content"
+            },
+            {
+              "question": "No executable lines?",
+              "yes": "Normal, unless unusual control characters appear"
+            },
+            {
+              "question": "Content identical to a common .pth, no unusual characters?",
+              "yes": "INFO"
+            }
+          ],
+          "otherwise": "NEEDS REVIEW, the baseline level"
+        },
+        {
+          "section": 8,
+          "kind": "checklist",
+          "title": "Putting the Dependabot configuration to work",
+          "caption": "Without the label created first and the right block, manual review never triggers or uv.lock falls behind.",
+          "items": [
+            {
+              "label": "Create the supply-chain-review label in the repository",
+              "detail": "Dependabot ignores labels that don't exist"
+            },
+            {
+              "label": "Keep only one block: pip or uv",
+              "detail": "Projects with pyproject.toml and uv.lock use the uv ecosystem"
+            },
+            {
+              "label": "Copy the file to .github/dependabot.yml"
+            },
+            {
+              "label": "Check it in the Dependency graph's Dependabot tab"
+            },
+            {
+              "label": "Add hashed lockfiles and lockfile-based CI installs",
+              "detail": "The cooldown doesn't cover security updates or manual pip installs"
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "decision",
+          "title": "Script exit codes",
+          "caption": "2 takes precedence over 1: in a pipeline, an incomplete scan must never look like a pass.",
+          "questions": [
+            {
+              "question": "Does a root not exist or isn't a directory?",
+              "yes": "Exit 2"
+            },
+            {
+              "question": "Is there at least one CRITICAL or NEEDS REVIEW?",
+              "yes": "Exit 1"
+            }
+          ],
+          "otherwise": "Exit 0: INFO only; [OK] if no findings"
+        }
+      ]
     }
   }
 }

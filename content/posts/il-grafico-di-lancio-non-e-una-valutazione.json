@@ -1072,7 +1072,193 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "numbers",
+          "title": "Due numeri veri, due quadri diversi",
+          "caption": "Il singolo dato regge (48,5 contro 48,49%): a cambiare il quadro è la selezione, cioè quali benchmark, contro chi e in quali condizioni.",
+          "items": [
+            {
+              "value": "75,7",
+              "label": "Qwen4-Max su DeepSWE, dichiarato da Alibaba",
+              "detail": "Presentato come migliore di Claude Opus 5.5 e GPT-6.1"
+            },
+            {
+              "value": "11° su 38",
+              "label": "Posizione nel Vals Index indipendente",
+              "detail": "Primo tra i modelli cinesi"
+            },
+            {
+              "value": "48,5",
+              "label": "Terminal-Bench dichiarato dal vendor"
+            },
+            {
+              "value": "48,49%",
+              "label": "Terminal-Bench misurato da Vals"
+            }
+          ]
+        },
+        {
+          "section": 2,
+          "kind": "numbers",
+          "title": "Token per task e costo reale",
+          "caption": "Nell'esempio generico, un prezzo per token più basso del 30% con il 75% di token in più dà un costo per task più alto di circa il 22%.",
+          "items": [
+            {
+              "value": "105k",
+              "label": "Token di output medi per task di Qwen4-Max",
+              "detail": "Secondo Artificial Analysis"
+            },
+            {
+              "value": "60k",
+              "label": "Mediana dei token di output per task"
+            },
+            {
+              "value": "≈ +75%",
+              "label": "Token in più rispetto alla mediana"
+            },
+            {
+              "value": "≈ +22%",
+              "label": "Costo per task: prezzo −30%, token +75%",
+              "detail": "0,70 × 1,75 ≈ 1,22"
+            }
+          ]
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Checklist del set privato",
+          "caption": "Il grafico di lancio è un'ipotesi: queste cinque regole la mettono alla prova sui vostri casi prima di adottare il modello.",
+          "items": [
+            {
+              "label": "50-200 casi reali anonimizzati",
+              "detail": "Tenuti privati, mai pubblicati"
+            },
+            {
+              "label": "Registrare qualità, token e latenza p50/p95",
+              "detail": "Per ogni caso"
+            },
+            {
+              "label": "Almeno 3 ripetizioni",
+              "detail": "Con prompt e temperatura fissi"
+            },
+            {
+              "label": "Misurare il costo per task riuscito",
+              "detail": "Non il prezzo per token"
+            },
+            {
+              "label": "Fissare la versione del modello",
+              "detail": "Confronto con la baseline in CI"
+            }
+          ]
+        },
+        {
+          "section": 7,
+          "kind": "matrix",
+          "title": "Soglie di default del gate",
+          "caption": "Basta una sola regressione nella lista perché compare_runs.py esca con codice 1 e il job CI fallisca.",
+          "columns": [
+            "Variazione",
+            "Soglia",
+            "Righe"
+          ],
+          "rows": [
+            {
+              "label": "Pass rate",
+              "cells": [
+                "calo assoluto",
+                "max 2 punti",
+                "95-97"
+              ]
+            },
+            {
+              "label": "Token medi output",
+              "cells": [
+                "aumento relativo",
+                "max +30%",
+                "99-101"
+              ]
+            },
+            {
+              "label": "Costo per run riuscita",
+              "cells": [
+                "aumento relativo",
+                "max +20%",
+                "103-108"
+              ]
+            },
+            {
+              "label": "Latenza p95",
+              "cells": [
+                "aumento relativo",
+                "max +25%",
+                "110-112"
+              ]
+            },
+            {
+              "label": "Casi che peggiorano",
+              "cells": [
+                "passava sempre, ora fallisce",
+                "blocca per default",
+                "114-129"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 8,
+          "kind": "numbers",
+          "title": "Il rumore che le soglie devono superare",
+          "caption": "Anche con lo stesso modello le metriche si muovono: le soglie vanno messe sopra il rumore misurato con un test A/A.",
+          "items": [
+            {
+              "value": "≈ 2 punti",
+              "label": "Errore standard del pass rate",
+              "detail": "100 casi × 3 run, pass rate intorno all'80%"
+            },
+            {
+              "value": "≈ 0,73",
+              "label": "Caso al 90% che passa 3 ripetizioni su 3",
+              "detail": "0,9³"
+            },
+            {
+              "value": "≈ 0,27",
+              "label": "Stesso modello, almeno un fallimento sul candidato",
+              "detail": "Possibile falso allarme sui casi che peggiorano"
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "Cosa controllare al primo giro",
+          "caption": "Prima di rendere obbligatorio il gate, verificate rumore, avvisi, prezzi, casi e gestione della chiave.",
+          "items": [
+            {
+              "label": "Fare un test A/A sulla baseline",
+              "detail": "Misura il rumore e verifica le soglie di default"
+            },
+            {
+              "label": "Leggere gli avvisi su stderr",
+              "detail": "\"no token usage\", \"every request failed\" con HTTP 400"
+            },
+            {
+              "label": "Passare --price-in e --price-out dal listino",
+              "detail": "Con prezzi a 0 il gate sul costo è spento"
+            },
+            {
+              "label": "Sostituire i cinque esempi",
+              "detail": "50-200 casi reali anonimizzati, fuori da repository pubblici"
+            },
+            {
+              "label": "Chiave in CI come secret EVAL_API_KEY",
+              "detail": "Non deve comparire nei log"
+            }
+          ]
+        }
+      ]
     },
     "en": {
       "title": "A launch chart is not an evaluation",
@@ -2081,7 +2267,193 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "numbers",
+          "title": "Two true numbers, two different pictures",
+          "caption": "The individual figure holds up (48.5 vs 48.49%): what changes the picture is selection, meaning which benchmarks, against whom and under what conditions.",
+          "items": [
+            {
+              "value": "75.7",
+              "label": "Qwen4-Max on DeepSWE, as claimed by Alibaba",
+              "detail": "Presented as better than Claude Opus 5.5 and GPT-6.1"
+            },
+            {
+              "value": "11th of 38",
+              "label": "Rank in the independent Vals Index",
+              "detail": "First among Chinese models"
+            },
+            {
+              "value": "48.5",
+              "label": "Terminal-Bench as claimed by the vendor"
+            },
+            {
+              "value": "48.49%",
+              "label": "Terminal-Bench as measured by Vals"
+            }
+          ]
+        },
+        {
+          "section": 2,
+          "kind": "numbers",
+          "title": "Tokens per task and real cost",
+          "caption": "In the generic example, a 30% lower per-token price with 75% more tokens yields a per-task cost about 22% higher.",
+          "items": [
+            {
+              "value": "105k",
+              "label": "Qwen4-Max average output tokens per task",
+              "detail": "According to Artificial Analysis"
+            },
+            {
+              "value": "60k",
+              "label": "Median output tokens per task"
+            },
+            {
+              "value": "≈ +75%",
+              "label": "Extra tokens compared with the median"
+            },
+            {
+              "value": "≈ +22%",
+              "label": "Cost per task: price −30%, tokens +75%",
+              "detail": "0.70 × 1.75 ≈ 1.22"
+            }
+          ]
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Private test set checklist",
+          "caption": "The launch chart is a hypothesis: these five rules test it against your own cases before you adopt the model.",
+          "items": [
+            {
+              "label": "50–200 real, anonymized cases",
+              "detail": "Kept private, never published"
+            },
+            {
+              "label": "Record quality, tokens and p50/p95 latency",
+              "detail": "For every case"
+            },
+            {
+              "label": "At least 3 repetitions",
+              "detail": "With fixed prompt and temperature"
+            },
+            {
+              "label": "Measure cost per successful task",
+              "detail": "Not price per token"
+            },
+            {
+              "label": "Pin the model version",
+              "detail": "Compare against the baseline in CI"
+            }
+          ]
+        },
+        {
+          "section": 7,
+          "kind": "matrix",
+          "title": "Default gate thresholds",
+          "caption": "A single regression from the list is enough for compare_runs.py to exit with code 1 and fail the CI job.",
+          "columns": [
+            "Change",
+            "Threshold",
+            "Lines"
+          ],
+          "rows": [
+            {
+              "label": "Pass rate",
+              "cells": [
+                "absolute drop",
+                "max 2 points",
+                "95-97"
+              ]
+            },
+            {
+              "label": "Average output tokens",
+              "cells": [
+                "relative increase",
+                "max +30%",
+                "99-101"
+              ]
+            },
+            {
+              "label": "Cost per successful run",
+              "cells": [
+                "relative increase",
+                "max +20%",
+                "103-108"
+              ]
+            },
+            {
+              "label": "p95 latency",
+              "cells": [
+                "relative increase",
+                "max +25%",
+                "110-112"
+              ]
+            },
+            {
+              "label": "Regressed cases",
+              "cells": [
+                "always passed, now fails",
+                "blocks by default",
+                "114-129"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 8,
+          "kind": "numbers",
+          "title": "The noise thresholds must clear",
+          "caption": "Metrics move even with the same model: set thresholds above the noise measured with an A/A test.",
+          "items": [
+            {
+              "value": "≈ 2 points",
+              "label": "Standard error of the pass rate",
+              "detail": "100 cases × 3 runs, pass rate around 80%"
+            },
+            {
+              "value": "≈ 0.73",
+              "label": "A 90% case passing all 3 repetitions",
+              "detail": "0.9³"
+            },
+            {
+              "value": "≈ 0.27",
+              "label": "Same model, at least one candidate failure",
+              "detail": "Possible false alarm on regressed cases"
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "What to check on the first run",
+          "caption": "Before making the gate mandatory, check noise, warnings, prices, cases and key handling.",
+          "items": [
+            {
+              "label": "Run an A/A test on the baseline",
+              "detail": "Measures noise and validates the default thresholds"
+            },
+            {
+              "label": "Read the warnings on stderr",
+              "detail": "\"no token usage\", \"every request failed\" with HTTP 400"
+            },
+            {
+              "label": "Pass --price-in and --price-out from the price list",
+              "detail": "With prices at 0, the cost gate is off"
+            },
+            {
+              "label": "Replace the five examples",
+              "detail": "50–200 real, anonymized cases, kept out of public repositories"
+            },
+            {
+              "label": "Key in CI as the EVAL_API_KEY secret",
+              "detail": "It must never appear in logs"
+            }
+          ]
+        }
+      ]
     }
   }
 }

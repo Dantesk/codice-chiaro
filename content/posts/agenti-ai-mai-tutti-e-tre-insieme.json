@@ -1048,7 +1048,191 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 1,
+          "kind": "matrix",
+          "title": "Le combinazioni della Rule of Two",
+          "caption": "Ogni coppia di proprietà, da sola, limita il danno; se servono davvero tutte e tre, vanno documentate le mitigazioni e richiesta un'approvazione umana.",
+          "columns": [
+            "A · input non fidati",
+            "B · accesso sensibile",
+            "C · azioni esterne",
+            "Esito"
+          ],
+          "rows": [
+            {
+              "label": "A + B",
+              "cells": [
+                "✓",
+                "✓",
+                "✗",
+                "Nessun canale per portare fuori"
+              ]
+            },
+            {
+              "label": "A + C",
+              "cells": [
+                "✓",
+                "✗",
+                "✓",
+                "Niente di sensibile da esfiltrare"
+              ]
+            },
+            {
+              "label": "B + C",
+              "cells": [
+                "✗",
+                "✓",
+                "✓",
+                "Nessun estraneo dà istruzioni"
+              ]
+            },
+            {
+              "label": "A + B + C",
+              "cells": [
+                "✓",
+                "✓",
+                "✓",
+                "Mitigazioni documentate + approvazione umana"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Togliere una proprietà: le tre leve",
+          "caption": "Le leve sono tre e tolgono una proprietà invece di inseguire l'injection; l'allowlist va applicata fuori dal modello, mai nel prompt.",
+          "items": [
+            {
+              "label": "Dividere il compito in due agenti",
+              "detail": "Tra i due solo campi strutturati, validati da codice deterministico"
+            },
+            {
+              "label": "Limitare l'egress a un'allowlist",
+              "detail": "Applicata fuori dal modello: wrapper del tool, proxy o rete"
+            },
+            {
+              "label": "Conferma umana solo per azioni irreversibili",
+              "detail": "Se ogni azione richiede un clic, si approva tutto"
+            }
+          ]
+        },
+        {
+          "section": 5,
+          "kind": "matrix",
+          "title": "I tre agenti dell'inventario",
+          "caption": "email-triage ha tutte e tre le proprietà senza mitigazioni; dividendolo, nessuno dei due nuovi agenti ne ha più di due.",
+          "columns": [
+            "A",
+            "B",
+            "C",
+            "Mitigazioni"
+          ],
+          "rows": [
+            {
+              "label": "email-triage",
+              "cells": [
+                "✓",
+                "✓",
+                "✓",
+                "Nessuna"
+              ]
+            },
+            {
+              "label": "email-summarizer",
+              "cells": [
+                "✓",
+                "✗",
+                "✗",
+                "Allowlist in uscita"
+              ]
+            },
+            {
+              "label": "crm-responder",
+              "cells": [
+                "✗",
+                "✓",
+                "✓",
+                "Conferma umana + allowlist"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 7,
+          "kind": "decision",
+          "title": "Il verdetto di audit",
+          "caption": "Una proprietà conta salvo il booleano False, una mitigazione solo se è True; solo VIOLATION fa aumentare il contatore blocking.",
+          "questions": [
+            {
+              "question": "L'agente ha al massimo due proprietà?",
+              "yes": "ok (riga 79)"
+            },
+            {
+              "question": "Entrambe le mitigazioni sono esplicitamente True?",
+              "yes": "WARNING: non blocca, va rivisto (riga 71)"
+            }
+          ],
+          "otherwise": "VIOLATION: mitigazioni mancanti elencate, blocking aumenta (righe 73-77)"
+        },
+        {
+          "section": 8,
+          "kind": "checklist",
+          "title": "Limiti dello script e come coprirli",
+          "caption": "Lo script controlla ciò che il file dichiara, non ciò che l'agente fa davvero: ogni limite ha un rimedio concreto.",
+          "items": [
+            {
+              "label": "Verificare l'inventario sulla configurazione reale dei tool",
+              "detail": "Generarlo o verificarlo a partire dai tool davvero configurati"
+            },
+            {
+              "label": "In revisione PR, aggiornare A, B e C",
+              "detail": "Per ogni PR che aggiunge un tool"
+            },
+            {
+              "label": "Provare l'allowlist in un ambiente di test",
+              "detail": "Una destinazione non ammessa deve essere rifiutata"
+            },
+            {
+              "label": "Descrivere l'agente con la combinazione peggiore",
+              "detail": "Oppure dividerlo in più voci, se i tool cambiano per sessione"
+            },
+            {
+              "label": "Far bloccare anche il WARNING, se serve",
+              "detail": "Basta incrementare blocking anche in quel caso"
+            },
+            {
+              "label": "Limitare la conferma umana alle azioni irreversibili",
+              "detail": "Ogni approvazione inutile riduce l'attenzione per quelle che contano"
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "numbers",
+          "title": "I codici di uscita di main",
+          "caption": "Tenere separati 1 e 2 indica se va riprogettato un agente o sistemato il file.",
+          "items": [
+            {
+              "value": "0",
+              "label": "Nessun A + B + C senza mitigazioni complete"
+            },
+            {
+              "value": "1",
+              "label": "Almeno una violazione bloccante: la PR resta bloccata",
+              "detail": "Con l'inventario di esempio l'esito è 1"
+            },
+            {
+              "value": "2",
+              "label": "Uso scorretto o file malformato",
+              "detail": "Argomento mancante, OSError, ValueError o yaml.YAMLError"
+            }
+          ]
+        }
+      ]
     },
     "en": {
       "title": "AI agents: never all three at once",
@@ -2054,7 +2238,191 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 1,
+          "kind": "matrix",
+          "title": "The Rule of Two combinations",
+          "caption": "Any pair of properties on its own limits the damage; if all three are truly needed, the mitigations must be documented and human approval required.",
+          "columns": [
+            "A · untrusted input",
+            "B · sensitive access",
+            "C · external actions",
+            "Outcome"
+          ],
+          "rows": [
+            {
+              "label": "A + B",
+              "cells": [
+                "✓",
+                "✓",
+                "✗",
+                "No channel to send data out"
+              ]
+            },
+            {
+              "label": "A + C",
+              "cells": [
+                "✓",
+                "✗",
+                "✓",
+                "Nothing sensitive to exfiltrate"
+              ]
+            },
+            {
+              "label": "B + C",
+              "cells": [
+                "✗",
+                "✓",
+                "✓",
+                "No outsider gives instructions"
+              ]
+            },
+            {
+              "label": "A + B + C",
+              "cells": [
+                "✓",
+                "✓",
+                "✓",
+                "Documented mitigations + human approval"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Removing a property: the three levers",
+          "caption": "There are three levers, and each removes a property instead of chasing the injection; the allowlist must be enforced outside the model, never in the prompt.",
+          "items": [
+            {
+              "label": "Split the task between two agents",
+              "detail": "Only structured fields pass between them, validated by deterministic code"
+            },
+            {
+              "label": "Restrict egress to an allowlist",
+              "detail": "Enforced outside the model: tool wrapper, proxy or network"
+            },
+            {
+              "label": "Human confirmation only for irreversible actions",
+              "detail": "If every action needs a click, everything gets approved"
+            }
+          ]
+        },
+        {
+          "section": 5,
+          "kind": "matrix",
+          "title": "The three agents in the inventory",
+          "caption": "email-triage has all three properties and no mitigations; once it is split, neither new agent has more than two.",
+          "columns": [
+            "A",
+            "B",
+            "C",
+            "Mitigations"
+          ],
+          "rows": [
+            {
+              "label": "email-triage",
+              "cells": [
+                "✓",
+                "✓",
+                "✓",
+                "None"
+              ]
+            },
+            {
+              "label": "email-summarizer",
+              "cells": [
+                "✓",
+                "✗",
+                "✗",
+                "Outbound allowlist"
+              ]
+            },
+            {
+              "label": "crm-responder",
+              "cells": [
+                "✗",
+                "✓",
+                "✓",
+                "Human confirmation + allowlist"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 7,
+          "kind": "decision",
+          "title": "The audit verdict",
+          "caption": "A property counts unless it is the boolean False, a mitigation only if it is True; only VIOLATION increments the blocking counter.",
+          "questions": [
+            {
+              "question": "Does the agent have at most two properties?",
+              "yes": "ok (line 79)"
+            },
+            {
+              "question": "Are both mitigations explicitly True?",
+              "yes": "WARNING: not blocking, needs review (line 71)"
+            }
+          ],
+          "otherwise": "VIOLATION: missing mitigations listed, blocking incremented (lines 73-77)"
+        },
+        {
+          "section": 8,
+          "kind": "checklist",
+          "title": "Script limitations and how to cover them",
+          "caption": "The script checks what the file declares, not what the agent actually does: every limitation has a concrete remedy.",
+          "items": [
+            {
+              "label": "Check the inventory against the real tool configuration",
+              "detail": "Generate or verify it from the tools actually configured"
+            },
+            {
+              "label": "During PR review, update A, B and C",
+              "detail": "For every PR that adds a tool"
+            },
+            {
+              "label": "Test the allowlist in a test environment",
+              "detail": "A destination not on the list must be rejected"
+            },
+            {
+              "label": "Describe the agent by its worst combination",
+              "detail": "Or split it into several entries if tools change per session"
+            },
+            {
+              "label": "Make WARNING block too, if needed",
+              "detail": "Just increment blocking in that case as well"
+            },
+            {
+              "label": "Limit human confirmation to irreversible actions",
+              "detail": "Every unnecessary approval reduces attention for the ones that matter"
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "numbers",
+          "title": "The exit codes of main",
+          "caption": "Keeping 1 and 2 separate tells you whether an agent needs redesigning or the file needs fixing.",
+          "items": [
+            {
+              "value": "0",
+              "label": "No A + B + C without complete mitigations"
+            },
+            {
+              "value": "1",
+              "label": "At least one blocking violation: the PR stays blocked",
+              "detail": "With the sample inventory the result is 1"
+            },
+            {
+              "value": "2",
+              "label": "Incorrect usage or malformed file",
+              "detail": "Missing argument, OSError, ValueError or yaml.YAMLError"
+            }
+          ]
+        }
+      ]
     }
   }
 }

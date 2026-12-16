@@ -1073,7 +1073,153 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 2,
+          "kind": "numbers",
+          "title": "Quattro punteggi per la stessa CVE",
+          "caption": "La gravità di CVE-2026-136998 è contesa: i punteggi vanno da 9.3 a 5.6 a seconda della versione di CVSS e di chi la calcola.",
+          "items": [
+            {
+              "value": "9.3",
+              "label": "CVSS 3.1, ricercatore (iniziale)"
+            },
+            {
+              "value": "8.2",
+              "label": "CVSS 3.1, ricercatore (corretto)"
+            },
+            {
+              "value": "6.9",
+              "label": "CVSS 4.0, ricercatore"
+            },
+            {
+              "value": "5.6",
+              "label": "CVSS 4.0, Docker"
+            }
+          ]
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Cosa fare dopo CVE-2026-136998",
+          "caption": "Le misure operative si aggiungono ai tre vincoli (servizio, destinazione, versione), che devono valere tutti insieme a ogni richiesta.",
+          "items": [
+            {
+              "label": "Aggiornare sbx a 0.55.0",
+              "detail": "La correzione allinea il controllo a runtime ai domini approvati"
+            },
+            {
+              "label": "Rivedere le approvazioni in credentials.yaml"
+            },
+            {
+              "label": "Fissare i kit a un commit",
+              "detail": "Invece di seguire un ramo che può cambiare"
+            },
+            {
+              "label": "Chiavi separate per ogni sandbox",
+              "detail": "Un'eventuale fuga resta circoscritta"
+            },
+            {
+              "label": "Ruotare le chiavi usate con kit cambiati",
+              "detail": "Kit di terze parti cambiati nel periodo di esposizione"
+            }
+          ]
+        },
+        {
+          "section": 6,
+          "kind": "matrix",
+          "title": "Stesso servizio, tre esiti",
+          "caption": "Tutte e tre le richieste usano lo stesso nome di servizio, ma solo quella con dominio e digest approvati ottiene la chiave.",
+          "columns": [
+            "Servizio",
+            "Dominio",
+            "Digest del kit",
+            "Esito"
+          ],
+          "rows": [
+            {
+              "label": "1. Legittima",
+              "cells": [
+                "stesso nome",
+                "approvato",
+                "approvato",
+                "INJECT"
+              ]
+            },
+            {
+              "label": "2. Dominio diverso",
+              "cells": [
+                "stesso nome",
+                "other-server.example.net",
+                "approvato",
+                "BLOCK: domain not approved"
+              ]
+            },
+            {
+              "label": "3. Kit aggiornato",
+              "cells": [
+                "stesso nome",
+                "approvato",
+                "sha256:2222bbbb",
+                "BLOCK: nuovo consenso"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 8,
+          "kind": "decision",
+          "title": "Il verdetto dello script di inventario",
+          "caption": "Lo script ha tre codici di uscita: «non so» (2) è un esito diverso da «tutto a posto» (0).",
+          "questions": [
+            {
+              "question": "sbx manca dal PATH?",
+              "yes": "Esce con 0: niente da aggiornare"
+            },
+            {
+              "question": "Versione non determinata?",
+              "yes": "Esce con 2: da controllare a mano"
+            },
+            {
+              "question": "Versione >= VULN_MIN e non >= FIXED?",
+              "yes": "Esce con 1: vulnerabile, stampa le azioni"
+            }
+          ],
+          "otherwise": "Esce con 0: versione a posto"
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "Come provare i due esempi",
+          "caption": "Lanciate gli esempi in una directory di lavoro isolata, non su sistemi di produzione, e verificate esiti e codici di uscita.",
+          "items": [
+            {
+              "label": "python3 -I credential_binding.py",
+              "detail": "Atteso: una riga INJECT e due BLOCK, con i rispettivi motivi"
+            },
+            {
+              "label": "./check_sbx_version.sh 0.50.2",
+              "detail": "Deve uscire con 1"
+            },
+            {
+              "label": "./check_sbx_version.sh 0.55.0",
+              "detail": "Deve uscire con 0"
+            },
+            {
+              "label": "./check_sbx_version.sh senza argomento",
+              "detail": "Legge la versione installata, se presente"
+            },
+            {
+              "label": "Controllare il codice di uscita con echo $?"
+            },
+            {
+              "label": "Provare i bordi: 0.42.x e 0.43.0",
+              "detail": "Verifica che il confronto funzioni sul vostro sistema"
+            }
+          ]
+        }
+      ]
     },
     "en": {
       "title": "The VM held, the policy didn't",
@@ -2116,7 +2262,153 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 2,
+          "kind": "numbers",
+          "title": "Four scores for the same CVE",
+          "caption": "The severity of CVE-2026-136998 is disputed: scores range from 9.3 down to 5.6 depending on the CVSS version and on who does the scoring.",
+          "items": [
+            {
+              "value": "9.3",
+              "label": "CVSS 3.1, researcher (initial)"
+            },
+            {
+              "value": "8.2",
+              "label": "CVSS 3.1, researcher (revised)"
+            },
+            {
+              "value": "6.9",
+              "label": "CVSS 4.0, researcher"
+            },
+            {
+              "value": "5.6",
+              "label": "CVSS 4.0, Docker"
+            }
+          ]
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "What to do after CVE-2026-136998",
+          "caption": "These operational steps come on top of the three constraints (service, destination, version), which must all hold together on every request.",
+          "items": [
+            {
+              "label": "Update sbx to 0.55.0",
+              "detail": "The fix aligns the runtime check with the approved domains"
+            },
+            {
+              "label": "Review the approvals in credentials.yaml"
+            },
+            {
+              "label": "Pin kits to a commit",
+              "detail": "Instead of tracking a branch that can change"
+            },
+            {
+              "label": "Use separate keys for each sandbox",
+              "detail": "Any leak stays contained"
+            },
+            {
+              "label": "Rotate keys used with changed kits",
+              "detail": "Third-party kits that changed during the exposure window"
+            }
+          ]
+        },
+        {
+          "section": 6,
+          "kind": "matrix",
+          "title": "Same service, three outcomes",
+          "caption": "All three requests use the same service name, but only the one with an approved domain and digest gets the key.",
+          "columns": [
+            "Service",
+            "Domain",
+            "Kit digest",
+            "Outcome"
+          ],
+          "rows": [
+            {
+              "label": "1. Legitimate",
+              "cells": [
+                "same name",
+                "approved",
+                "approved",
+                "INJECT"
+              ]
+            },
+            {
+              "label": "2. Different domain",
+              "cells": [
+                "same name",
+                "other-server.example.net",
+                "approved",
+                "BLOCK: domain not approved"
+              ]
+            },
+            {
+              "label": "3. Updated kit",
+              "cells": [
+                "same name",
+                "approved",
+                "sha256:2222bbbb",
+                "BLOCK: new consent needed"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 8,
+          "kind": "decision",
+          "title": "The inventory script's verdict",
+          "caption": "The script has three exit codes: \"don't know\" (2) is a different outcome from \"all clear\" (0).",
+          "questions": [
+            {
+              "question": "Is sbx missing from the PATH?",
+              "yes": "Exits 0: nothing to update"
+            },
+            {
+              "question": "Could the version not be determined?",
+              "yes": "Exits 2: check manually"
+            },
+            {
+              "question": "Is version >= VULN_MIN and not >= FIXED?",
+              "yes": "Exits 1: vulnerable, prints the actions"
+            }
+          ],
+          "otherwise": "Exits 0: version is fine"
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "How to try the two examples",
+          "caption": "Run the examples in an isolated working directory, not on production systems, and check the outcomes and exit codes.",
+          "items": [
+            {
+              "label": "python3 -I credential_binding.py",
+              "detail": "Expected: one INJECT line and two BLOCK lines, each with its reason"
+            },
+            {
+              "label": "./check_sbx_version.sh 0.50.2",
+              "detail": "Should exit 1"
+            },
+            {
+              "label": "./check_sbx_version.sh 0.55.0",
+              "detail": "Should exit 0"
+            },
+            {
+              "label": "./check_sbx_version.sh with no argument",
+              "detail": "Reads the installed version, if any"
+            },
+            {
+              "label": "Check the exit code with echo $?"
+            },
+            {
+              "label": "Test the boundaries: 0.42.x and 0.43.0",
+              "detail": "Confirms the comparison works on your system"
+            }
+          ]
+        }
+      ]
     }
   }
 }

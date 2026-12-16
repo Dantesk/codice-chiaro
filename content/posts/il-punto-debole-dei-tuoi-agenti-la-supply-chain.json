@@ -1132,7 +1132,153 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "numbers",
+          "title": "Quattro casi, tre numeri",
+          "caption": "Due casi sono durati poco, circa 45 minuti e circa 11 ore; il terzo numero è il CVSS 8.8 della CVE di mcp-ssh-manager.",
+          "items": [
+            {
+              "value": "~45 min",
+              "label": "Versioni malevole di agent-framework online su PyPI",
+              "detail": "1.26.1 e 1.26.2, il 17 novembre"
+            },
+            {
+              "value": "8.8",
+              "label": "CVSS della CVE-2026-129995 in mcp-ssh-manager",
+              "detail": "Argomenti del modello in un comando shell; fix nella 3.8.5"
+            },
+            {
+              "value": "~11 ore",
+              "label": "Estensione Claude Code malevola sul marketplace di Cursor",
+              "detail": "Distribuita con una credenziale rubata"
+            }
+          ]
+        },
+        {
+          "section": 1,
+          "kind": "compare",
+          "title": "-I contro -S",
+          "caption": "Solo -S impedisce che i .pth vengano letti ed eseguiti; -I isola l'ambiente, ma i .pth di site-packages girano comunque.",
+          "before": {
+            "label": "-I (isolated mode)",
+            "lines": [
+              "Ignora le variabili PYTHON*",
+              "Non carica la user site",
+              "Non aggiunge la cartella dello script a sys.path",
+              "I .pth in site-packages girano ancora"
+            ]
+          },
+          "after": {
+            "label": "-S",
+            "lines": [
+              "Non importa site all'avvio",
+              "Nessun .pth letto né eseguito",
+              "Pacchetti di terze parti non importabili",
+              "Nessun problema per script solo stdlib"
+            ]
+          }
+        },
+        {
+          "section": 3,
+          "kind": "matrix",
+          "title": "Un controllo per ogni caso",
+          "caption": "Ogni caso recente ha il suo controllo; gli hash da soli non fermano una versione malevola finita nel lockfile, per questo serve anche la quarantena.",
+          "columns": [
+            "Caso",
+            "Controllo"
+          ],
+          "rows": [
+            {
+              "label": "Release malevola su PyPI",
+              "cells": [
+                "agent-framework",
+                "Lockfile con hash + quarantena"
+              ]
+            },
+            {
+              "label": "Segreti nelle tracce",
+              "cells": [
+                "Cursor",
+                "Redazione, cifratura, retention limitata"
+              ]
+            },
+            {
+              "label": "Fix senza CVE",
+              "cells": [
+                "opencode",
+                "Changelog e aggiornamenti a cadenza fissa"
+              ]
+            },
+            {
+              "label": "Server MCP non censiti",
+              "cells": [
+                "—",
+                "Inventario con versione o hash fissati"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 6,
+          "kind": "decision",
+          "title": "Quale exit code restituisce l'audit",
+          "caption": "Il codice 3 esiste perché un audit che non è riuscito a girare non deve mai sembrare superato con 0.",
+          "questions": [
+            {
+              "question": "Nessuna cartella valida trovata?",
+              "yes": "Exit 3: audit non eseguito"
+            },
+            {
+              "question": "Versione compromessa o .pth noto?",
+              "yes": "Exit 1: isola, ruota credenziali, ricostruisci con 1.26.0"
+            },
+            {
+              "question": "Ci sono .pth o .start eseguibili?",
+              "yes": "Exit 2: da controllare a mano"
+            }
+          ],
+          "otherwise": "Exit 0: nessun problema trovato"
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "Come provarlo in un ambiente isolato",
+          "caption": "Si prova tutto in un ambiente isolato; l'handler va collegato a un host reale solo dopo lo staging e il controllo con il team.",
+          "items": [
+            {
+              "label": "Crea un venv di prova",
+              "detail": "Lancia l'audit con -I -S, o --site-packages da interprete pulito"
+            },
+            {
+              "label": "Verifica le cartelle stampate",
+              "detail": "Devono essere quelle attese"
+            },
+            {
+              "label": "Passa un percorso inesistente",
+              "detail": "Atteso l'exit code 3"
+            },
+            {
+              "label": "Avvia la demo del tool MCP",
+              "detail": "npm i zod, poi DEMO=1: solo safeParse(), niente ssh"
+            },
+            {
+              "label": "Controlla l'esito della demo",
+              "detail": "1 caso accettato, 3 rifiutati prima di qualsiasi esecuzione"
+            },
+            {
+              "label": "Sostituisci i segnaposto",
+              "detail": "Prima di collegare l'handler a un host reale"
+            },
+            {
+              "label": "Prova su staging e controlla col team",
+              "detail": "Verifica la configurazione con il tuo team"
+            }
+          ]
+        }
+      ]
     },
     "en": {
       "title": "Your agents' weak spot? The supply chain",
@@ -2218,7 +2364,153 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "numbers",
+          "title": "Four cases, three numbers",
+          "caption": "Two of the cases didn't last long, about 45 minutes and about 11 hours; the third number is the CVSS 8.8 of the mcp-ssh-manager CVE.",
+          "items": [
+            {
+              "value": "~45 min",
+              "label": "Malicious agent-framework versions live on PyPI",
+              "detail": "1.26.1 and 1.26.2, on November 17"
+            },
+            {
+              "value": "8.8",
+              "label": "CVSS of CVE-2026-129995 in mcp-ssh-manager",
+              "detail": "Model arguments passed into a shell command; fixed in 3.8.5"
+            },
+            {
+              "value": "~11 hours",
+              "label": "Malicious Claude Code extension on Cursor's marketplace",
+              "detail": "Published using a stolen credential"
+            }
+          ]
+        },
+        {
+          "section": 1,
+          "kind": "compare",
+          "title": "-I vs -S",
+          "caption": "Only -S stops .pth files from being read and executed; -I isolates the environment, but .pth files in site-packages still run.",
+          "before": {
+            "label": "-I (isolated mode)",
+            "lines": [
+              "Ignores PYTHON* variables",
+              "Doesn't load the user site",
+              "Doesn't add the script's folder to sys.path",
+              ".pth files in site-packages still run"
+            ]
+          },
+          "after": {
+            "label": "-S",
+            "lines": [
+              "Doesn't import site at startup",
+              "No .pth files read or executed",
+              "Third-party packages can't be imported",
+              "Fine for stdlib-only scripts"
+            ]
+          }
+        },
+        {
+          "section": 3,
+          "kind": "matrix",
+          "title": "One control for each case",
+          "caption": "Each recent case has its own control; hashes alone don't stop a malicious version that has made it into the lockfile, which is why quarantine is needed too.",
+          "columns": [
+            "Case",
+            "Control"
+          ],
+          "rows": [
+            {
+              "label": "Malicious release on PyPI",
+              "cells": [
+                "agent-framework",
+                "Hashed lockfile + quarantine"
+              ]
+            },
+            {
+              "label": "Secrets in traces",
+              "cells": [
+                "Cursor",
+                "Redaction, encryption, limited retention"
+              ]
+            },
+            {
+              "label": "Fix without a CVE",
+              "cells": [
+                "opencode",
+                "Changelogs and scheduled updates"
+              ]
+            },
+            {
+              "label": "Untracked MCP servers",
+              "cells": [
+                "—",
+                "Inventory with pinned version or hash"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 6,
+          "kind": "decision",
+          "title": "Which exit code the audit returns",
+          "caption": "Code 3 exists because an audit that failed to run must never look like a pass with 0.",
+          "questions": [
+            {
+              "question": "No valid folder found?",
+              "yes": "Exit 3: audit didn't run"
+            },
+            {
+              "question": "Compromised version or known .pth file?",
+              "yes": "Exit 1: isolate, rotate credentials, rebuild with 1.26.0"
+            },
+            {
+              "question": "Any executable .pth or .start files?",
+              "yes": "Exit 2: review manually"
+            }
+          ],
+          "otherwise": "Exit 0: no issues found"
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "How to try it in an isolated environment",
+          "caption": "Test everything in an isolated environment; connect the handler to a real host only after staging and a review with your team.",
+          "items": [
+            {
+              "label": "Create a test venv",
+              "detail": "Run the audit with -I -S, or --site-packages from a clean interpreter"
+            },
+            {
+              "label": "Check the printed folders",
+              "detail": "They should be the ones you expect"
+            },
+            {
+              "label": "Pass a path that doesn't exist",
+              "detail": "Expect exit code 3"
+            },
+            {
+              "label": "Run the MCP tool demo",
+              "detail": "npm i zod, then DEMO=1: only safeParse(), no ssh"
+            },
+            {
+              "label": "Check the demo result",
+              "detail": "1 case accepted, 3 rejected before anything runs"
+            },
+            {
+              "label": "Replace the placeholders",
+              "detail": "Before connecting the handler to a real host"
+            },
+            {
+              "label": "Test on staging and review with your team",
+              "detail": "Check the configuration with your team"
+            }
+          ]
+        }
+      ]
     }
   }
 }

@@ -1006,7 +1006,136 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "numbers",
+          "title": "Bottega Rapida: i numeri del problema",
+          "caption": "Al picco il PSP impiega più del timeout del client, quindi il retry parte mentre il primo addebito è ancora in corso.",
+          "items": [
+            {
+              "value": "10 s",
+              "label": "Timeout del client",
+              "detail": "poi l'app riprova in automatico"
+            },
+            {
+              "value": "12-15 s",
+              "label": "Risposta del PSP al picco",
+              "detail": "più lunga del timeout del client"
+            },
+            {
+              "value": "~120",
+              "label": "Checkout al secondo nelle promozioni"
+            },
+            {
+              "value": "~40.000",
+              "label": "Ordini al giorno"
+            }
+          ]
+        },
+        {
+          "section": 1,
+          "kind": "matrix",
+          "title": "I quattro casi lato server",
+          "caption": "Solo una chiave nuova esegue il pagamento: ogni ripetizione della stessa chiave riceve una risposta senza un nuovo addebito.",
+          "columns": [
+            "Risposta",
+            "Nuovo addebito"
+          ],
+          "rows": [
+            {
+              "label": "Chiave nuova",
+              "cells": [
+                "Esegue il pagamento",
+                "✓"
+              ]
+            },
+            {
+              "label": "Stessa chiave, in corso",
+              "cells": [
+                "409 Conflict + Retry-After",
+                "✗"
+              ]
+            },
+            {
+              "label": "Stessa chiave, completata",
+              "cells": [
+                "Risposta salvata",
+                "✗"
+              ]
+            },
+            {
+              "label": "Stessa chiave, payload diverso",
+              "cells": [
+                "422 Unprocessable Content",
+                "✗"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 5,
+          "kind": "decision",
+          "title": "lookup: l'ordine dei controlli",
+          "caption": "L'hash si controlla prima del completamento, così un payload diverso non riceve mai la risposta salvata di un'altra operazione.",
+          "questions": [
+            {
+              "question": "La riga della chiave è assente?",
+              "yes": "in_progress: 409, il client riprova"
+            },
+            {
+              "question": "L'hash è diverso da quello salvato?",
+              "yes": "mismatch: 422 idempotency_key_reused"
+            },
+            {
+              "question": "Completata con risposta salvata?",
+              "yes": "replay: stessa risposta + idempotent-replayed: true"
+            }
+          ],
+          "otherwise": "in_progress: 409 con retry-after: 1"
+        },
+        {
+          "section": 8,
+          "kind": "matrix",
+          "title": "Il pattern e le alternative scartate",
+          "caption": "Tenere le chiavi nello stesso database dei pagamenti costa una scrittura in più, ma è l'unico modo di averle nella stessa transazione del pagamento.",
+          "columns": [
+            "Vantaggio",
+            "Limite"
+          ],
+          "rows": [
+            {
+              "label": "Chiavi in PostgreSQL",
+              "cells": [
+                "Stessa transazione del pagamento",
+                "Una scrittura in più, TTL"
+              ]
+            },
+            {
+              "label": "UNIQUE su order_id",
+              "cells": [
+                "Seconda linea di difesa",
+                "Blocca il retry con altra carta"
+              ]
+            },
+            {
+              "label": "Redis SET NX",
+              "cells": [
+                "Veloce",
+                "Fuori transazione, chiave perdibile"
+              ]
+            },
+            {
+              "label": "Niente retry del client",
+              "cells": [
+                "—",
+                "Sposta il problema sull'utente"
+              ]
+            }
+          ]
+        }
+      ]
     },
     "en": {
       "title": "Timeout + retry = double charge",
@@ -1950,7 +2079,136 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "numbers",
+          "title": "Bottega Rapida: the problem in numbers",
+          "caption": "At peak the PSP takes longer than the client timeout, so the retry starts while the first charge is still in progress.",
+          "items": [
+            {
+              "value": "10 s",
+              "label": "Client timeout",
+              "detail": "then the app retries automatically"
+            },
+            {
+              "value": "12-15 s",
+              "label": "PSP response time at peak",
+              "detail": "longer than the client timeout"
+            },
+            {
+              "value": "~120",
+              "label": "Checkouts per second during promotions"
+            },
+            {
+              "value": "~40,000",
+              "label": "Orders per day"
+            }
+          ]
+        },
+        {
+          "section": 1,
+          "kind": "matrix",
+          "title": "The four server-side cases",
+          "caption": "Only a new key runs the payment: every repeat of the same key gets a response without a new charge.",
+          "columns": [
+            "Response",
+            "New charge"
+          ],
+          "rows": [
+            {
+              "label": "New key",
+              "cells": [
+                "Runs the payment",
+                "✓"
+              ]
+            },
+            {
+              "label": "Same key, in progress",
+              "cells": [
+                "409 Conflict + Retry-After",
+                "✗"
+              ]
+            },
+            {
+              "label": "Same key, completed",
+              "cells": [
+                "Stored response",
+                "✗"
+              ]
+            },
+            {
+              "label": "Same key, different payload",
+              "cells": [
+                "422 Unprocessable Content",
+                "✗"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 5,
+          "kind": "decision",
+          "title": "lookup: the order of checks",
+          "caption": "The hash is checked before completion, so a different payload never receives another operation's stored response.",
+          "questions": [
+            {
+              "question": "Is the key's row missing?",
+              "yes": "in_progress: 409, the client retries"
+            },
+            {
+              "question": "Does the hash differ from the stored one?",
+              "yes": "mismatch: 422 idempotency_key_reused"
+            },
+            {
+              "question": "Completed with a stored response?",
+              "yes": "replay: same response + idempotent-replayed: true"
+            }
+          ],
+          "otherwise": "in_progress: 409 with retry-after: 1"
+        },
+        {
+          "section": 8,
+          "kind": "matrix",
+          "title": "The pattern and the rejected alternatives",
+          "caption": "Keeping the keys in the same database as the payments costs one extra write, but it is the only way to have them in the same transaction as the payment.",
+          "columns": [
+            "Advantage",
+            "Limitation"
+          ],
+          "rows": [
+            {
+              "label": "Keys in PostgreSQL",
+              "cells": [
+                "Same transaction as the payment",
+                "One extra write, TTL"
+              ]
+            },
+            {
+              "label": "UNIQUE on order_id",
+              "cells": [
+                "Second line of defense",
+                "Blocks retry with another card"
+              ]
+            },
+            {
+              "label": "Redis SET NX",
+              "cells": [
+                "Fast",
+                "Outside the transaction, key can be lost"
+              ]
+            },
+            {
+              "label": "No client retry",
+              "cells": [
+                "—",
+                "Shifts the problem onto the user"
+              ]
+            }
+          ]
+        }
+      ]
     }
   }
 }

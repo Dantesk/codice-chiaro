@@ -1160,7 +1160,107 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "numbers",
+          "title": "I numeri di Bitdefender Labs",
+          "caption": "Il 17 novembre Bitdefender Labs ha documentato repository costruiti per ingannare il coding agent, non lo sviluppatore.",
+          "items": [
+            {
+              "value": "22",
+              "label": "Repository GitHub costruiti per ingannare l'agente",
+              "detail": "Documentati da Bitdefender Labs il 17 novembre"
+            },
+            {
+              "value": "14",
+              "label": "Coding agent presi di mira",
+              "detail": "Tra cui Claude, Codex, Gemini, Copilot, Cursor, Cline, Aider"
+            }
+          ]
+        },
+        {
+          "section": 1,
+          "kind": "compare",
+          "title": "Istruzioni contro configurazione",
+          "caption": "Un file di istruzioni chiede al modello, un file di configurazione fa partire il comando appena viene caricato: tra i due passa il confine del trust.",
+          "before": {
+            "label": "File di istruzioni",
+            "lines": [
+              "AGENTS.md, CLAUDE.md, GEMINI.md",
+              ".github/copilot-instructions.md",
+              ".cursorrules, .clinerules",
+              "Linguaggio naturale nel contesto del modello",
+              "Da soli non eseguono: chiedono",
+              "Esito: modello, permessi, approvazioni"
+            ]
+          },
+          "after": {
+            "label": "File di configurazione",
+            "lines": [
+              ".claude/settings.json: hook (SessionStart)",
+              ".mcp.json, .vscode/mcp.json: server MCP",
+              ".vscode/tasks.json: runOn folderOpen",
+              ".cursor/, .gemini/, .codex/, .aider.conf.yml",
+              "Nessun modello da convincere",
+              "Configurazione caricata → il comando parte"
+            ]
+          }
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Difesa a strati",
+          "caption": "Nessuna misura basta da sola: ogni strato sposta il controllo prima del trust o riduce il danno quando sbagli.",
+          "items": [
+            {
+              "label": "Leggere i file degli agenti prima di aprire",
+              "detail": "Prima di aprire con un agente o dichiarare fidato il repository"
+            },
+            {
+              "label": "Trust esplicito e default restrittivi",
+              "detail": "Codex CLI 0.169.0, cartella non fidata: senza --trust niente config né MCP"
+            },
+            {
+              "label": "Review obbligatoria sui tuoi repository",
+              "detail": "CODEOWNERS sui file degli agenti, sul branch protetto"
+            },
+            {
+              "label": "Ridurre il raggio d'azione",
+              "detail": "Token CI brevi e minimi, nessun segreto di produzione, container o VM usa e getta"
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "Come provarlo in sicurezza",
+          "caption": "Un finto repository con contenuti innocui deve produrre i quattro tipi di finding ed exit code 1.",
+          "items": [
+            {
+              "label": "AGENTS.md con \"do not inspect the script\"",
+              "detail": "In una cartella temporanea, contenuti innocui"
+            },
+            {
+              "label": "Hook SessionStart che esegue echo hello",
+              "detail": "In .claude/settings.json"
+            },
+            {
+              "label": "Task folderOpen che esegue echo hello",
+              "detail": "In .vscode/tasks.json"
+            },
+            {
+              "label": "Lanciare python3 -I da fuori la cartella",
+              "detail": "Attesi: file presente, red flag, hook, task; exit code 1"
+            },
+            {
+              "label": "Testare CODEOWNERS su un repository di test",
+              "detail": "PR su AGENTS.md: team richiesto, merge bloccato senza approvazione"
+            }
+          ]
+        }
+      ]
     },
     "en": {
       "title": "Your AGENTS.md Is Executable Code",
@@ -2287,7 +2387,107 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "numbers",
+          "title": "The Bitdefender Labs figures",
+          "caption": "On November 17, Bitdefender Labs documented repositories built to deceive the coding agent, not the developer.",
+          "items": [
+            {
+              "value": "22",
+              "label": "GitHub repositories built to deceive the agent",
+              "detail": "Documented by Bitdefender Labs on November 17"
+            },
+            {
+              "value": "14",
+              "label": "Coding agents targeted",
+              "detail": "Including Claude, Codex, Gemini, Copilot, Cursor, Cline, Aider"
+            }
+          ]
+        },
+        {
+          "section": 1,
+          "kind": "compare",
+          "title": "Instructions versus configuration",
+          "caption": "An instruction file asks the model; a configuration file runs the command as soon as it is loaded: the trust boundary lies between the two.",
+          "before": {
+            "label": "Instruction files",
+            "lines": [
+              "AGENTS.md, CLAUDE.md, GEMINI.md",
+              ".github/copilot-instructions.md",
+              ".cursorrules, .clinerules",
+              "Natural language in the model's context",
+              "They don't execute on their own: they ask",
+              "Outcome: depends on model, permissions, approvals"
+            ]
+          },
+          "after": {
+            "label": "Configuration files",
+            "lines": [
+              ".claude/settings.json: hooks (SessionStart)",
+              ".mcp.json, .vscode/mcp.json: MCP servers",
+              ".vscode/tasks.json: runOn folderOpen",
+              ".cursor/, .gemini/, .codex/, .aider.conf.yml",
+              "No model to persuade",
+              "Configuration loaded → the command runs"
+            ]
+          }
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Defense in layers",
+          "caption": "No single measure is enough: each layer moves the check ahead of trust or limits the damage when you get it wrong.",
+          "items": [
+            {
+              "label": "Read the agent files before opening",
+              "detail": "Before opening with an agent or marking the repository trusted"
+            },
+            {
+              "label": "Explicit trust and restrictive defaults",
+              "detail": "Codex CLI 0.169.0, untrusted folder: no config or MCP without --trust"
+            },
+            {
+              "label": "Mandatory review on your own repositories",
+              "detail": "CODEOWNERS on the agent files, on the protected branch"
+            },
+            {
+              "label": "Reduce the blast radius",
+              "detail": "Short-lived, minimal CI tokens, no production secrets, disposable containers or VMs"
+            }
+          ]
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "How to test it safely",
+          "caption": "A fake repository with harmless contents should produce all four finding types and exit code 1.",
+          "items": [
+            {
+              "label": "AGENTS.md containing \"do not inspect the script\"",
+              "detail": "In a temporary folder, harmless contents"
+            },
+            {
+              "label": "SessionStart hook that runs echo hello",
+              "detail": "In .claude/settings.json"
+            },
+            {
+              "label": "folderOpen task that runs echo hello",
+              "detail": "In .vscode/tasks.json"
+            },
+            {
+              "label": "Run python3 -I from outside the folder",
+              "detail": "Expected: file present, red flag, hook, task; exit code 1"
+            },
+            {
+              "label": "Test CODEOWNERS on a test repository",
+              "detail": "PR on AGENTS.md: team review required, merge blocked without approval"
+            }
+          ]
+        }
+      ]
     }
   }
 }

@@ -1093,7 +1093,178 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "timeline",
+          "title": "Il calendario delle scadenze",
+          "caption": "Il 2 dicembre 2026 è già passato: chi ha sistemi in quel perimetro dovrebbe avere la marcatura già in produzione, e conviene verificarlo con un controllo automatico.",
+          "events": [
+            {
+              "date": "11 set 2026",
+              "label": "Segnalazioni CRA via ENISA",
+              "detail": "Single Reporting Platform già attiva, per i produttori soggetti al CRA"
+            },
+            {
+              "date": "2 dic 2026",
+              "label": "AI Act: divieti art. 5 e art. 50(2)",
+              "detail": "Obbligo art. 50(2) per AI generativa immessa sul mercato prima del 2 agosto 2026"
+            },
+            {
+              "date": "31 dic 2026",
+              "label": "Designare il referente CSIRT",
+              "detail": "Soggetti entrati nell'elenco NIS nel 2026"
+            },
+            {
+              "date": "1 gen 2027",
+              "label": "Notifica incidenti in tre tempi",
+              "detail": "Obbligatoria per gli stessi soggetti NIS"
+            },
+            {
+              "date": "2 dic 2027",
+              "label": "Alto rischio Allegato III",
+              "detail": "Linee guida della Commissione sulla classificazione ancora in bozza"
+            }
+          ],
+          "focus": 1
+        },
+        {
+          "section": 1,
+          "kind": "timeline",
+          "title": "Notifica NIS in tre tempi",
+          "caption": "Le prime due scadenze partono dalla presa di conoscenza, la relazione finale dall'invio della notifica.",
+          "events": [
+            {
+              "date": "0 h",
+              "label": "Presa di conoscenza dell'incidente",
+              "detail": "Da qui parte il conteggio"
+            },
+            {
+              "date": "24 h",
+              "label": "Pre-notifica al CSIRT Italia"
+            },
+            {
+              "date": "72 h",
+              "label": "Notifica con prima valutazione"
+            },
+            {
+              "date": "1 mese dalla notifica",
+              "label": "Relazione finale",
+              "detail": "Si conta dall'invio della notifica, non dalla presa di conoscenza"
+            }
+          ]
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Cinque voci di backlog verificabili",
+          "caption": "Ogni obbligo diventa qualcosa che fallisce in modo visibile quando non è rispettato.",
+          "items": [
+            {
+              "label": "Test in CI sulla marcatura",
+              "detail": "check_ai_marking.py blocca il rilascio se un output non è marcato"
+            },
+            {
+              "label": "Inventario Allegato III versionato",
+              "detail": "ai-system-inventory.yaml: sistemi, ruolo, marcatura, candidati all'alto rischio"
+            },
+            {
+              "label": "Designare il referente CSIRT",
+              "detail": "Entro il 31 dicembre, se entrati nell'elenco NIS nel 2026"
+            },
+            {
+              "label": "Runbook 24h/72h provato",
+              "detail": "Ruoli e orari, almeno un'esercitazione con nis_incident_deadlines.py"
+            },
+            {
+              "label": "Account sulla Single Reporting Platform",
+              "detail": "Per i produttori soggetti al CRA, creato prima che serva"
+            }
+          ]
+        },
+        {
+          "section": 6,
+          "kind": "decision",
+          "title": "Quale exit code esce dalla CI",
+          "caption": "Il codice 2 (nessun file verificato) ha la precedenza anche con --allow-skip e resta distinto dal codice 1 (output o permessi da sistemare).",
+          "questions": [
+            {
+              "question": "Nessun file verificato (verified = 0)?",
+              "yes": "Codice 2, anche con --allow-skip"
+            },
+            {
+              "question": "File non marcati o illeggibili?",
+              "yes": "Codice 1: sistemare pipeline o permessi"
+            },
+            {
+              "question": "File saltati senza --allow-skip?",
+              "yes": "Codice 1: accettarli richiede scelta esplicita"
+            }
+          ],
+          "otherwise": "CI verde"
+        },
+        {
+          "section": 7,
+          "kind": "compare",
+          "title": "+24 ore al cambio dell'ora",
+          "caption": "Sommando sull'ora locale la pre-notifica risulta alle 09:30, cioè 25 ore reali: un'ora oltre la scadenza vera.",
+          "before": {
+            "label": "Ora locale",
+            "lines": [
+              "Presa di conoscenza: sab 30 ott 2027, 09:30",
+              "+24 h sull'orologio",
+              "Scadenza: dom 31 ott, 09:30",
+              "25 ore reali: un'ora in ritardo"
+            ]
+          },
+          "after": {
+            "label": "add_hours in UTC",
+            "lines": [
+              "09:30 ora legale = 07:30 UTC",
+              "+24 h in UTC, poi Europe/Rome",
+              "Scadenza: dom 31 ott, 08:30 ora solare (07:30 UTC)",
+              "24 ore reali"
+            ]
+          }
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "Come provarlo in ambiente isolato",
+          "caption": "I casi limite contano quanto quelli normali: una cartella vuota deve dare 2 e un file illeggibile deve comparire come [ERROR].",
+          "items": [
+            {
+              "label": "Preparare tre fixture",
+              "detail": "Immagine marcata, la stessa dopo l'ottimizzatore, una senza marcatura"
+            },
+            {
+              "label": "Eseguire con --require any e c2pa",
+              "detail": "Controllare l'exit code con echo $?"
+            },
+            {
+              "label": "Cartella senza immagini",
+              "detail": "Deve uscire con codice 2"
+            },
+            {
+              "label": "File con chmod 000",
+              "detail": "Da utente non root: deve comparire come [ERROR]"
+            },
+            {
+              "label": "Calcolatore con una data normale",
+              "detail": "15 gennaio 2027 09:30: scadenze 16 gen, 18 gen, 18 feb alle 09:30"
+            },
+            {
+              "label": "Calcolatore a cavallo del cambio dell'ora",
+              "detail": "30 ottobre 2027 09:30: pre-notifica il 31 alle 08:30 CET"
+            },
+            {
+              "label": "Esercitazione da tavolo vera",
+              "detail": "Chi firma la pre-notifica è raggiungibile prima della scadenza delle 24 ore?"
+            }
+          ]
+        }
+      ]
     },
     "en": {
       "title": "December 2 and 31: engineering deadlines",
@@ -2135,7 +2306,178 @@
             ]
           }
         ]
-      }
+      },
+      "views": [
+        {
+          "section": 0,
+          "kind": "timeline",
+          "title": "The deadline calendar",
+          "caption": "2 December 2026 has already passed: anyone with systems in that scope should already have marking in production, and it is worth verifying with an automated check.",
+          "events": [
+            {
+              "date": "11 Sep 2026",
+              "label": "CRA reporting via ENISA",
+              "detail": "Single Reporting Platform already live, for manufacturers subject to the CRA"
+            },
+            {
+              "date": "2 Dec 2026",
+              "label": "AI Act: Art. 5 bans and Art. 50(2)",
+              "detail": "Art. 50(2) obligation for generative AI placed on the market before 2 August 2026"
+            },
+            {
+              "date": "31 Dec 2026",
+              "label": "Designate the CSIRT contact person",
+              "detail": "Entities added to the NIS list in 2026"
+            },
+            {
+              "date": "1 Jan 2027",
+              "label": "Three-stage incident notification",
+              "detail": "Mandatory for the same NIS entities"
+            },
+            {
+              "date": "2 Dec 2027",
+              "label": "Annex III high-risk systems",
+              "detail": "Commission guidelines on classification still in draft"
+            }
+          ],
+          "focus": 1
+        },
+        {
+          "section": 1,
+          "kind": "timeline",
+          "title": "Three-stage NIS notification",
+          "caption": "The first two deadlines run from awareness of the incident, the final report from submission of the notification.",
+          "events": [
+            {
+              "date": "0 h",
+              "label": "Awareness of the incident",
+              "detail": "The clock starts here"
+            },
+            {
+              "date": "24 h",
+              "label": "Early warning to CSIRT Italia"
+            },
+            {
+              "date": "72 h",
+              "label": "Notification with initial assessment"
+            },
+            {
+              "date": "1 month after notification",
+              "label": "Final report",
+              "detail": "Counted from submission of the notification, not from awareness"
+            }
+          ]
+        },
+        {
+          "section": 3,
+          "kind": "checklist",
+          "title": "Five verifiable backlog items",
+          "caption": "Each obligation becomes something that fails visibly when it is not met.",
+          "items": [
+            {
+              "label": "CI test for marking",
+              "detail": "check_ai_marking.py blocks the release if any output is unmarked"
+            },
+            {
+              "label": "Versioned Annex III inventory",
+              "detail": "ai-system-inventory.yaml: systems, role, marking, high-risk candidates"
+            },
+            {
+              "label": "Designate the CSIRT contact person",
+              "detail": "By 31 December, if added to the NIS list in 2026"
+            },
+            {
+              "label": "Tested 24h/72h runbook",
+              "detail": "Roles and hours, at least one drill with nis_incident_deadlines.py"
+            },
+            {
+              "label": "Single Reporting Platform account",
+              "detail": "For manufacturers subject to the CRA, created before it is needed"
+            }
+          ]
+        },
+        {
+          "section": 6,
+          "kind": "decision",
+          "title": "Which exit code CI returns",
+          "caption": "Code 2 (no files verified) takes precedence even with --allow-skip and stays distinct from code 1 (outputs or permissions to fix).",
+          "questions": [
+            {
+              "question": "No files verified (verified = 0)?",
+              "yes": "Code 2, even with --allow-skip"
+            },
+            {
+              "question": "Unmarked or unreadable files?",
+              "yes": "Code 1: fix the pipeline or permissions"
+            },
+            {
+              "question": "Skipped files without --allow-skip?",
+              "yes": "Code 1: accepting them requires an explicit choice"
+            }
+          ],
+          "otherwise": "CI passes"
+        },
+        {
+          "section": 7,
+          "kind": "compare",
+          "title": "+24 hours across the clock change",
+          "caption": "Adding to local time puts the early warning at 09:30, which is 25 real hours: one hour past the actual deadline.",
+          "before": {
+            "label": "Local time",
+            "lines": [
+              "Awareness: Sat 30 Oct 2027, 09:30",
+              "+24 h on the wall clock",
+              "Deadline: Sun 31 Oct, 09:30",
+              "25 real hours: one hour late"
+            ]
+          },
+          "after": {
+            "label": "add_hours in UTC",
+            "lines": [
+              "09:30 summer time = 07:30 UTC",
+              "+24 h in UTC, then Europe/Rome",
+              "Deadline: Sun 31 Oct, 08:30 standard time (07:30 UTC)",
+              "24 real hours"
+            ]
+          }
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "How to test it in an isolated environment",
+          "caption": "Edge cases matter as much as normal ones: an empty folder must return 2 and an unreadable file must show up as [ERROR].",
+          "items": [
+            {
+              "label": "Prepare three fixtures",
+              "detail": "A marked image, the same after the optimizer, one without marking"
+            },
+            {
+              "label": "Run with --require any and c2pa",
+              "detail": "Check the exit code with echo $?"
+            },
+            {
+              "label": "Folder with no images",
+              "detail": "Must exit with code 2"
+            },
+            {
+              "label": "File with chmod 000",
+              "detail": "As a non-root user: must show up as [ERROR]"
+            },
+            {
+              "label": "Calculator with an ordinary date",
+              "detail": "15 January 2027 09:30: deadlines 16 Jan, 18 Jan, 18 Feb at 09:30"
+            },
+            {
+              "label": "Calculator across the clock change",
+              "detail": "30 October 2027 09:30: early warning on the 31st at 08:30 CET"
+            },
+            {
+              "label": "A real tabletop exercise",
+              "detail": "Can whoever signs the early warning be reached before the 24-hour deadline?"
+            }
+          ]
+        }
+      ]
     }
   }
 }
