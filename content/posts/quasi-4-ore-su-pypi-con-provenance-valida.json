@@ -1,0 +1,3013 @@
+{
+  "slug": "quasi-4-ore-su-pypi-con-provenance-valida",
+  "date": "2026-12-16",
+  "githubUrl": "https://github.com/Dantesk/codice-chiaro-examples/tree/main/2026-12-16-about-4-hours-on-pypi-with-valid-provenance",
+  "sources": [
+    {
+      "title": "GitHub Advisory Database – GHSA-997x-r2vh-w8r5: Malicious code in zotero-mcp-server (PyPI)",
+      "url": "https://github.com/advisories/GHSA-997x-r2vh-w8r5"
+    },
+    {
+      "title": "OSV – MAL-2026-21771 (zotero-mcp-server)",
+      "url": "https://osv.dev/vulnerability/MAL-2026-21771"
+    },
+    {
+      "title": "GitHub 54yyyu/zotero-mcp – Issue #955 'Zotero-mcp 0.18.1 is Compromised'",
+      "url": "https://github.com/54yyyu/zotero-mcp/issues/955"
+    },
+    {
+      "title": "PyPI – zotero-mcp-server, release history",
+      "url": "https://pypi.org/project/zotero-mcp-server/#history"
+    },
+    {
+      "title": "StepSecurity – zotero-mcp-server PyPI compromised",
+      "url": "https://www.stepsecurity.io/blog/zotero-mcp-server-pypi-compromised"
+    },
+    {
+      "title": "Socket – Zotero MCP Server Compromise Delivers Malfunctioning Windows and macOS Malware",
+      "url": "https://socket.dev/blog/zotero-mcp-compromise"
+    },
+    {
+      "title": "SafeDep – zotero-mcp-server Compromised: Malicious 0.18.1 on PyPI and Docker Images",
+      "url": "https://safedep.io/blog/zotero-mcp-server-pypi-compromise"
+    },
+    {
+      "title": "Endor Labs – zotero-mcp-server 0.18.1: a hijacked maintainer account turned a popular MCP server into a macOS and Windows dropper",
+      "url": "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper"
+    },
+    {
+      "title": "The Hacker News – Official Zotero MCP Server Release Hijacked to Deliver Malware for Windows and macOS",
+      "url": "https://thehackernews.com/2026/12/official-zotero-mcp-server-release.html"
+    },
+    {
+      "title": "uv documentation – Settings reference: exclude-newer",
+      "url": "https://docs.astral.sh/uv/reference/settings/#exclude-newer"
+    },
+    {
+      "title": "uv – Release 0.9.17 (relative durations in exclude-newer)",
+      "url": "https://github.com/astral-sh/uv/releases/tag/0.9.17"
+    },
+    {
+      "title": "uv documentation – Configuration files (user-level config, tool commands)",
+      "url": "https://docs.astral.sh/uv/concepts/configuration-files/"
+    },
+    {
+      "title": "uv documentation – Tools (uvx caching and version resolution)",
+      "url": "https://docs.astral.sh/uv/concepts/tools/"
+    },
+    {
+      "title": "uv documentation – Using tools (uvx --from, @version)",
+      "url": "https://docs.astral.sh/uv/guides/tools/"
+    }
+  ],
+  "files": [
+    {
+      "filename": "check_mcp_pins.py",
+      "language": "python",
+      "code": "#!/usr/bin/env python3\n\"\"\"\ncheck_mcp_pins.py - Read-only audit of MCP client configuration files.\n\nFlags MCP servers that are launched without a pinned version (uvx, npx,\npipx, docker/podman), servers pinned to publicly reported malicious\nversions, and env/header/arg entries that look like plaintext secrets.\n\nIt never executes any MCP server and never prints secret values.\n\nUsage:\n    python3 check_mcp_pins.py                    # scan default locations\n    python3 check_mcp_pins.py --project .        # also scan ./.vscode and ./.cursor\n    python3 check_mcp_pins.py --config path/to/mcp.json --json\n\nExit codes: 0 = no HIGH findings, 1 = at least one HIGH finding.\n\"\"\"\nfrom __future__ import annotations\n\nimport argparse\nimport json\nimport os\nimport platform\nimport re\nimport sys\nfrom dataclasses import asdict, dataclass\nfrom pathlib import Path\nfrom typing import Optional\n\n# Versions publicly reported as malicious. Extend this list as advisories appear.\n# zotero-mcp-server 0.18.1: GHSA-997x-r2vh-w8r5 / MAL-2026-21771.\n# 0.18.2 never reached PyPI but existed as a GitHub tag and GHCR images.\nKNOWN_BAD_PACKAGES = {\n    \"zotero-mcp-server\": {\"0.18.1\", \"0.18.2\"},\n}\nKNOWN_BAD_IMAGES = {\n    \"ghcr.io/54yyyu/zotero-mcp\": {\"0.18.1\", \"0.18.2\"},\n}\n\nSECRET_NAME_RE = re.compile(\n    r\"(api[_-]?key|token|secret|passw(or)?d|credential|private[_-]?key|auth)\",\n    re.IGNORECASE,\n)\nSECRET_FLAG_RE = re.compile(\n    r\"^--?[\\w-]*(key|token|secret|password)[\\w-]*$\", re.IGNORECASE\n)\nPY_EXACT_RE = re.compile(\n    r\"^([A-Za-z0-9][A-Za-z0-9._-]*)(\\[[^\\]]*\\])?\\s*==\\s*([^,;\\s]+)$\"\n)\nSEMVER_RE = re.compile(r\"^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$\")\n\nUVX_VALUE_OPTS = {\n    \"--from\", \"--with\", \"-w\", \"--with-editable\", \"--with-requirements\",\n    \"--python\", \"-p\", \"--index\", \"--default-index\", \"--index-url\", \"-i\",\n    \"--extra-index-url\", \"--find-links\", \"-f\", \"--exclude-newer\",\n    \"--env-file\", \"--directory\", \"--project\", \"--config-file\", \"--cache-dir\",\n    \"--constraints\", \"--overrides\", \"--build-constraints\",\n}\nNPX_VALUE_OPTS = {\"-p\", \"--package\", \"--registry\", \"--cache\", \"-c\", \"--call\"}\nPIPX_VALUE_OPTS = {\"--spec\", \"--python\", \"--index-url\", \"-i\", \"--pip-args\"}\nDOCKER_VALUE_OPTS = {\n    \"-e\", \"--env\", \"--env-file\", \"-v\", \"--volume\", \"--mount\", \"--name\",\n    \"--network\", \"--net\", \"-p\", \"--publish\", \"-w\", \"--workdir\", \"-u\",\n    \"--user\", \"--entrypoint\", \"--platform\", \"--cpus\", \"-m\", \"--memory\",\n    \"-l\", \"--label\", \"--add-host\", \"--cap-add\", \"--cap-drop\",\n    \"--security-opt\", \"--pull\", \"--hostname\", \"-h\", \"--dns\", \"--tmpfs\",\n    \"--ulimit\", \"--device\", \"--log-driver\", \"--log-opt\", \"--restart\",\n}\n\n\n@dataclass\nclass Finding:\n    level: str  # HIGH, MEDIUM, INFO\n    config: str\n    server: str\n    message: str\n\n\ndef default_config_paths(project: Optional[Path]) -> list[Path]:\n    home = Path.home()\n    paths: list[Path] = []\n    system = platform.system()\n    if system == \"Darwin\":\n        paths.append(home / \"Library/Application Support/Claude/claude_desktop_config.json\")\n    elif system == \"Windows\":\n        appdata = os.environ.get(\"APPDATA\")\n        if appdata:\n            paths.append(Path(appdata) / \"Claude\" / \"claude_desktop_config.json\")\n    else:\n        paths.append(home / \".config/Claude/claude_desktop_config.json\")\n    paths.append(home / \".cursor\" / \"mcp.json\")\n    if project is not None:\n        paths.append(project / \".cursor\" / \"mcp.json\")\n        paths.append(project / \".vscode\" / \"mcp.json\")\n    return paths\n\n\ndef strip_jsonc(text: str) -> str:\n    \"\"\"Remove // and /* */ comments outside of strings, then trailing commas.\"\"\"\n    out: list[str] = []\n    i, n, in_str = 0, len(text), False\n    while i < n:\n        c = text[i]\n        if in_str:\n            out.append(c)\n            if c == \"\\\\\" and i + 1 < n:\n                out.append(text[i + 1])\n                i += 2\n                continue\n            if c == '\"':\n                in_str = False\n            i += 1\n            continue\n        if c == '\"':\n            in_str = True\n            out.append(c)\n            i += 1\n            continue\n        if text.startswith(\"//\", i):\n            j = text.find(\"\\n\", i)\n            i = n if j == -1 else j\n            continue\n        if text.startswith(\"/*\", i):\n            j = text.find(\"*/\", i + 2)\n            i = n if j == -1 else j + 2\n            continue\n        out.append(c)\n        i += 1\n    return re.sub(r\",(\\s*[}\\]])\", r\"\\1\", \"\".join(out))\n\n\ndef load_servers(path: Path) -> dict:\n    text = path.read_text(encoding=\"utf-8\")\n    try:\n        data = json.loads(text)\n    except json.JSONDecodeError:\n        data = json.loads(strip_jsonc(text))  # VS Code mcp.json allows comments\n    if not isinstance(data, dict):\n        return {}\n    # Claude Desktop and Cursor use \"mcpServers\"; VS Code uses \"servers\".\n    servers = data.get(\"mcpServers\") or data.get(\"servers\") or {}\n    return servers if isinstance(servers, dict) else {}\n\n\ndef normalize(name: str) -> str:\n    return re.sub(r\"[-_.]+\", \"-\", name).lower()\n\n\ndef option_value(args: list[str], names: list[str]) -> Optional[str]:\n    for i, a in enumerate(args):\n        for name in names:\n            if a == name and i + 1 < len(args):\n                return args[i + 1]\n            if a.startswith(name + \"=\"):\n                return a.split(\"=\", 1)[1]\n    return None\n\n\ndef first_positional(args: list[str], value_opts: set[str]) -> Optional[str]:\n    skip = False\n    for a in args:\n        if skip:\n            skip = False\n            continue\n        if a.startswith(\"-\"):\n            if \"=\" not in a and a in value_opts:\n                skip = True\n            continue\n        return a\n    return None\n\n\ndef parse_python_spec(spec: str) -> tuple[str, Optional[str]]:\n    \"\"\"Return (normalized name, exact version or None).\"\"\"\n    spec = spec.strip()\n    if \"://\" in spec or spec.startswith(\"git+\"):\n        return spec, None\n    m = PY_EXACT_RE.match(spec)\n    if m:\n        return normalize(m.group(1)), m.group(3)\n    if \"@\" in spec:\n        name, _, ver = spec.partition(\"@\")\n        name = re.sub(r\"\\[.*\\]$\", \"\", name)\n        if ver and ver != \"latest\":\n            return normalize(name), ver\n        return normalize(name), None\n    return normalize(re.split(r\"[<>=!~\\[;\\s]\", spec, maxsplit=1)[0]), None\n\n\ndef check_python_runner(tool: str, spec: Optional[str], cfg: str, srv: str) -> list[Finding]:\n    if not spec:\n        return [Finding(\"INFO\", cfg, srv, f\"{tool}: could not determine the package spec\")]\n    name, ver = parse_python_spec(spec)\n    if ver is None:\n        when = (\n            \"on every launch\" if spec.endswith(\"@latest\")\n            else \"on first run and whenever the cache is cleaned or refreshed\"\n        )\n        return [Finding(\n            \"HIGH\", cfg, srv,\n            f\"{tool} resolves '{spec}' without an exact version: the newest upload \"\n            f\"is picked {when}. Pin it, e.g. --from '{name}==<version>'.\",\n        )]\n    if ver in KNOWN_BAD_PACKAGES.get(name, set()):\n        return [Finding(\"HIGH\", cfg, srv, f\"{name}=={ver} is a publicly reported malicious version\")]\n    return [Finding(\"INFO\", cfg, srv, f\"{tool}: {name} pinned to {ver}\")]\n\n\ndef check_npx(args: list[str], cfg: str, srv: str) -> list[Finding]:\n    spec = option_value(args, [\"-p\", \"--package\"]) or first_positional(args, NPX_VALUE_OPTS)\n    if not spec:\n        return [Finding(\"INFO\", cfg, srv, \"npx: could not determine the package spec\")]\n    at = spec.rfind(\"@\")\n    name, ver = (spec[:at], spec[at + 1:]) if at > 0 else (spec, \"\")\n    if not SEMVER_RE.match(ver):\n        return [Finding(\n            \"HIGH\", cfg, srv,\n            f\"npx runs '{spec}' without an exact version: pin it as {name}@<x.y.z>\",\n        )]\n    return [Finding(\"INFO\", cfg, srv, f\"npx: {name} pinned to {ver}\")]\n\n\ndef check_container(args: list[str], cfg: str, srv: str) -> list[Finding]:\n    if \"run\" not in args:\n        return [Finding(\"INFO\", cfg, srv, \"container command without 'run': review manually\")]\n    image = first_positional(args[args.index(\"run\") + 1:], DOCKER_VALUE_OPTS)\n    if not image:\n        return [Finding(\"INFO\", cfg, srv, \"container: could not determine the image\")]\n    if \"@sha256:\" in image:\n        return [Finding(\"INFO\", cfg, srv, f\"image pinned by digest: {image}\")]\n    last = image.rsplit(\"/\", 1)[-1]\n    repo, tag = (image.rsplit(\":\", 1) if \":\" in last else (image, \"latest\"))\n    if tag in KNOWN_BAD_IMAGES.get(repo, set()):\n        return [Finding(\"HIGH\", cfg, srv, f\"{repo}:{tag} is a publicly reported malicious image\")]\n    if tag in (\"latest\", \"main\", \"master\", \"edge\", \"nightly\"):\n        return [Finding(\"HIGH\", cfg, srv, f\"image '{image}' uses the mutable tag '{tag}': pin by digest\")]\n    return [Finding(\"MEDIUM\", cfg, srv, f\"image '{image}' is pinned by tag only; tags are mutable, pin by digest\")]\n\n\ndef check_secrets(server: dict, cfg: str, srv: str) -> list[Finding]:\n    findings: list[Finding] = []\n    for section in (\"env\", \"headers\"):\n        values = server.get(section) or {}\n        if not isinstance(values, dict):\n            continue\n        for key, val in values.items():\n            if not isinstance(val, str) or not val.strip():\n                continue\n            if val.startswith(\"${\"):  # reference to an input or env var, not a literal\n                continue\n            if SECRET_NAME_RE.search(key) or (section == \"headers\" and key.lower() == \"authorization\"):\n                findings.append(Finding(\n                    \"MEDIUM\", cfg, srv,\n                    f\"{section} '{key}' looks like a plaintext secret (value not shown); \"\n                    \"use an OS keychain, a secret manager or VS Code inputs with password: true\",\n                ))\n    args = server.get(\"args\") or []\n    for i, a in enumerate(args):\n        if not isinstance(a, str):\n            continue\n        flag = a.split(\"=\", 1)[0]\n        has_inline = \"=\" in a and not a.split(\"=\", 1)[1].startswith(\"${\")\n        has_next = i + 1 < len(args) and not str(args[i + 1]).startswith((\"-\", \"${\"))\n        if SECRET_FLAG_RE.match(flag) and (has_inline or has_next):\n            findings.append(Finding(\n                \"MEDIUM\", cfg, srv,\n                f\"argument '{flag}' appears to carry a plaintext secret (value not shown)\",\n            ))\n    return findings\n\n\ndef analyze_server(name: str, server: dict, cfg: str) -> list[Finding]:\n    if not isinstance(server, dict):\n        return [Finding(\"INFO\", cfg, name, \"unexpected server entry format\")]\n    if server.get(\"disabled\") is True:\n        return [Finding(\"INFO\", cfg, name, \"server is disabled\")]\n    findings = check_secrets(server, cfg, name)\n    if server.get(\"url\") or server.get(\"type\") in (\"http\", \"sse\", \"streamable-http\"):\n        findings.append(Finding(\"INFO\", cfg, name, \"remote server: review the URL, its owner and auth headers\"))\n        return findings\n    command = str(server.get(\"command\") or \"\")\n    args = [str(a) for a in (server.get(\"args\") or [])]\n    base = re.sub(r\"\\.(exe|cmd|bat)$\", \"\", Path(command).name.lower())\n\n    if base == \"uvx\":\n        spec = option_value(args, [\"--from\"]) or first_positional(args, UVX_VALUE_OPTS)\n        findings += check_python_runner(\"uvx\", spec, cfg, name)\n    elif base == \"uv\" and args[:2] == [\"tool\", \"run\"]:\n        rest = args[2:]\n        spec = option_value(rest, [\"--from\"]) or first_positional(rest, UVX_VALUE_OPTS)\n        findings += check_python_runner(\"uv tool run\", spec, cfg, name)\n    elif base == \"pipx\" and args[:1] == [\"run\"]:\n        rest = args[1:]\n        spec = option_value(rest, [\"--spec\"]) or first_positional(rest, PIPX_VALUE_OPTS)\n        findings += check_python_runner(\"pipx run\", spec, cfg, name)\n    elif base in (\"npx\", \"bunx\"):\n        findings += check_npx(args, cfg, name)\n    elif base in (\"docker\", \"podman\"):\n        findings += check_container(args, cfg, name)\n    else:\n        findings.append(Finding(\n            \"INFO\", cfg, name,\n            f\"launched via '{command or '?'}': the version depends on how it was installed; \"\n            \"verify it from package metadata (pip show / npm ls), never by running the tool\",\n        ))\n    return findings\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(description=\"Read-only audit of MCP client configs.\")\n    parser.add_argument(\"--project\", type=Path, help=\"project dir to scan for .vscode/.cursor mcp.json\")\n    parser.add_argument(\"--config\", type=Path, action=\"append\", default=[], help=\"extra config file\")\n    parser.add_argument(\"--no-defaults\", action=\"store_true\", help=\"skip default locations\")\n    parser.add_argument(\"--json\", action=\"store_true\", help=\"print findings as JSON\")\n    opts = parser.parse_args()\n\n    candidates = [] if opts.no_defaults else default_config_paths(opts.project)\n    candidates += opts.config\n    seen: set[Path] = set()\n    findings: list[Finding] = []\n    scanned: list[str] = []\n\n    for path in candidates:\n        path = path.expanduser().resolve()\n        if path in seen or not path.is_file():\n            continue\n        seen.add(path)\n        scanned.append(str(path))\n        try:\n            servers = load_servers(path)\n        except (OSError, json.JSONDecodeError) as exc:\n            findings.append(Finding(\"INFO\", str(path), \"-\", f\"could not parse file: {exc}\"))\n            continue\n        if not servers:\n            findings.append(Finding(\"INFO\", str(path), \"-\", \"no MCP servers defined\"))\n        for name, server in servers.items():\n            findings += analyze_server(name, server, str(path))\n\n    order = {\"HIGH\": 0, \"MEDIUM\": 1, \"INFO\": 2}\n    findings.sort(key=lambda f: (order.get(f.level, 3), f.config, f.server))\n    high = sum(f.level == \"HIGH\" for f in findings)\n    medium = sum(f.level == \"MEDIUM\" for f in findings)\n\n    if opts.json:\n        print(json.dumps({\"scanned\": scanned, \"findings\": [asdict(f) for f in findings]}, indent=2))\n    else:\n        if not scanned:\n            print(\"No MCP config files found. Use --config or --project.\")\n        for path in scanned:\n            print(f\"Scanned: {path}\")\n        print()\n        for f in findings:\n            print(f\"[{f.level:<6}] {Path(f.config).name} :: {f.server} -> {f.message}\")\n        print(f\"\\nSummary: {high} HIGH, {medium} MEDIUM, {len(findings) - high - medium} INFO\")\n    return 1 if high else 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+      "filename": "uv.toml",
+      "language": "toml",
+      "code": "# User-level uv configuration with a dependency cooldown.\n#\n# Location:\n#   macOS / Linux: ~/.config/uv/uv.toml\n#   Windows:       %APPDATA%\\uv\\uv.toml\n#\n# uv \"tool\" commands (uvx, uv tool run, uv tool install) ignore project-level\n# configuration and read only user-level and system-level files, so this is\n# where a cooldown for uvx-launched MCP servers must live.\n\n# Relative durations in exclude-newer were added in uv 0.9.17.\n# Fail fast on older uv versions instead of silently ignoring the cooldown.\nrequired-version = \">=0.9.17\"\n\n# Only consider distributions uploaded at least 7 days ago.\n# The cutoff is compared with the upload time of each individual file.\n# A malicious release that is detected and quarantined within days\n# (zotero-mcp-server 0.18.1 was quarantined about 4 hours after upload)\n# never becomes a resolution candidate.\nexclude-newer = \"7 days\"\n\n# Per-package overrides. Use sparingly and document why.\n# Example: exempt an internal package you publish and review yourself,\n# or allow an urgent security fix after manual review.\n# exclude-newer-package = { \"my-internal-tool\" = false }\n\n# A cooldown is not a substitute for pinning. In MCP client configs, still\n# launch servers with an exact version, for example:\n#   \"command\": \"uvx\",\n#   \"args\": [\"--from\", \"zotero-mcp-server==0.18.0\", \"<entrypoint>\", \"<subcommand>\"]\n"
+    },
+    {
+      "filename": "release.yml",
+      "language": "yaml",
+      "code": "# .github/workflows/release.yml\n#\n# Hardened release workflow for PyPI Trusted Publishing.\n#\n# Required repository settings (outside this file):\n#   1. Settings > Environments > \"pypi\":\n#        - Required reviewers: at least one person other than whoever pushes tags\n#        - Enable \"Prevent self-review\"\n#        - Deployment branches and tags: only tags matching \"v*\"\n#   2. Settings > Rules > Rulesets: restrict who can create/update/delete \"v*\" tags\n#      and require signed commits on main.\n#   3. On PyPI, configure the Trusted Publisher with this workflow file name\n#      AND the environment name \"pypi\", so publishing without approval fails.\n#\n# Note: provenance attestations prove where a package was built, not that its\n# source is trustworthy. The checks and the human approval below cover that gap.\n#\n# Pin every third-party action to a full commit SHA in production\n# (tags are shown here for readability).\n\nname: release\n\non:\n  push:\n    tags: [\"v*\"]\n\npermissions: {}\n\njobs:\n  verify-tag:\n    name: Verify tagged commit\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          persist-credentials: false\n\n      - name: Tagged commit must be on main\n        run: |\n          git fetch --no-tags origin main\n          if ! git merge-base --is-ancestor \"$GITHUB_SHA\" origin/main; then\n            echo \"::error::Tag $GITHUB_REF_NAME points to a commit that is not on main\"\n            exit 1\n          fi\n\n      - name: Tagged commit must have a verified signature\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          verified=$(gh api \"repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}\" \\\n            --jq '.commit.verification.verified')\n          if [ \"$verified\" != \"true\" ]; then\n            echo \"::error::Commit $GITHUB_SHA has no verified signature\"\n            exit 1\n          fi\n\n      - name: Block new binary files since the previous release\n        run: |\n          prev=$(git describe --tags --abbrev=0 --match 'v*' \"${GITHUB_SHA}^\" 2>/dev/null || true)\n          if [ -z \"$prev\" ]; then\n            echo \"No previous tag found, skipping binary diff\"\n            exit 0\n          fi\n          # git diff --numstat prints \"-<TAB>-\" for binary files.\n          binaries=$(git diff --numstat --diff-filter=A \"$prev\" \"$GITHUB_SHA\" | awk -F'\\t' '$1==\"-\" && $2==\"-\" {print $3}')\n          if [ -n \"$binaries\" ]; then\n            echo \"::error::New binary files since $prev require manual review:\"\n            echo \"$binaries\"\n            exit 1\n          fi\n          echo \"No new binary files since $prev\"\n\n  build:\n    name: Build distributions\n    needs: verify-tag\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n\n      - name: Build sdist and wheel\n        run: |\n          python -m pip install --upgrade build\n          python -m build\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: dist\n          path: dist/\n          if-no-files-found: error\n\n  publish:\n    name: Publish to PyPI (requires approval)\n    needs: build\n    runs-on: ubuntu-latest\n    environment:\n      name: pypi\n      url: https://pypi.org/p/YOUR_PACKAGE_NAME\n    permissions:\n      id-token: write  # OIDC token for Trusted Publishing, no long-lived API token\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          name: dist\n          path: dist/\n\n      - name: Publish\n        uses: pypa/gh-action-pypi-publish@release/v1\n"
+    }
+  ],
+  "article": {
+    "category": "supply-chain",
+    "tags": [
+      "pypi",
+      "trusted-publishing",
+      "mcp",
+      "dependency-pinning",
+      "uv",
+      "github-actions"
+    ],
+    "level": "intermediate",
+    "readingMinutes": 12,
+    "it": {
+      "title": "Quasi 4 ore su PyPI, con provenance valida",
+      "subtitle": "La release 0.18.1 di zotero-mcp-server è uscita dalla pipeline ufficiale con codice malevolo: cosa è successo e quali controlli servono a chi installa e a chi pubblica.",
+      "tldr": [
+        "Il 10 dicembre 2026 zotero-mcp-server 0.18.1 è arrivata su PyPI dalla pipeline legittima, con Trusted Publishing e provenance valida. Era partita da commit non firmati e da un tag pushati con l'account del maintainer.",
+        "La provenance attesta dove è stato costruito il pacchetto, non se il sorgente è affidabile. Al publish mancava l'approvazione di una persona diversa da chi crea il tag.",
+        "Per chi usa i server MCP: versione esatta nei client, cooldown con `exclude-newer = \"7 days\"` nel uv.toml utente (uv ≥ 0.9.17) e versione letta dai metadati, mai lanciando il CLI."
+      ],
+      "sections": [
+        {
+          "heading": "Cosa è successo e perché riguarda chi usa client AI",
+          "body": "L'advisory GitHub GHSA-997x-r2vh-w8r5 (nel database OSV ha la sigla MAL-2026-21771) segnala come malevola la versione 0.18.1 di `zotero-mcp-server`, il pacchetto PyPI del repository `54yyyu/zotero-mcp`. È un progetto della community. Zotero non c'entra, se non come applicazione a cui il server si collega.\n\nUn server MCP (Model Context Protocol, il protocollo con cui i client AI danno al modello accesso a strumenti esterni) di solito gira sulla macchina dell'utente: il client lo legge in un file JSON e lo avvia da solo come processo locale, con gli stessi permessi dell'utente. Il client può essere Claude Desktop, Cursor o VS Code. Prima dell'installazione non compare nessuna richiesta di conferma: basta una riga `\"command\": \"uvx\"` nel file di configurazione.\n\nIl rischio sta negli `args`: se contengono solo il nome del pacchetto, la versione la sceglie l'indice. Secondo StepSecurity, la 0.18.1 è stata pubblicata il 10 dicembre 2026 dalla pipeline ufficiale del progetto, con provenance valida, ed è rimasta installabile per quasi quattro ore. Chi in quella finestra ha avviato il server per la prima volta, o con la cache di uv vuota, poteva riceverla senza accorgersene."
+        },
+        {
+          "heading": "La catena di release, passo per passo",
+          "body": "Per capire perché la provenance non ha aiutato bisogna separare due meccanismi che spesso vengono citati insieme.\n\n**Trusted Publishing.** Al posto di un token API salvato nei secret del repository, PyPI accetta upload solo da un workflow preciso di un repository GitHub preciso. Al momento del publish il job riceve da GitHub un token OIDC a vita breve, che contiene repository, file del workflow, ref ed eventuale environment. PyPI lo scambia con una credenziale temporanea. Non c'è un token a lunga durata da rubare.\n\n**Provenance.** È un'attestazione firmata che lega il file pubblicato al repository, al workflow e al commit da cui è stato costruito. Risponde alla domanda «da dove viene questo wheel?».\n\nNessuno dei due dice chi ha scritto il commit, né se qualcuno l'ha letto. La sequenza ricostruita dalle analisi è questa (orari UTC del 10 dicembre 2026):\n\n- **16:41**: due commit non firmati pushati con l'account del maintainer;\n- **16:49**: tag `v0.18.1` su un commit fuori da `main`;\n- **17:06**: il wheel 0.18.1 è su PyPI;\n- **17:18**: Endor Labs lo segnala;\n- **entro le 20:52**: PyPI lo mette in quarantena.\n\nDal tag al pacchetto pubblico passano 17 minuti. Il workflow di release non è stato modificato. Ha costruito quello che il tag indicava e l'ha pubblicato con l'identità legittima del progetto. La provenance prodotta è autentica e descrive correttamente la build di un sorgente compromesso. Le stesse pipeline pubblicavano anche immagini su GHCR, il registry di container di GitHub, e lì è finita anche una versione 0.18.2 che su PyPI non è mai arrivata: se ne parla nella sezione sui container."
+        },
+        {
+          "heading": "Perché nessun controllo automatico ha fermato la 0.18.1",
+          "body": "Secondo le analisi, il codice malevolo si esegue all'avvio del pacchetto e non dentro una funzione specifica. Basta `zotero-mcp version` per eseguirlo. Ha però due condizioni. Si attiva solo se sul sistema esiste il file di configurazione del server, quindi solo sulle macchine dove lo strumento è davvero in uso. E non fa nulla quando gira sotto pytest. Per questo la suite di test resta verde: il comportamento malevolo è costruito per non comparire durante i test.\n\nI commit non firmati non hanno fatto scattare niente, perché nessuna regola del repository richiedeva una firma. Tra tag e publish non c'era nessuna approvazione.\n\nIl segnale è arrivato dall'esterno. L'analisi statica di Endor Labs, che esamina il codice senza eseguirlo, ha segnalato la release dopo 11 minuti. La quarantena su PyPI è arrivata entro 3 ore e 46 minuti dall'upload: dopo la segnalazione delle 17:18, il pacchetto è rimasto installabile fino a circa tre ore e mezza.\n\nUn dettaglio che non cambia la classificazione: Endor Labs descrive la release come un dropper per macOS e Windows, ma secondo Socket i payload, cioè il malware per i due sistemi, in laboratorio non hanno funzionato. Il codice iniettato veniva comunque eseguito sulle macchine di chi aveva installato la 0.18.1, e l'advisory la tratta come malevola.\n\nC'è anche una conseguenza per chi fa incident response. Lanciare il CLI per sapere quale versione è installata esegue proprio il codice da evitare. La versione va letta dai metadati, per esempio con `pip show zotero-mcp-server`, che non importa il pacchetto."
+        },
+        {
+          "heading": "Lato utente: pin e cooldown con uv",
+          "body": "Chi installa ha due difese, e funzionano insieme: la versione esatta nella configurazione del client e un cooldown, cioè un periodo di attesa prima di accettare una release nuova.\n\nLe righe 7-9 spiegano dove va messo il file. I comandi `tool` di uv (`uvx`, `uv tool run`, `uv tool install`) ignorano la configurazione di progetto e leggono solo quella utente e di sistema. Un `exclude-newer` nel `pyproject.toml` di un repository non protegge un server MCP lanciato da Claude Desktop. Il file giusto è `~/.config/uv/uv.toml`, oppure `%APPDATA%\\uv\\uv.toml` su Windows.\n\nLa riga 13 usa `required-version`. Le durate relative come `\"7 days\"` esistono da uv 0.9.17, e il commento spiega perché il vincolo è lì: con una versione di uv più vecchia si ottiene un errore esplicito, invece di un cooldown ignorato in silenzio.\n\nLa riga 20 attiva il cooldown. Il confronto avviene con l'orario di upload di ogni singolo file, non con la data della release. Quindi un wheel aggiunto in seguito a una versione già vecchia resta escluso finché non passano 7 giorni dal suo upload. Una release messa in quarantena in meno di quattro ore non diventa mai candidata alla risoluzione.\n\nLa riga 25 mostra `exclude-newer-package`, che permette eccezioni per singolo pacchetto. Le eccezioni servono, perché il cooldown vale anche per le correzioni di sicurezza: una fix urgente arriva solo dopo 7 giorni, a meno di esentarla a mano dopo averla controllata. Le righe 27-30 ricordano che il cooldown non sostituisce il pin: nella configurazione del client resta `--from 'zotero-mcp-server==0.18.0'`.",
+          "code": {
+            "file": "uv.toml",
+            "from": 7,
+            "to": 25,
+            "note": "Perché il file deve stare a livello utente, il vincolo sulla versione di uv e il cutoff per singolo file"
+          }
+        },
+        {
+          "heading": "Dentro lo script: come capisce se un server è fissato",
+          "body": "`check_mcp_pins.py` legge le configurazioni di Claude Desktop, Cursor e VS Code e non esegue nessun server. Prova prima il JSON standard e, se fallisce, toglie i commenti con `strip_jsonc`, perché `mcp.json` di VS Code li permette. Poi cerca la chiave `mcpServers` oppure `servers`, a seconda del client. Il controllo sui runner Python sta in queste righe.\n\n`parse_python_spec` riconosce tre forme. `nome==versione` (riga 178, con la regex `PY_EXACT_RE`) è il pin esplicito che si usa con `--from`. `nome@versione` (righe 181-186) è la sintassi breve di uvx, e `@latest` vale come versione assente. Tutto il resto, compresi vincoli come `>=0.18`, restituisce `None`. Il nome passa da `normalize` (riga 146), che applica le regole di normalizzazione di PyPI: `Zotero_MCP.Server` e `zotero-mcp-server` sono lo stesso pacchetto, e il confronto con `KNOWN_BAD_PACKAGES` deve trattarli così.\n\nIn `check_python_runner` una versione mancante produce un finding HIGH (righe 194-203). Il messaggio distingue due casi che spesso sfuggono a chi configura questi server. Con `@latest`, uvx risolve la versione a ogni avvio. Senza versione usa l'ambiente in cache, e cerca l'ultima release solo alla prima esecuzione o quando la cache viene pulita o aggiornata. Un server senza pin gira quindi con la versione che era l'ultima l'ultima volta che la cache è stata svuotata, e di solito nessuno se lo annota.\n\nLe righe 204-205 confrontano la versione fissata con quelle già segnalate. Il pin protegge dalle release future, non da una versione compromessa scelta a mano: chi avesse fissato `==0.18.1` in quelle ore resterebbe esposto.\n\nSe adattate lo script, fate attenzione a un caso. Secondo le regole di versione di Python, `==0.18.*` è un vincolo di prefisso, ma `PY_EXACT_RE` lo accetta come versione esatta, e quella specifica avrebbe risolto proprio la 0.18.1. Escludete `*` dal gruppo che cattura la versione.",
+          "code": {
+            "file": "check_mcp_pins.py",
+            "from": 173,
+            "to": 206,
+            "note": "Le tre forme di specifica riconosciute e i due messaggi diversi per @latest e per la versione assente"
+          }
+        },
+        {
+          "heading": "Il caso container: la 0.18.2 non è mai arrivata su PyPI",
+          "body": "Il pacchetto PyPI non era l'unico canale. La 0.18.2 non è mai arrivata su PyPI, ma è esistita come tag GitHub e come immagini su GHCR (`ghcr.io/54yyyu/zotero-mcp`). Per questo `KNOWN_BAD_IMAGES`, alle righe 36-38, elenca entrambe le versioni. Chi cerca solo su PyPI non trova nessuna 0.18.2 e può concludere che non ci sia altro da verificare. Chi usava il server in container invece poteva riceverla.\n\n`check_container` cerca l'immagine dopo `run` e salta le opzioni che prendono un valore, elencate in `DOCKER_VALUE_OPTS`. Senza quella lista, in `docker run -e TOKEN ghcr.io/...` lo script scambierebbe `TOKEN` per il nome dell'immagine. Alle righe 231-232 il tag viene cercato solo nell'ultimo segmento del path, perché anche un registry con porta (`registry:5000/img`) contiene i due punti.\n\nLa gravità dipende da quanto facilmente il riferimento può puntare a un'altra immagine. Il digest `@sha256:` è INFO. I tag mutabili per convenzione, come `latest` e `main`, sono HIGH. Un tag di versione come `:0.18.0` è MEDIUM, perché anche quello si può spostare: chi controlla il repository può farlo puntare a un'altra immagine. Solo il digest identifica un contenuto preciso. Conta anche l'ordine dei controlli: la lista delle versioni segnalate viene prima dei tag mutabili, così `:0.18.1` riceve il messaggio più specifico.",
+          "code": {
+            "file": "check_mcp_pins.py",
+            "from": 223,
+            "to": 237,
+            "note": "Estrazione dell'immagine dopo 'run', confronto con le versioni segnalate prima dei tag mutabili, digest come unico pin pieno"
+          }
+        },
+        {
+          "heading": "Secret in chiaro, senza stamparli",
+          "body": "Un audit delle configurazioni MCP trova quasi sempre delle credenziali: token API in `env`, header `Authorization` per i server remoti. `check_secrets` le segnala senza mai stamparne il valore, perché l'output `--json` è pensato per la CI, e i log della CI li leggono più persone di quante vedano la configurazione locale.\n\nAlla riga 249, un valore che inizia con `${` è un riferimento (per esempio a un input di VS Code), non un letterale, e viene saltato. Alla riga 251 il nome della variabile viene confrontato con `SECRET_NAME_RE`, e per gli header `Authorization` viene segnalato sempre. Le righe 257-268 applicano lo stesso controllo agli argomenti: `--api-key=...`, oppure `--token` seguito da un valore.\n\nÈ un'euristica basata sui nomi. Una variabile chiamata, per esempio, `SERVICE_CONFIG` che contiene una chiave non viene vista, mentre `AUTH_MODE=local` produce un falso positivo. Il livello MEDIUM riflette questa incertezza.\n\nCon l'incidente c'entra così: un server MCP riceve le variabili d'ambiente che il client gli passa. Ogni secret in chiaro nel JSON è quindi disponibile al processo, e a qualunque codice entri con un aggiornamento non fissato. Il ramo `else` di `analyze_server` (righe 300-305) applica la stessa cautela: per i server lanciati con un comando diretto, il messaggio chiede di verificare la versione con `pip show` o `npm ls`, «never by running the tool».",
+          "code": {
+            "file": "check_mcp_pins.py",
+            "from": 240,
+            "to": 269,
+            "note": "I riferimenti ${...} vengono saltati, i nomi sono confrontati con le regex, il valore non compare mai nel messaggio"
+          }
+        },
+        {
+          "heading": "Lato maintainer: verificare il commit del tag",
+          "body": "Il terzo file è per chi pubblica. I primi due step del job `verify-tag` corrispondono a due fatti dell'incidente.\n\nRighe 41-47: il commit del tag deve discendere da `origin/main`. Il tag `v0.18.1` puntava a un commit fuori da `main`. Il controllo richiede `fetch-depth: 0` (riga 38), perché con un checkout parziale manca la storia che serve a `git merge-base --is-ancestor`. Da solo non basta: con l'account del maintainer, e senza protezione sul branch, l'attaccante può pushare direttamente su `main`.\n\nRighe 49-58: il commit deve avere una firma che GitHub considera verificata, letta via API (`.commit.verification.verified`). I due commit dell'attacco non erano firmati. Anche questo controllo ha un limite. GitHub verifica la firma con le chiavi registrate sull'account, quindi chi controlla l'account intero può aggiungere una chiave propria e produrre commit «verified». La firma rende l'attacco più costoso se l'attaccante ha solo una sessione o un token con permesso di push, ma non ferma chi ha l'account completo. In questo caso il vettore d'accesso non è stato accertato.\n\nIl terzo step (righe 60-74) blocca i file binari aggiunti dopo l'ultimo tag, sfruttando il fatto che `git diff --numstat` scrive `-` e `-` per i binari. È un'altra euristica: codice malevolo in Python puro non la fa scattare. Notate anche `persist-credentials: false` e `permissions: {}` a livello di workflow: ogni job riceve solo i permessi che dichiara.",
+          "code": {
+            "file": "release.yml",
+            "from": 41,
+            "to": 58,
+            "note": "Il commit del tag deve stare su main e avere una firma verificata; fetch-depth: 0 serve al primo controllo"
+          }
+        },
+        {
+          "heading": "L'approvazione che mancava",
+          "body": "Secondo me questo è il controllo che avrebbe cambiato l'esito. Il job `publish` gira nell'environment `pypi` (righe 106-108). Se lo si configura come indica l'intestazione del file (righe 5-13), l'environment richiede un reviewer diverso da chi ha pushato il tag, grazie all'opzione «Prevent self-review». Con un solo account compromesso, l'attaccante avrebbe ottenuto un job in attesa, non un pacchetto su PyPI. Per pubblicare gli sarebbe servito un secondo account. Lo sostengo per un fatto preciso: il workflow non è stato toccato. L'attaccante ha usato la CI così com'era, e la CI ha pubblicato quello che il tag indicava. In tutta la catena nessun passaggio richiedeva le credenziali di una seconda persona.\n\nIl punto 3 dell'intestazione impedisce di saltare l'approvazione modificando il workflow. Se il Trusted Publisher su PyPI è configurato con il nome dell'environment, un workflow modificato senza `environment:` ottiene un token OIDC privo di quel claim, e PyPI rifiuta l'upload. Senza questa impostazione, per saltare l'approvazione basta togliere due righe di YAML nel commit del tag.\n\nDue scelte minori. `id-token: write` è concesso solo a questo job (riga 110). E il job non fa checkout del repository: scarica soltanto gli artefatti prodotti da `build`. Nessun codice del repository gira con il permesso di ottenere il token di publish.\n\nIl prezzo è una seconda persona disponibile a ogni release. In un progetto con un solo maintainer quella persona può non esserci, e l'approvazione si riduce a un clic della stessa persona che ha creato il tag, senza nessun controllo in più.",
+          "code": {
+            "file": "release.yml",
+            "from": 102,
+            "to": 118,
+            "note": "Environment 'pypi' con reviewer obbligatori, id-token solo qui, nessun checkout nel job che pubblica"
+          }
+        },
+        {
+          "heading": "Limiti, trade-off e come provarlo",
+          "body": "`python3 check_mcp_pins.py --project .` stampa i file letti e i finding ordinati per gravità; `--json` produce output strutturato. Le righe 339-355 ordinano i risultati e restituiscono exit code 1 se c'è almeno un HIGH. In CI i file utente non esistono, quindi conviene `--no-defaults --project .`: il job controlla solo `.vscode/mcp.json` e `.cursor/mcp.json` del repository, cioè quelli condivisi con il team.\n\nPer il cooldown: prendete un pacchetto con una release recente, mettetelo in un `requirements.in` e confrontate `uv pip compile requirements.in` con `uv pip compile --no-config requirements.in`. Con il cooldown attivo, il primo comando risolve una versione precedente. Per il workflow: usate un repository di prova collegato a TestPyPI, pushate un tag di test e verificate che `publish` resti in attesa di approvazione.\n\nI tre file sono esempi da leggere, adattare e provare in un ambiente isolato, non da copiare in produzione. Questi casi restano fuori:\n\n- **Hash.** Lo script controlla le versioni, non gli hash dei file. Una versione già pubblicata può ricevere nuovi file: il cooldown, che lavora sul singolo file, copre questo caso, il pin di sola versione no.\n- **Lista manuale.** `KNOWN_BAD_PACKAGES` va aggiornata a mano quando escono nuovi advisory.\n- **Falsi positivi.** Una specifica `git+...` fissata a un commit risulta comunque HIGH e va valutata a mano.\n- **Tempi di scoperta.** Il cooldown aiuta solo se la scoperta è rapida, come in questo caso. Con una release malevola rimasta inosservata per tre settimane, 7 giorni non bastano.\n- **Vettore d'accesso.** Come sia stato preso l'account non è accertato, quindi non si sa quale dei controlli sul tag avrebbe retto.\n\nIl primo passo misurabile è l'inventario: quanti server nelle vostre configurazioni partono con `uvx` o `npx` senza versione esatta, e chi nel team tiene aggiornato quell'elenco.",
+          "code": {
+            "file": "check_mcp_pins.py",
+            "from": 339,
+            "to": 355,
+            "note": "Ordinamento per gravità, riepilogo ed exit code 1 in presenza di HIGH, utilizzabile come gate in CI"
+          }
+        }
+      ],
+      "takeaways": [
+        "Fissate ogni server MCP a una versione esatta: `--from 'pacchetto==x.y.z'` per uvx, `pacchetto@x.y.z` per npx, digest `@sha256:` per i container. Poi verificate che quella versione non compaia in un advisory.",
+        "Mettete `exclude-newer = \"7 days\"` e `required-version = \">=0.9.17\"` nel uv.toml utente: per uvx la configurazione di progetto viene ignorata.",
+        "Leggete la versione installata dai metadati (`pip show`, `npm ls`), mai eseguendo il CLI di un pacchetto sospetto.",
+        "Se pubblicate con Trusted Publishing, usate un environment con un reviewer diverso da chi crea il tag e «Prevent self-review» attivo, e registrate lo stesso nome di environment nel Trusted Publisher su PyPI.",
+        "Controllate anche le immagini container: la 0.18.2 compromessa esisteva su GHCR ma non su PyPI."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 1,
+          "title": "La release 0.18.1: dal tag a uvx, con un'identità legittima",
+          "caption": "Come il wheel malevolo è arrivato all'utente, con gli orari UTC del 10 dicembre 2026. La pipeline ufficiale si autentica correttamente a ogni passaggio. Nessun passaggio però controlla chi ha scritto il commit, e tra il tag e il publish non c'è nessuna approvazione.",
+          "actors": [
+            {
+              "id": "att",
+              "label": "Account del maintainer (usato dall'attaccante)"
+            },
+            {
+              "id": "gh",
+              "label": "GitHub (repository e OIDC)"
+            },
+            {
+              "id": "ci",
+              "label": "Workflow di release (non modificato)"
+            },
+            {
+              "id": "pypi",
+              "label": "PyPI"
+            },
+            {
+              "id": "uvx",
+              "label": "Client AI con uvx"
+            }
+          ],
+          "messages": [
+            {
+              "from": "att",
+              "to": "gh",
+              "kind": "call",
+              "label": "2 commit non firmati (16:41) + tag v0.18.1 (16:49)",
+              "caption": "Nessuna regola del repository richiede una firma, e il tag punta a un commit fuori da main."
+            },
+            {
+              "from": "gh",
+              "to": "ci",
+              "kind": "async",
+              "label": "avvio del workflow sul tag v0.18.1",
+              "caption": "Il workflow non è stato toccato: costruisce quello che il tag indica."
+            },
+            {
+              "from": "ci",
+              "to": "gh",
+              "kind": "call",
+              "label": "richiesta token OIDC",
+              "caption": "Al momento del publish il job chiede a GitHub un token a vita breve."
+            },
+            {
+              "from": "gh",
+              "to": "ci",
+              "kind": "return",
+              "label": "token OIDC (repository, workflow, ref)",
+              "caption": "Il token è autentico, perché viene davvero dal workflow del progetto."
+            },
+            {
+              "from": "ci",
+              "to": "pypi",
+              "kind": "call",
+              "label": "token OIDC → credenziale temporanea",
+              "caption": "Trusted Publishing: PyPI accetta il workflow configurato. Non esiste un token a lunga durata da rubare, e non ne serve uno."
+            },
+            {
+              "from": "ci",
+              "to": "pypi",
+              "kind": "call",
+              "label": "upload wheel 0.18.1 + provenance (17:06)",
+              "caption": "Passano 17 minuti dal tag. La provenance descrive correttamente la build di un sorgente compromesso."
+            },
+            {
+              "from": "uvx",
+              "to": "pypi",
+              "kind": "call",
+              "label": "zotero-mcp-server senza versione (primo avvio o cache vuota)",
+              "caption": "Negli args c'è solo il nome del pacchetto, quindi la versione la sceglie l'indice."
+            },
+            {
+              "from": "pypi",
+              "to": "uvx",
+              "kind": "return",
+              "label": "wheel 0.18.1",
+              "caption": "Il client avvia il server come processo locale, con i permessi dell'utente."
+            },
+            {
+              "from": "pypi",
+              "to": "uvx",
+              "kind": "error",
+              "label": "0.18.1 non più installabile: quarantena (entro le 20:52)",
+              "caption": "Arriva dopo la segnalazione esterna di Endor Labs delle 17:18, al più tardi 3 ore e 46 minuti dopo l'upload."
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 8,
+          "title": "Il job publish con l'environment pypi: dove si ferma un account compromesso",
+          "caption": "Con il release.yml dell'articolo e le impostazioni descritte nella sua intestazione (righe 5-13), un solo account compromesso ottiene un job in attesa, non un pacchetto. Se l'attaccante toglie environment: dal workflow, il token OIDC non ha più il claim dell'environment e PyPI rifiuta l'upload.",
+          "actors": [
+            {
+              "id": "att",
+              "label": "Account del maintainer (attaccante)"
+            },
+            {
+              "id": "wf",
+              "label": "Workflow release.yml"
+            },
+            {
+              "id": "env",
+              "label": "Environment pypi (GitHub)"
+            },
+            {
+              "id": "rev",
+              "label": "Reviewer (seconda persona)"
+            },
+            {
+              "id": "pypi",
+              "label": "PyPI (Trusted Publisher)"
+            }
+          ],
+          "messages": [
+            {
+              "from": "att",
+              "to": "wf",
+              "kind": "async",
+              "label": "push tag v*",
+              "caption": "Prima di publish girano verify-tag e build. Nell'incidente verify-tag si sarebbe fermato subito (tag fuori da main, commit non firmati). Qui supponiamo che l'attaccante superi entrambi i job, per esempio pushando direttamente su main con l'account completo."
+            },
+            {
+              "from": "wf",
+              "to": "env",
+              "kind": "call",
+              "label": "job publish (environment: pypi) → in attesa di approvazione",
+              "caption": "Il job dichiara l'environment alle righe 106-108. Finché nessuno approva non parte, quindi non c'è nessun token OIDC."
+            },
+            {
+              "from": "att",
+              "to": "env",
+              "kind": "call",
+              "label": "approva il proprio deployment",
+              "caption": "Chi ha pushato il tag prova ad approvare da solo."
+            },
+            {
+              "from": "env",
+              "to": "att",
+              "kind": "error",
+              "label": "rifiutato (Prevent self-review)",
+              "caption": "Con un solo account compromesso il job resta in attesa e su PyPI non arriva niente."
+            },
+            {
+              "from": "rev",
+              "to": "env",
+              "kind": "call",
+              "label": "approvazione",
+              "caption": "Per pubblicare serve un secondo account. In un progetto con un solo maintainer questa persona può non esserci."
+            },
+            {
+              "from": "wf",
+              "to": "pypi",
+              "kind": "call",
+              "label": "token OIDC (claim environment: pypi) + upload",
+              "caption": "Il job parte solo adesso. id-token: write vale solo per questo job (riga 110), che non fa checkout e scarica soltanto gli artefatti di build. PyPI accetta, perché workflow ed environment corrispondono al Trusted Publisher."
+            },
+            {
+              "from": "att",
+              "to": "wf",
+              "kind": "async",
+              "label": "variante: tag su un commit che toglie environment:",
+              "caption": "Il tentativo di saltare l'approvazione togliendo due righe di YAML. Il job publish parte senza attendere nessuno."
+            },
+            {
+              "from": "wf",
+              "to": "pypi",
+              "kind": "call",
+              "label": "token OIDC senza claim environment + upload",
+              "caption": "Il token è autentico, ma non dice più da quale environment arriva."
+            },
+            {
+              "from": "pypi",
+              "to": "wf",
+              "kind": "error",
+              "label": "upload rifiutato",
+              "caption": "È il punto 3 dell'intestazione. Se il Trusted Publisher su PyPI non è configurato con l'environment pypi, questa variante pubblica."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "zotero-mcp-server 0.18.1: dal tag al client MCP",
+        "components": [
+          {
+            "id": "atk",
+            "kind": "attacker",
+            "label": "Account maintainer",
+            "detail": "accesso non accertato",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "repo",
+            "kind": "repo",
+            "label": "54yyyu/zotero-mcp",
+            "detail": "GitHub, tag v*",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "ci",
+            "kind": "ci",
+            "label": "Workflow release",
+            "detail": "Actions, Trusted Publishing",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "rev",
+            "kind": "user",
+            "label": "Reviewer",
+            "detail": "environment pypi",
+            "x": 2,
+            "y": 0
+          },
+          {
+            "id": "pypi",
+            "kind": "cloud",
+            "label": "PyPI",
+            "detail": "zotero-mcp-server",
+            "x": 3,
+            "y": 1
+          },
+          {
+            "id": "ghcr",
+            "kind": "container",
+            "label": "GHCR",
+            "detail": "ghcr.io/54yyyu/zotero-mcp",
+            "x": 3,
+            "y": 2
+          },
+          {
+            "id": "srv",
+            "kind": "server",
+            "label": "Server MCP",
+            "detail": "uvx o docker, locale",
+            "x": 4,
+            "y": 1
+          },
+          {
+            "id": "cfg",
+            "kind": "app",
+            "label": "Client MCP",
+            "detail": "config JSON locale",
+            "x": 4,
+            "y": 0
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "atk",
+            "to": "repo",
+            "label": "push + tag"
+          },
+          {
+            "id": "l2",
+            "from": "repo",
+            "to": "ci",
+            "label": "tag v*"
+          },
+          {
+            "id": "l3",
+            "from": "rev",
+            "to": "ci",
+            "label": "approvazione"
+          },
+          {
+            "id": "l4",
+            "from": "ci",
+            "to": "pypi",
+            "label": "publish OIDC"
+          },
+          {
+            "id": "l5",
+            "from": "ci",
+            "to": "ghcr",
+            "label": "immagini"
+          },
+          {
+            "id": "l6",
+            "from": "srv",
+            "to": "pypi",
+            "label": "risoluzione"
+          },
+          {
+            "id": "l7",
+            "from": "srv",
+            "to": "ghcr",
+            "label": "docker run"
+          },
+          {
+            "id": "l8",
+            "from": "cfg",
+            "to": "srv",
+            "label": "avvia"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "Il client (Claude Desktop, Cursor, VS Code) legge il JSON e avvia il server con uvx, senza conferma e con i permessi dell'utente. Negli args c'è solo il nome del pacchetto, quindi la versione la sceglie l'indice: al primo avvio o con la cache di uv vuota, in quella finestra arrivava la 0.18.1.",
+            "status": [
+              {
+                "id": "cfg",
+                "status": "active"
+              },
+              {
+                "id": "srv",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "ghcr",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "\"command\": \"uvx\""
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "zotero-mcp-server, senza versione"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "wheel 0.18.1",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "cfg",
+                "text": "args senza versione",
+                "tone": "warn"
+              },
+              {
+                "on": "pypi",
+                "text": "0.18.1 installabile per quasi 4 ore",
+                "tone": "danger"
+              },
+              {
+                "on": "srv",
+                "text": "primo avvio o cache vuota",
+                "tone": "warn"
+              },
+              {
+                "on": "srv",
+                "text": "permessi dell'utente",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "Due commit non firmati pushati con l'account del maintainer, tag v0.18.1 su un commit fuori da main: in 17 minuti il workflow, non modificato, pubblica il wheel su PyPI con l'identità del progetto e una provenance autentica. Su GHCR finisce anche una 0.18.2.",
+            "status": [
+              {
+                "id": "atk",
+                "status": "danger"
+              },
+              {
+                "id": "repo",
+                "status": "danger"
+              },
+              {
+                "id": "ci",
+                "status": "busy"
+              },
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "ghcr",
+                "status": "danger"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "srv",
+                "status": "dim"
+              },
+              {
+                "id": "cfg",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "attack",
+                "label": "16:41 commit non firmati"
+              },
+              {
+                "link": "l2",
+                "kind": "attack",
+                "label": "16:49 tag v0.18.1"
+              },
+              {
+                "link": "l4",
+                "kind": "attack",
+                "label": "17:06 wheel 0.18.1"
+              },
+              {
+                "link": "l5",
+                "kind": "attack",
+                "label": "immagini 0.18.1, 0.18.2"
+              }
+            ],
+            "badges": [
+              {
+                "on": "repo",
+                "text": "tag fuori da main",
+                "tone": "danger"
+              },
+              {
+                "on": "ci",
+                "text": "workflow invariato",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "tag → PyPI: 17 min",
+                "tone": "info"
+              },
+              {
+                "on": "pypi",
+                "text": "provenance valida",
+                "tone": "warn"
+              },
+              {
+                "on": "ghcr",
+                "text": "0.18.2 solo qui",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "Nessun controllo interno scatta: firma non richiesta, nessuna approvazione tra tag e publish, test verdi perché il codice non si attiva sotto pytest. La segnalazione arriva da fuori, Endor Labs alle 17:18; la quarantena entro le 20:52, 3 ore e 46 minuti dopo l'upload.",
+            "status": [
+              {
+                "id": "repo",
+                "status": "danger"
+              },
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "srv",
+                "status": "danger"
+              },
+              {
+                "id": "cfg",
+                "status": "idle"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "ghcr",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l4",
+                "kind": "attack",
+                "label": "wheel senza approvazione"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "wheel 0.18.1",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "repo",
+                "text": "firma non richiesta",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "pytest verde",
+                "tone": "warn"
+              },
+              {
+                "on": "rev",
+                "text": "nessuna approvazione",
+                "tone": "warn"
+              },
+              {
+                "on": "pypi",
+                "text": "17:18 Endor Labs",
+                "tone": "warn"
+              },
+              {
+                "on": "pypi",
+                "text": "quarantena entro 20:52",
+                "tone": "info"
+              },
+              {
+                "on": "srv",
+                "text": "eseguito all'avvio, anche con version",
+                "tone": "danger"
+              },
+              {
+                "on": "srv",
+                "text": "versione: pip show, non il CLI",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "Pin esatto nella config del client e cooldown in ~/.config/uv/uv.toml (uvx ignora la config di progetto): uv scarta i file caricati da meno di 7 giorni, quindi la 0.18.1, in quarantena in meno di 4 ore, non diventa mai candidata.",
+            "status": [
+              {
+                "id": "cfg",
+                "status": "safe"
+              },
+              {
+                "id": "srv",
+                "status": "safe"
+              },
+              {
+                "id": "pypi",
+                "status": "active"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "ghcr",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "--from ...==0.18.0"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "zotero-mcp-server==0.18.0"
+              },
+              {
+                "link": "l6",
+                "kind": "response",
+                "label": "wheel 0.18.0",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "cfg",
+                "text": "==0.18.0",
+                "tone": "ok"
+              },
+              {
+                "on": "srv",
+                "text": "exclude-newer = \"7 days\"",
+                "tone": "ok"
+              },
+              {
+                "on": "srv",
+                "text": "required-version >=0.9.17",
+                "tone": "info"
+              },
+              {
+                "on": "pypi",
+                "text": "0.18.1 esclusa (< 7 giorni)",
+                "tone": "ok"
+              },
+              {
+                "on": "pypi",
+                "text": "fix urgenti: +7 giorni",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "check_mcp_pins.py legge solo i file di configurazione e non avvia nessun server: segnala HIGH ogni runner Python senza versione esatta e confronta i pin con KNOWN_BAD_PACKAGES. Attenzione: PY_EXACT_RE accetta ==0.18.* come versione esatta.",
+            "status": [
+              {
+                "id": "cfg",
+                "status": "active"
+              },
+              {
+                "id": "srv",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "ghcr",
+                "status": "dim"
+              }
+            ],
+            "badges": [
+              {
+                "on": "cfg",
+                "text": "senza versione, @latest, >=: HIGH",
+                "tone": "danger"
+              },
+              {
+                "on": "cfg",
+                "text": "==0.18.1: KNOWN_BAD",
+                "tone": "danger"
+              },
+              {
+                "on": "cfg",
+                "text": "==0.18.* scambiato per pin",
+                "tone": "warn"
+              },
+              {
+                "on": "srv",
+                "text": "mai eseguito",
+                "tone": "info"
+              }
+            ],
+            "flows": []
+          },
+          {
+            "section": 5,
+            "caption": "La 0.18.2 non è mai arrivata su PyPI ma esisteva su GHCR: chi usava il server in container poteva riceverla. La gravità dipende da quanto il riferimento all'immagine può cambiare: solo il digest identifica un contenuto preciso.",
+            "status": [
+              {
+                "id": "ghcr",
+                "status": "danger"
+              },
+              {
+                "id": "srv",
+                "status": "danger"
+              },
+              {
+                "id": "cfg",
+                "status": "active"
+              },
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "docker run -e TOKEN"
+              },
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "ghcr.io/54yyyu/zotero-mcp"
+              },
+              {
+                "link": "l7",
+                "kind": "attack",
+                "label": "immagine 0.18.2",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "pypi",
+                "text": "nessuna 0.18.2",
+                "tone": "info"
+              },
+              {
+                "on": "ghcr",
+                "text": "KNOWN_BAD_IMAGES: 0.18.1, 0.18.2",
+                "tone": "danger"
+              },
+              {
+                "on": "cfg",
+                "text": ":latest HIGH · :0.18.0 MEDIUM",
+                "tone": "warn"
+              },
+              {
+                "on": "cfg",
+                "text": "@sha256: INFO",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "I secret in chiaro nella config arrivano al processo del server come variabili d'ambiente, e quindi a qualunque codice entri con un aggiornamento non fissato. check_secrets li segnala per nome, MEDIUM, senza mai stamparne il valore.",
+            "status": [
+              {
+                "id": "cfg",
+                "status": "active"
+              },
+              {
+                "id": "srv",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "active"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "ghcr",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l8",
+                "kind": "leak",
+                "label": "env con token"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "aggiornamento non fissato",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "cfg",
+                "text": "API_KEY in env: MEDIUM",
+                "tone": "warn"
+              },
+              {
+                "on": "cfg",
+                "text": "${input}: saltato",
+                "tone": "info"
+              },
+              {
+                "on": "cfg",
+                "text": "valore mai stampato",
+                "tone": "ok"
+              },
+              {
+                "on": "srv",
+                "text": "legge l'env",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "Il job verify-tag fa fallire un tag come v0.18.1: il commit non discende da origin/main e non ha una firma verificata, quindi nulla arriva a PyPI. Ma chi ha l'account può pushare su main senza protezione, e con l'account completo anche aggiungere una propria chiave.",
+            "status": [
+              {
+                "id": "atk",
+                "status": "danger"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "ci",
+                "status": "safe"
+              },
+              {
+                "id": "pypi",
+                "status": "safe"
+              },
+              {
+                "id": "ghcr",
+                "status": "idle"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "srv",
+                "status": "dim"
+              },
+              {
+                "id": "cfg",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "attack",
+                "label": "commit non firmati"
+              },
+              {
+                "link": "l2",
+                "kind": "attack",
+                "label": "tag v0.18.1"
+              },
+              {
+                "link": "l4",
+                "kind": "blocked",
+                "label": "nessun publish"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "fuori da main: exit 1",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "firma non verificata: exit 1",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "nuovi binari: euristica",
+                "tone": "info"
+              },
+              {
+                "on": "atk",
+                "text": "push diretto su main",
+                "tone": "warn"
+              },
+              {
+                "on": "atk",
+                "text": "account completo: chiave propria",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "Il job publish gira nell'environment pypi e attende un reviewer diverso da chi ha pushato il tag: con un solo account compromesso si ottiene un job in attesa. Un workflow modificato senza environment riceve un token OIDC che PyPI rifiuta.",
+            "status": [
+              {
+                "id": "atk",
+                "status": "danger"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "ci",
+                "status": "busy"
+              },
+              {
+                "id": "rev",
+                "status": "safe"
+              },
+              {
+                "id": "pypi",
+                "status": "safe"
+              },
+              {
+                "id": "ghcr",
+                "status": "idle"
+              },
+              {
+                "id": "srv",
+                "status": "dim"
+              },
+              {
+                "id": "cfg",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "attack",
+                "label": "tag da account compromesso"
+              },
+              {
+                "link": "l2",
+                "kind": "request",
+                "label": "tag v*"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "job in attesa",
+                "reverse": true
+              },
+              {
+                "link": "l4",
+                "kind": "blocked",
+                "label": "OIDC senza environment"
+              }
+            ],
+            "badges": [
+              {
+                "on": "rev",
+                "text": "Prevent self-review",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "id-token solo in publish",
+                "tone": "info"
+              },
+              {
+                "on": "pypi",
+                "text": "Trusted Publisher: env pypi",
+                "tone": "ok"
+              },
+              {
+                "on": "rev",
+                "text": "un solo maintainer: nessun controllo",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "Come provarlo: lo script con --no-defaults --project . sulle config condivise del repository, uv pip compile con e senza --no-config per il cooldown, un tag di test su TestPyPI per l'approvazione. Restano scoperti hash, lista manuale, falsi positivi e scoperte lente.",
+            "status": [
+              {
+                "id": "cfg",
+                "status": "active"
+              },
+              {
+                "id": "srv",
+                "status": "active"
+              },
+              {
+                "id": "pypi",
+                "status": "active"
+              },
+              {
+                "id": "ci",
+                "status": "busy"
+              },
+              {
+                "id": "rev",
+                "status": "active"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "ghcr",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "uv pip compile"
+              },
+              {
+                "link": "l6",
+                "kind": "response",
+                "label": "versione precedente",
+                "reverse": true
+              },
+              {
+                "link": "l2",
+                "kind": "request",
+                "label": "tag di test"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "publish in attesa",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "cfg",
+                "text": "exit 1 se c'è un HIGH",
+                "tone": "warn"
+              },
+              {
+                "on": "cfg",
+                "text": "versioni, non hash",
+                "tone": "warn"
+              },
+              {
+                "on": "cfg",
+                "text": "KNOWN_BAD a mano",
+                "tone": "info"
+              },
+              {
+                "on": "srv",
+                "text": "scoperta lenta: 7 giorni non bastano",
+                "tone": "warn"
+              },
+              {
+                "on": "rev",
+                "text": "TestPyPI: publish in attesa",
+                "tone": "ok"
+              }
+            ]
+          }
+        ]
+      },
+      "views": [
+        {
+          "section": 1,
+          "kind": "timeline",
+          "title": "10 dicembre 2026, orari UTC",
+          "caption": "Dal tag al wheel pubblico passano 17 minuti: il workflow, non modificato, pubblica quello che il tag indica.",
+          "events": [
+            {
+              "date": "16:41",
+              "label": "Due commit non firmati",
+              "detail": "Pushati con l'account del maintainer"
+            },
+            {
+              "date": "16:49",
+              "label": "Tag v0.18.1 fuori da main",
+              "detail": "Il workflow di release, non modificato, costruisce quel commit"
+            },
+            {
+              "date": "17:06",
+              "label": "Wheel 0.18.1 su PyPI",
+              "detail": "Identità legittima del progetto e provenance autentica"
+            },
+            {
+              "date": "17:18",
+              "label": "Endor Labs lo segnala"
+            },
+            {
+              "date": "entro 20:52",
+              "label": "PyPI lo mette in quarantena"
+            }
+          ]
+        },
+        {
+          "section": 2,
+          "kind": "numbers",
+          "title": "Quanto è durata la finestra",
+          "caption": "La segnalazione esterna è arrivata in pochi minuti, ma il pacchetto è rimasto installabile per ore.",
+          "items": [
+            {
+              "value": "11 min",
+              "label": "Tempo alla segnalazione di Endor Labs",
+              "detail": "Analisi statica, senza eseguire il codice"
+            },
+            {
+              "value": "3 h 46 min",
+              "label": "Tempo massimo dall'upload alla quarantena"
+            },
+            {
+              "value": "~3 h 30",
+              "label": "Ancora installabile dopo la segnalazione",
+              "detail": "Dalle 17:18 fino alla quarantena"
+            }
+          ]
+        },
+        {
+          "section": 4,
+          "kind": "matrix",
+          "title": "Come parse_python_spec legge la versione",
+          "caption": "Solo == e @versione contano come pin; ==0.18.* passa per versione esatta anche se avrebbe risolto la 0.18.1.",
+          "columns": [
+            "Esito del parsing",
+            "Conseguenza"
+          ],
+          "rows": [
+            {
+              "label": "nome==versione",
+              "cells": [
+                "pin esplicito (--from)",
+                "confronto con KNOWN_BAD_PACKAGES"
+              ]
+            },
+            {
+              "label": "nome@versione",
+              "cells": [
+                "pin, sintassi breve uvx",
+                "confronto con KNOWN_BAD_PACKAGES"
+              ]
+            },
+            {
+              "label": "nome@latest",
+              "cells": [
+                "versione assente",
+                "HIGH: risolve a ogni avvio"
+              ]
+            },
+            {
+              "label": "solo nome",
+              "cells": [
+                "versione assente",
+                "HIGH: usa l'ambiente in cache"
+              ]
+            },
+            {
+              "label": ">=0.18",
+              "cells": [
+                "None",
+                "HIGH"
+              ]
+            },
+            {
+              "label": "==0.18.*",
+              "cells": [
+                "preso per versione esatta",
+                "rischio: risolverebbe la 0.18.1"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 5,
+          "kind": "ladder",
+          "title": "Gravità per riferimento all'immagine",
+          "caption": "Più il riferimento può puntare a un'altra immagine, più alta è la gravità; solo il digest identifica un contenuto preciso.",
+          "steps": [
+            {
+              "label": "INFO",
+              "title": "Digest",
+              "facts": [
+                {
+                  "label": "Esempio",
+                  "value": "@sha256:"
+                },
+                {
+                  "label": "Perché",
+                  "value": "Identifica un contenuto preciso"
+                }
+              ]
+            },
+            {
+              "label": "MEDIUM",
+              "title": "Tag di versione",
+              "facts": [
+                {
+                  "label": "Esempio",
+                  "value": ":0.18.0"
+                },
+                {
+                  "label": "Perché",
+                  "value": "Chi controlla il repository può spostarlo su un'altra immagine"
+                }
+              ]
+            },
+            {
+              "label": "HIGH",
+              "title": "Tag mutabili per convenzione",
+              "facts": [
+                {
+                  "label": "Esempio",
+                  "value": "latest, main"
+                },
+                {
+                  "label": "Perché",
+                  "value": "Mutabili per convenzione"
+                },
+                {
+                  "label": "Ordine",
+                  "value": "Versioni segnalate controllate prima: :0.18.1 ha il messaggio specifico"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "section": 7,
+          "kind": "matrix",
+          "title": "I controlli sul tag e i loro limiti",
+          "caption": "I primi due step di verify-tag corrispondono a fatti dell'incidente, e nessuno dei tre controlli basta da solo.",
+          "columns": [
+            "Nell'incidente",
+            "Limite"
+          ],
+          "rows": [
+            {
+              "label": "Tag discende da origin/main",
+              "cells": [
+                "v0.18.1 su commit fuori da main",
+                "push diretto su main non protetto"
+              ]
+            },
+            {
+              "label": "Firma verificata da GitHub",
+              "cells": [
+                "due commit non firmati",
+                "account completo aggiunge una chiave"
+              ]
+            },
+            {
+              "label": "Nessun binario dopo l'ultimo tag",
+              "cells": [
+                "—",
+                "Python puro non lo fa scattare"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 8,
+          "kind": "compare",
+          "title": "Publish senza e con approvazione",
+          "caption": "Con l'environment pypi protetto e legato al Trusted Publisher, un solo account compromesso ottiene un job in attesa, non un pacchetto.",
+          "before": {
+            "label": "Nell'incidente",
+            "lines": [
+              "Workflow non modificato, usato così com'era",
+              "La CI pubblica quello che il tag indica",
+              "Nessun passaggio chiede una seconda persona",
+              "Togliere environment: salta l'approvazione"
+            ]
+          },
+          "after": {
+            "label": "Con environment pypi",
+            "lines": [
+              "publish attende un reviewer",
+              "Prevent self-review: serve un secondo account",
+              "Senza environment: token OIDC senza claim",
+              "PyPI rifiuta l'upload",
+              "id-token: write solo nel job publish"
+            ]
+          }
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "Come provarlo",
+          "caption": "Tre prove su script, cooldown e workflow, poi l'inventario come primo passo misurabile.",
+          "items": [
+            {
+              "label": "Script in CI con --no-defaults --project .",
+              "detail": "Controlla solo .vscode/mcp.json e .cursor/mcp.json; exit 1 con un HIGH"
+            },
+            {
+              "label": "Confronta uv pip compile con e senza --no-config",
+              "detail": "Con il cooldown, il comando senza --no-config risolve una versione precedente"
+            },
+            {
+              "label": "Pusha un tag di test verso TestPyPI",
+              "detail": "Verifica che publish resti in attesa di approvazione"
+            },
+            {
+              "label": "Aggiorna a mano KNOWN_BAD_PACKAGES",
+              "detail": "Quando escono nuovi advisory"
+            },
+            {
+              "label": "Conta i server uvx o npx senza versione esatta",
+              "detail": "E chi nel team tiene aggiornato l'elenco"
+            }
+          ]
+        }
+      ]
+    },
+    "en": {
+      "title": "Nearly 4 hours on PyPI, with valid provenance",
+      "subtitle": "Release 0.18.1 of zotero-mcp-server came out of the official pipeline carrying malicious code: what happened, and which checks people who install and people who publish need.",
+      "tldr": [
+        "On 10 December 2026, zotero-mcp-server 0.18.1 reached PyPI through the legitimate pipeline, with Trusted Publishing and valid provenance. It was built from unsigned commits and a tag pushed with the maintainer's account.",
+        "Provenance attests where a package was built, not whether its source can be trusted. The publish step had no approval from someone other than the person who created the tag.",
+        "For MCP server users: pin exact versions in clients, set a cooldown with `exclude-newer = \"7 days\"` in the user-level uv.toml (uv ≥ 0.9.17), and read the version from metadata, never by running the CLI."
+      ],
+      "sections": [
+        {
+          "heading": "What happened and why it matters to AI client users",
+          "body": "GitHub advisory GHSA-997x-r2vh-w8r5 (MAL-2026-21771 in the OSV database) flags version 0.18.1 of `zotero-mcp-server`, the PyPI package from the `54yyyu/zotero-mcp` repository, as malicious. It is a community project. Zotero itself is not involved, except as the application the server connects to.\n\nAn MCP server (Model Context Protocol, the protocol AI clients use to give the model access to external tools) usually runs on the user's machine: the client reads it from a JSON file and launches it on its own as a local process, with the same permissions as the user. The client might be Claude Desktop, Cursor or VS Code. No confirmation prompt appears before installation: a `\"command\": \"uvx\"` line in the configuration file is enough.\n\nThe risk lies in the `args`: if they contain only the package name, the index picks the version. According to StepSecurity, 0.18.1 was published on 10 December 2026 by the project's official pipeline, with valid provenance, and stayed installable for almost four hours. Anyone who started the server for the first time in that window, or with an empty uv cache, could have received it without noticing."
+        },
+        {
+          "heading": "The release chain, step by step",
+          "body": "To see why provenance didn't help, you have to separate two mechanisms that are often mentioned together.\n\n**Trusted Publishing.** Instead of an API token stored in the repository's secrets, PyPI accepts uploads only from a specific workflow in a specific GitHub repository. At publish time the job receives a short-lived OIDC token from GitHub containing the repository, workflow file, ref and environment, if any. PyPI exchanges it for a temporary credential. There is no long-lived token to steal.\n\n**Provenance.** A signed attestation that ties the published file to the repository, workflow and commit it was built from. It answers the question \"where does this wheel come from?\".\n\nNeither one says who wrote the commit, or whether anyone read it. This is the sequence reconstructed by the analyses (UTC times, 10 December 2026):\n\n- **16:41**: two unsigned commits pushed with the maintainer's account;\n- **16:49**: tag `v0.18.1` on a commit outside `main`;\n- **17:06**: the 0.18.1 wheel is on PyPI;\n- **17:18**: Endor Labs flags it;\n- **by 20:52**: PyPI quarantines it.\n\n17 minutes pass between the tag and the public package. The release workflow was not modified. It built what the tag pointed to and published it under the project's legitimate identity. The provenance it produced is authentic and correctly describes the build of a compromised source. The same pipelines also published images to GHCR, GitHub's container registry, and a version 0.18.2 that never reached PyPI ended up there too: more on that in the section on containers."
+        },
+        {
+          "heading": "Why no automated check stopped 0.18.1",
+          "body": "According to the analyses, the malicious code runs when the package starts, not inside a specific function. Running `zotero-mcp version` is enough to execute it. It has two conditions, though. It activates only if the server's configuration file exists on the system, so only on machines where the tool is actually in use. And it does nothing when running under pytest. That is why the test suite stays green: the malicious behavior is designed not to show up during tests.\n\nThe unsigned commits didn't trigger anything, because no repository rule required a signature. There was no approval between tag and publish.\n\nThe signal came from outside. Endor Labs' static analysis, which examines code without running it, flagged the release after 11 minutes. The PyPI quarantine came within 3 hours and 46 minutes of the upload: after the 17:18 report, the package stayed installable for up to about three and a half hours.\n\nOne detail that doesn't change the classification: Endor Labs describes the release as a dropper for macOS and Windows, but according to Socket the payloads, meaning the malware for the two systems, did not work in the lab. The injected code still ran on the machines of anyone who had installed 0.18.1, and the advisory treats it as malicious.\n\nThere is also a consequence for incident response. Running the CLI to find out which version is installed executes exactly the code you want to avoid. Read the version from metadata instead, for example with `pip show zotero-mcp-server`, which doesn't import the package."
+        },
+        {
+          "heading": "User side: pinning and cooldown with uv",
+          "body": "People who install have two defenses, and they work together: the exact version in the client configuration, and a cooldown, meaning a waiting period before accepting a new release.\n\nLines 7-9 explain where the file goes. uv's `tool` commands (`uvx`, `uv tool run`, `uv tool install`) ignore project configuration and read only user and system configuration. An `exclude-newer` in a repository's `pyproject.toml` does not protect an MCP server launched by Claude Desktop. The right file is `~/.config/uv/uv.toml`, or `%APPDATA%\\uv\\uv.toml` on Windows.\n\nLine 13 uses `required-version`. Relative durations like `\"7 days\"` have existed since uv 0.9.17, and the comment explains why the constraint is there: with an older uv you get an explicit error instead of a silently ignored cooldown.\n\nLine 20 enables the cooldown. The comparison is made against the upload time of each individual file, not the release date. So a wheel added later to an already old version stays excluded until 7 days have passed since its upload. A release quarantined in under four hours never becomes a candidate for resolution.\n\nLine 25 shows `exclude-newer-package`, which allows per-package exceptions. Exceptions are needed, because the cooldown also applies to security fixes: an urgent fix arrives only after 7 days, unless you exempt it by hand after checking it. Lines 27-30 point out that the cooldown doesn't replace the pin: the client configuration still has `--from 'zotero-mcp-server==0.18.0'`.",
+          "code": {
+            "file": "uv.toml",
+            "from": 7,
+            "to": 25,
+            "note": "Why the file must be at user level, the constraint on the uv version, and the per-file cutoff"
+          }
+        },
+        {
+          "heading": "Inside the script: how it tells whether a server is pinned",
+          "body": "`check_mcp_pins.py` reads the Claude Desktop, Cursor and VS Code configurations and doesn't run any server. It tries standard JSON first and, if that fails, strips comments with `strip_jsonc`, because VS Code's `mcp.json` allows them. Then it looks for the `mcpServers` or `servers` key, depending on the client. The check on Python runners is in these lines.\n\n`parse_python_spec` recognizes three forms. `name==version` (line 178, with the `PY_EXACT_RE` regex) is the explicit pin used with `--from`. `name@version` (lines 181-186) is uvx's short syntax, and `@latest` counts as no version. Everything else, including constraints like `>=0.18`, returns `None`. The name goes through `normalize` (line 146), which applies PyPI's normalization rules: `Zotero_MCP.Server` and `zotero-mcp-server` are the same package, and the comparison with `KNOWN_BAD_PACKAGES` has to treat them that way.\n\nIn `check_python_runner` a missing version produces a HIGH finding (lines 194-203). The message distinguishes two cases that people configuring these servers often miss. With `@latest`, uvx resolves the version on every launch. Without a version it uses the cached environment, and looks for the latest release only on first run or when the cache is cleared or refreshed. So an unpinned server runs whatever version was the latest the last time the cache was emptied, and usually nobody writes that down.\n\nLines 204-205 compare the pinned version against those already flagged. A pin protects against future releases, not against a compromised version chosen by hand: anyone who had pinned `==0.18.1` during those hours would remain exposed.\n\nIf you adapt the script, watch out for one case. Under Python's version rules, `==0.18.*` is a prefix constraint, but `PY_EXACT_RE` accepts it as an exact version, and that specifier would have resolved to 0.18.1 itself. Exclude `*` from the group that captures the version.",
+          "code": {
+            "file": "check_mcp_pins.py",
+            "from": 173,
+            "to": 206,
+            "note": "The three recognized specifier forms and the two different messages for @latest and for a missing version"
+          }
+        },
+        {
+          "heading": "The container case: 0.18.2 never reached PyPI",
+          "body": "The PyPI package wasn't the only channel. 0.18.2 never reached PyPI, but it existed as a GitHub tag and as images on GHCR (`ghcr.io/54yyyu/zotero-mcp`). That's why `KNOWN_BAD_IMAGES`, on lines 36-38, lists both versions. Someone who only searches PyPI finds no 0.18.2 and may conclude there's nothing else to check. Anyone running the server in a container, however, could have received it.\n\n`check_container` looks for the image after `run` and skips options that take a value, listed in `DOCKER_VALUE_OPTS`. Without that list, in `docker run -e TOKEN ghcr.io/...` the script would mistake `TOKEN` for the image name. On lines 231-232 the tag is looked for only in the last path segment, because a registry with a port (`registry:5000/img`) also contains a colon.\n\nSeverity depends on how easily the reference can point to a different image. An `@sha256:` digest is INFO. Tags that are mutable by convention, like `latest` and `main`, are HIGH. A version tag like `:0.18.0` is MEDIUM, because it can be moved too: whoever controls the repository can point it at another image. Only a digest identifies specific content. The order of the checks matters as well: the list of flagged versions comes before mutable tags, so `:0.18.1` gets the more specific message.",
+          "code": {
+            "file": "check_mcp_pins.py",
+            "from": 223,
+            "to": 237,
+            "note": "Extracting the image after 'run', checking flagged versions before mutable tags, digest as the only full pin"
+          }
+        },
+        {
+          "heading": "Plaintext secrets, without printing them",
+          "body": "An audit of MCP configurations almost always finds credentials: API tokens in `env`, `Authorization` headers for remote servers. `check_secrets` flags them without ever printing the value, because the `--json` output is meant for CI, and CI logs are read by more people than see the local configuration.\n\nOn line 249, a value starting with `${` is a reference (for example to a VS Code input), not a literal, and is skipped. On line 251 the variable name is matched against `SECRET_NAME_RE`, and `Authorization` headers are always flagged. Lines 257-268 apply the same check to arguments: `--api-key=...`, or `--token` followed by a value.\n\nIt's a name-based heuristic. A variable called, say, `SERVICE_CONFIG` that holds a key goes unnoticed, while `AUTH_MODE=local` produces a false positive. The MEDIUM level reflects that uncertainty.\n\nHere is how it relates to the incident: an MCP server receives the environment variables the client passes to it. Every plaintext secret in the JSON is therefore available to the process, and to any code that arrives with an unpinned update. The `else` branch of `analyze_server` (lines 300-305) applies the same caution: for servers launched with a direct command, the message asks you to check the version with `pip show` or `npm ls`, \"never by running the tool\".",
+          "code": {
+            "file": "check_mcp_pins.py",
+            "from": 240,
+            "to": 269,
+            "note": "${...} references are skipped, names are matched against regexes, the value never appears in the message"
+          }
+        },
+        {
+          "heading": "Maintainer side: verifying the tagged commit",
+          "body": "The third file is for publishers. The first two steps of the `verify-tag` job correspond to two facts from the incident.\n\nLines 41-47: the tagged commit must descend from `origin/main`. The `v0.18.1` tag pointed to a commit outside `main`. The check requires `fetch-depth: 0` (line 38), because a shallow checkout lacks the history `git merge-base --is-ancestor` needs. On its own it isn't enough: with the maintainer's account, and no branch protection, the attacker can push straight to `main`.\n\nLines 49-58: the commit must have a signature GitHub considers verified, read via the API (`.commit.verification.verified`). The two attack commits were unsigned. This check has a limit too. GitHub verifies signatures against the keys registered on the account, so whoever controls the whole account can add their own key and produce \"verified\" commits. Signing makes the attack more expensive if the attacker only has a session or a token with push permission, but it doesn't stop someone with the full account. In this case the access vector has not been established.\n\nThe third step (lines 60-74) blocks binary files added since the last tag, relying on the fact that `git diff --numstat` writes `-` and `-` for binaries. It's another heuristic: malicious code in pure Python won't trigger it. Note also `persist-credentials: false` and `permissions: {}` at workflow level: each job gets only the permissions it declares.",
+          "code": {
+            "file": "release.yml",
+            "from": 41,
+            "to": 58,
+            "note": "The tagged commit must be on main and carry a verified signature; fetch-depth: 0 is needed for the first check"
+          }
+        },
+        {
+          "heading": "The missing approval",
+          "body": "In my view, this is the check that would have changed the outcome. The `publish` job runs in the `pypi` environment (lines 106-108). If it's configured as the file header describes (lines 5-13), the environment requires a reviewer other than the person who pushed the tag, thanks to the \"Prevent self-review\" option. With a single compromised account, the attacker would have got a job waiting for approval, not a package on PyPI. Publishing would have required a second account. I base this on one specific fact: the workflow was not touched. The attacker used the CI as it was, and the CI published what the tag pointed to. Nowhere in the whole chain did any step require a second person's credentials.\n\nPoint 3 of the header prevents bypassing the approval by modifying the workflow. If the Trusted Publisher on PyPI is configured with the environment name, a modified workflow without `environment:` gets an OIDC token lacking that claim, and PyPI rejects the upload. Without this setting, bypassing the approval only takes removing two lines of YAML in the tagged commit.\n\nTwo smaller choices. `id-token: write` is granted only to this job (line 110). And the job doesn't check out the repository: it only downloads the artifacts produced by `build`. No repository code runs with permission to obtain the publish token.\n\nThe cost is a second person available for every release. In a single-maintainer project that person may not exist, and the approval shrinks to a click by the same person who created the tag, with no additional check.",
+          "code": {
+            "file": "release.yml",
+            "from": 102,
+            "to": 118,
+            "note": "'pypi' environment with required reviewers, id-token only here, no checkout in the publishing job"
+          }
+        },
+        {
+          "heading": "Limits, trade-offs and how to try it",
+          "body": "`python3 check_mcp_pins.py --project .` prints the files it read and the findings sorted by severity; `--json` produces structured output. Lines 339-355 sort the results and return exit code 1 if there is at least one HIGH. In CI the user files don't exist, so use `--no-defaults --project .`: the job checks only the repository's `.vscode/mcp.json` and `.cursor/mcp.json`, the ones shared with the team.\n\nFor the cooldown: take a package with a recent release, put it in a `requirements.in`, and compare `uv pip compile requirements.in` with `uv pip compile --no-config requirements.in`. With the cooldown active, the first command resolves an earlier version. For the workflow: use a test repository connected to TestPyPI, push a test tag, and check that `publish` waits for approval.\n\nThe three files are examples to read, adapt and test in an isolated environment, not to copy into production. These cases are out of scope:\n\n- **Hashes.** The script checks versions, not file hashes. An already published version can receive new files: the cooldown, which works per file, covers this case; a version-only pin does not.\n- **Manual list.** `KNOWN_BAD_PACKAGES` has to be updated by hand when new advisories come out.\n- **False positives.** A `git+...` specifier pinned to a commit still shows up as HIGH and needs to be assessed by hand.\n- **Discovery time.** The cooldown only helps if discovery is fast, as it was here. With a malicious release that went unnoticed for three weeks, 7 days isn't enough.\n- **Access vector.** How the account was taken over hasn't been established, so it's unknown which of the tag checks would have held.\n\nThe first measurable step is an inventory: how many servers in your configurations start with `uvx` or `npx` without an exact version, and who on the team keeps that list up to date.",
+          "code": {
+            "file": "check_mcp_pins.py",
+            "from": 339,
+            "to": 355,
+            "note": "Sorting by severity, summary and exit code 1 when there is a HIGH, usable as a CI gate"
+          }
+        }
+      ],
+      "takeaways": [
+        "Pin every MCP server to an exact version: `--from 'package==x.y.z'` for uvx, `package@x.y.z` for npx, an `@sha256:` digest for containers. Then check that the version doesn't appear in an advisory.",
+        "Put `exclude-newer = \"7 days\"` and `required-version = \">=0.9.17\"` in the user-level uv.toml: uvx ignores project configuration.",
+        "Read the installed version from metadata (`pip show`, `npm ls`), never by running the CLI of a suspicious package.",
+        "If you publish with Trusted Publishing, use an environment with a reviewer other than the person who creates the tag and \"Prevent self-review\" enabled, and register the same environment name in the Trusted Publisher on PyPI.",
+        "Check container images too: the compromised 0.18.2 existed on GHCR but not on PyPI."
+      ],
+      "figures": [
+        {
+          "kind": "sequence",
+          "section": 1,
+          "title": "Release 0.18.1: from tag to uvx, under a legitimate identity",
+          "caption": "How the malicious wheel reached users, with UTC times from 10 December 2026. The official pipeline authenticates correctly at every step. But no step checks who wrote the commit, and nothing requires approval between the tag and the publish.",
+          "actors": [
+            {
+              "id": "att",
+              "label": "Maintainer's account (used by the attacker)"
+            },
+            {
+              "id": "gh",
+              "label": "GitHub (repository and OIDC)"
+            },
+            {
+              "id": "ci",
+              "label": "Release workflow (unmodified)"
+            },
+            {
+              "id": "pypi",
+              "label": "PyPI"
+            },
+            {
+              "id": "uvx",
+              "label": "AI client using uvx"
+            }
+          ],
+          "messages": [
+            {
+              "from": "att",
+              "to": "gh",
+              "kind": "call",
+              "label": "2 unsigned commits (16:41) + tag v0.18.1 (16:49)",
+              "caption": "No repository rule requires a signature, and the tag points to a commit outside main."
+            },
+            {
+              "from": "gh",
+              "to": "ci",
+              "kind": "async",
+              "label": "workflow triggered on tag v0.18.1",
+              "caption": "Nobody touched the workflow. It builds whatever the tag points to."
+            },
+            {
+              "from": "ci",
+              "to": "gh",
+              "kind": "call",
+              "label": "OIDC token request",
+              "caption": "At publish time the job asks GitHub for a short-lived token."
+            },
+            {
+              "from": "gh",
+              "to": "ci",
+              "kind": "return",
+              "label": "OIDC token (repository, workflow, ref)",
+              "caption": "The token is genuine because it really does come from the project's workflow."
+            },
+            {
+              "from": "ci",
+              "to": "pypi",
+              "kind": "call",
+              "label": "OIDC token → temporary credential",
+              "caption": "Trusted Publishing: PyPI accepts the configured workflow. There is no long-lived token to steal, and the attacker doesn't need one."
+            },
+            {
+              "from": "ci",
+              "to": "pypi",
+              "kind": "call",
+              "label": "upload of wheel 0.18.1 + provenance (17:06)",
+              "caption": "17 minutes after the tag. The provenance accurately describes a build of compromised source code."
+            },
+            {
+              "from": "uvx",
+              "to": "pypi",
+              "kind": "call",
+              "label": "zotero-mcp-server, no version pinned (first run or empty cache)",
+              "caption": "The args contain only the package name, so the index chooses the version."
+            },
+            {
+              "from": "pypi",
+              "to": "uvx",
+              "kind": "return",
+              "label": "wheel 0.18.1",
+              "caption": "The client starts the server as a local process with the user's permissions."
+            },
+            {
+              "from": "pypi",
+              "to": "uvx",
+              "kind": "error",
+              "label": "0.18.1 can no longer be installed: quarantined (by 20:52)",
+              "caption": "This came after Endor Labs reported the release from outside the project at 17:18, and no later than 3 hours 46 minutes after the upload."
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "section": 8,
+          "title": "The publish job with the pypi environment: where a compromised account gets stuck",
+          "caption": "With the article's release.yml and the settings listed in its header (lines 5-13), a single compromised account gets a job waiting for approval, not a package. If the attacker removes environment: from the workflow, the OIDC token no longer carries the environment claim and PyPI rejects the upload.",
+          "actors": [
+            {
+              "id": "att",
+              "label": "Maintainer's account (attacker)"
+            },
+            {
+              "id": "wf",
+              "label": "release.yml workflow"
+            },
+            {
+              "id": "env",
+              "label": "pypi environment (GitHub)"
+            },
+            {
+              "id": "rev",
+              "label": "Reviewer (a second person)"
+            },
+            {
+              "id": "pypi",
+              "label": "PyPI (Trusted Publisher)"
+            }
+          ],
+          "messages": [
+            {
+              "from": "att",
+              "to": "wf",
+              "kind": "async",
+              "label": "push tag v*",
+              "caption": "verify-tag and build run before publish. In the incident, verify-tag would have stopped at once (tag outside main, unsigned commits). Here we assume the attacker gets past both jobs, for example by pushing straight to main with full access to the account."
+            },
+            {
+              "from": "wf",
+              "to": "env",
+              "kind": "call",
+              "label": "publish job (environment: pypi) → waiting for approval",
+              "caption": "The job declares the environment on lines 106-108. It won't start until someone approves it, so no OIDC token is issued."
+            },
+            {
+              "from": "att",
+              "to": "env",
+              "kind": "call",
+              "label": "approves their own deployment",
+              "caption": "The person who pushed the tag tries to approve it themselves."
+            },
+            {
+              "from": "env",
+              "to": "att",
+              "kind": "error",
+              "label": "rejected (Prevent self-review)",
+              "caption": "With only one compromised account, the job keeps waiting and nothing reaches PyPI."
+            },
+            {
+              "from": "rev",
+              "to": "env",
+              "kind": "call",
+              "label": "approval",
+              "caption": "Publishing needs a second account. A project with a single maintainer may not have anyone to fill this role."
+            },
+            {
+              "from": "wf",
+              "to": "pypi",
+              "kind": "call",
+              "label": "OIDC token (claim environment: pypi) + upload",
+              "caption": "Only now does the job start. id-token: write applies to this job alone (line 110), which does no checkout and only downloads the build artifacts. PyPI accepts the upload because the workflow and environment match the Trusted Publisher."
+            },
+            {
+              "from": "att",
+              "to": "wf",
+              "kind": "async",
+              "label": "variant: tag on a commit that removes environment:",
+              "caption": "An attempt to skip approval by deleting two lines of YAML. The publish job starts without waiting for anyone."
+            },
+            {
+              "from": "wf",
+              "to": "pypi",
+              "kind": "call",
+              "label": "OIDC token without environment claim + upload",
+              "caption": "The token is genuine, but it no longer says which environment it comes from."
+            },
+            {
+              "from": "pypi",
+              "to": "wf",
+              "kind": "error",
+              "label": "upload rejected",
+              "caption": "This is point 3 in the header. If the Trusted Publisher on PyPI isn't configured with the pypi environment, this variant gets published."
+            }
+          ]
+        }
+      ],
+      "stage": {
+        "title": "zotero-mcp-server 0.18.1: from tag to MCP client",
+        "components": [
+          {
+            "id": "atk",
+            "kind": "attacker",
+            "label": "Maintainer account",
+            "detail": "access path unconfirmed",
+            "x": 0,
+            "y": 1
+          },
+          {
+            "id": "repo",
+            "kind": "repo",
+            "label": "54yyyu/zotero-mcp",
+            "detail": "GitHub, v* tags",
+            "x": 1,
+            "y": 1
+          },
+          {
+            "id": "ci",
+            "kind": "ci",
+            "label": "Release workflow",
+            "detail": "Actions, Trusted Publishing",
+            "x": 2,
+            "y": 1
+          },
+          {
+            "id": "rev",
+            "kind": "user",
+            "label": "Reviewer",
+            "detail": "pypi environment",
+            "x": 2,
+            "y": 0
+          },
+          {
+            "id": "pypi",
+            "kind": "cloud",
+            "label": "PyPI",
+            "detail": "zotero-mcp-server",
+            "x": 3,
+            "y": 1
+          },
+          {
+            "id": "ghcr",
+            "kind": "container",
+            "label": "GHCR",
+            "detail": "ghcr.io/54yyyu/zotero-mcp",
+            "x": 3,
+            "y": 2
+          },
+          {
+            "id": "srv",
+            "kind": "server",
+            "label": "MCP server",
+            "detail": "uvx or docker, local",
+            "x": 4,
+            "y": 1
+          },
+          {
+            "id": "cfg",
+            "kind": "app",
+            "label": "MCP client",
+            "detail": "local JSON config",
+            "x": 4,
+            "y": 0
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from": "atk",
+            "to": "repo",
+            "label": "push + tag"
+          },
+          {
+            "id": "l2",
+            "from": "repo",
+            "to": "ci",
+            "label": "v* tag"
+          },
+          {
+            "id": "l3",
+            "from": "rev",
+            "to": "ci",
+            "label": "approval"
+          },
+          {
+            "id": "l4",
+            "from": "ci",
+            "to": "pypi",
+            "label": "OIDC publish"
+          },
+          {
+            "id": "l5",
+            "from": "ci",
+            "to": "ghcr",
+            "label": "images"
+          },
+          {
+            "id": "l6",
+            "from": "srv",
+            "to": "pypi",
+            "label": "resolution"
+          },
+          {
+            "id": "l7",
+            "from": "srv",
+            "to": "ghcr",
+            "label": "docker run"
+          },
+          {
+            "id": "l8",
+            "from": "cfg",
+            "to": "srv",
+            "label": "launches"
+          }
+        ],
+        "states": [
+          {
+            "section": 0,
+            "caption": "The client (Claude Desktop, Cursor, VS Code) reads the JSON and launches the server with uvx, without asking and with the user's permissions. The args hold only the package name, so the index picks the version: on first launch, or with an empty uv cache, anyone launching it in that window got 0.18.1.",
+            "status": [
+              {
+                "id": "cfg",
+                "status": "active"
+              },
+              {
+                "id": "srv",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "ghcr",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "\"command\": \"uvx\""
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "zotero-mcp-server, unpinned"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "0.18.1 wheel",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "cfg",
+                "text": "unpinned args",
+                "tone": "warn"
+              },
+              {
+                "on": "pypi",
+                "text": "0.18.1 installable for almost 4 hours",
+                "tone": "danger"
+              },
+              {
+                "on": "srv",
+                "text": "first launch or empty cache",
+                "tone": "warn"
+              },
+              {
+                "on": "srv",
+                "text": "user's permissions",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "caption": "Two unsigned commits pushed from the maintainer's account, and a v0.18.1 tag on a commit outside main: within 17 minutes the unmodified workflow publishes the wheel to PyPI under the project's identity, with genuine provenance. A 0.18.2 also lands on GHCR.",
+            "status": [
+              {
+                "id": "atk",
+                "status": "danger"
+              },
+              {
+                "id": "repo",
+                "status": "danger"
+              },
+              {
+                "id": "ci",
+                "status": "busy"
+              },
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "ghcr",
+                "status": "danger"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "srv",
+                "status": "dim"
+              },
+              {
+                "id": "cfg",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "attack",
+                "label": "16:41 unsigned commits"
+              },
+              {
+                "link": "l2",
+                "kind": "attack",
+                "label": "16:49 v0.18.1 tag"
+              },
+              {
+                "link": "l4",
+                "kind": "attack",
+                "label": "17:06 0.18.1 wheel"
+              },
+              {
+                "link": "l5",
+                "kind": "attack",
+                "label": "0.18.1, 0.18.2 images"
+              }
+            ],
+            "badges": [
+              {
+                "on": "repo",
+                "text": "tag outside main",
+                "tone": "danger"
+              },
+              {
+                "on": "ci",
+                "text": "workflow unchanged",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "tag → PyPI: 17 min",
+                "tone": "info"
+              },
+              {
+                "on": "pypi",
+                "text": "valid provenance",
+                "tone": "warn"
+              },
+              {
+                "on": "ghcr",
+                "text": "0.18.2 only here",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "caption": "No internal check fires: signatures aren't required, nobody approves between tag and publish, and tests pass because the code doesn't activate under pytest. The alert comes from outside, from Endor Labs at 17:18; quarantine follows by 20:52, 3 hours 46 minutes after the upload.",
+            "status": [
+              {
+                "id": "repo",
+                "status": "danger"
+              },
+              {
+                "id": "ci",
+                "status": "active"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "danger"
+              },
+              {
+                "id": "srv",
+                "status": "danger"
+              },
+              {
+                "id": "cfg",
+                "status": "idle"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "ghcr",
+                "status": "idle"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l4",
+                "kind": "attack",
+                "label": "wheel without approval"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "0.18.1 wheel",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "repo",
+                "text": "signatures not required",
+                "tone": "warn"
+              },
+              {
+                "on": "ci",
+                "text": "pytest green",
+                "tone": "warn"
+              },
+              {
+                "on": "rev",
+                "text": "no approval",
+                "tone": "warn"
+              },
+              {
+                "on": "pypi",
+                "text": "17:18 Endor Labs",
+                "tone": "warn"
+              },
+              {
+                "on": "pypi",
+                "text": "quarantined by 20:52",
+                "tone": "info"
+              },
+              {
+                "on": "srv",
+                "text": "runs at startup, even with version",
+                "tone": "danger"
+              },
+              {
+                "on": "srv",
+                "text": "version: pip show, not the CLI",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "caption": "An exact pin in the client config, plus a cooldown in ~/.config/uv/uv.toml (uvx ignores project config): uv skips files uploaded less than 7 days ago, so 0.18.1, quarantined in under 4 hours, is never a candidate.",
+            "status": [
+              {
+                "id": "cfg",
+                "status": "safe"
+              },
+              {
+                "id": "srv",
+                "status": "safe"
+              },
+              {
+                "id": "pypi",
+                "status": "active"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "ghcr",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "--from ...==0.18.0"
+              },
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "zotero-mcp-server==0.18.0"
+              },
+              {
+                "link": "l6",
+                "kind": "response",
+                "label": "0.18.0 wheel",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "cfg",
+                "text": "==0.18.0",
+                "tone": "ok"
+              },
+              {
+                "on": "srv",
+                "text": "exclude-newer = \"7 days\"",
+                "tone": "ok"
+              },
+              {
+                "on": "srv",
+                "text": "required-version >=0.9.17",
+                "tone": "info"
+              },
+              {
+                "on": "pypi",
+                "text": "0.18.1 excluded (< 7 days)",
+                "tone": "ok"
+              },
+              {
+                "on": "pypi",
+                "text": "urgent fixes: +7 days",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "caption": "check_mcp_pins.py only reads config files and never starts a server: it flags as HIGH every Python runner without an exact version and checks pins against KNOWN_BAD_PACKAGES. Caveat: PY_EXACT_RE accepts ==0.18.* as an exact version.",
+            "status": [
+              {
+                "id": "cfg",
+                "status": "active"
+              },
+              {
+                "id": "srv",
+                "status": "dim"
+              },
+              {
+                "id": "pypi",
+                "status": "dim"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "ghcr",
+                "status": "dim"
+              }
+            ],
+            "badges": [
+              {
+                "on": "cfg",
+                "text": "unpinned, @latest, >=: HIGH",
+                "tone": "danger"
+              },
+              {
+                "on": "cfg",
+                "text": "==0.18.1: KNOWN_BAD",
+                "tone": "danger"
+              },
+              {
+                "on": "cfg",
+                "text": "==0.18.* mistaken for a pin",
+                "tone": "warn"
+              },
+              {
+                "on": "srv",
+                "text": "never executed",
+                "tone": "info"
+              }
+            ],
+            "flows": []
+          },
+          {
+            "section": 5,
+            "caption": "0.18.2 never reached PyPI, but it was on GHCR: anyone running the server in a container could have pulled it. Severity depends on how far the image reference can drift: only a digest pins exact content.",
+            "status": [
+              {
+                "id": "ghcr",
+                "status": "danger"
+              },
+              {
+                "id": "srv",
+                "status": "danger"
+              },
+              {
+                "id": "cfg",
+                "status": "active"
+              },
+              {
+                "id": "pypi",
+                "status": "idle"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l8",
+                "kind": "request",
+                "label": "docker run -e TOKEN"
+              },
+              {
+                "link": "l7",
+                "kind": "request",
+                "label": "ghcr.io/54yyyu/zotero-mcp"
+              },
+              {
+                "link": "l7",
+                "kind": "attack",
+                "label": "0.18.2 image",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "pypi",
+                "text": "no 0.18.2",
+                "tone": "info"
+              },
+              {
+                "on": "ghcr",
+                "text": "KNOWN_BAD_IMAGES: 0.18.1, 0.18.2",
+                "tone": "danger"
+              },
+              {
+                "on": "cfg",
+                "text": ":latest HIGH · :0.18.0 MEDIUM",
+                "tone": "warn"
+              },
+              {
+                "on": "cfg",
+                "text": "@sha256: INFO",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "section": 6,
+            "caption": "Plaintext secrets in the config reach the server process as environment variables, and so reach any code that arrives with an unpinned update. check_secrets flags them by name as MEDIUM and never prints their values.",
+            "status": [
+              {
+                "id": "cfg",
+                "status": "active"
+              },
+              {
+                "id": "srv",
+                "status": "danger"
+              },
+              {
+                "id": "pypi",
+                "status": "active"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "dim"
+              },
+              {
+                "id": "ci",
+                "status": "dim"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "ghcr",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l8",
+                "kind": "leak",
+                "label": "env with token"
+              },
+              {
+                "link": "l6",
+                "kind": "attack",
+                "label": "unpinned update",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "cfg",
+                "text": "API_KEY in env: MEDIUM",
+                "tone": "warn"
+              },
+              {
+                "on": "cfg",
+                "text": "${input}: skipped",
+                "tone": "info"
+              },
+              {
+                "on": "cfg",
+                "text": "value never printed",
+                "tone": "ok"
+              },
+              {
+                "on": "srv",
+                "text": "reads the env",
+                "tone": "danger"
+              }
+            ]
+          },
+          {
+            "section": 7,
+            "caption": "The verify-tag job fails a tag like v0.18.1: the commit doesn't descend from origin/main and has no verified signature, so nothing reaches PyPI. But whoever holds the account can push to an unprotected main, and with full account access can also add their own key.",
+            "status": [
+              {
+                "id": "atk",
+                "status": "danger"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "ci",
+                "status": "safe"
+              },
+              {
+                "id": "pypi",
+                "status": "safe"
+              },
+              {
+                "id": "ghcr",
+                "status": "idle"
+              },
+              {
+                "id": "rev",
+                "status": "dim"
+              },
+              {
+                "id": "srv",
+                "status": "dim"
+              },
+              {
+                "id": "cfg",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "attack",
+                "label": "unsigned commits"
+              },
+              {
+                "link": "l2",
+                "kind": "attack",
+                "label": "v0.18.1 tag"
+              },
+              {
+                "link": "l4",
+                "kind": "blocked",
+                "label": "no publish"
+              }
+            ],
+            "badges": [
+              {
+                "on": "ci",
+                "text": "outside main: exit 1",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "unverified signature: exit 1",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "new binaries: heuristic",
+                "tone": "info"
+              },
+              {
+                "on": "atk",
+                "text": "direct push to main",
+                "tone": "warn"
+              },
+              {
+                "on": "atk",
+                "text": "full account: own key",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 8,
+            "caption": "The publish job runs in the pypi environment and waits for a reviewer other than whoever pushed the tag: a single compromised account only gets a pending job. A modified workflow without the environment gets an OIDC token that PyPI rejects.",
+            "status": [
+              {
+                "id": "atk",
+                "status": "danger"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "ci",
+                "status": "busy"
+              },
+              {
+                "id": "rev",
+                "status": "safe"
+              },
+              {
+                "id": "pypi",
+                "status": "safe"
+              },
+              {
+                "id": "ghcr",
+                "status": "idle"
+              },
+              {
+                "id": "srv",
+                "status": "dim"
+              },
+              {
+                "id": "cfg",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l1",
+                "kind": "attack",
+                "label": "tag from compromised account"
+              },
+              {
+                "link": "l2",
+                "kind": "request",
+                "label": "v* tag"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "pending job",
+                "reverse": true
+              },
+              {
+                "link": "l4",
+                "kind": "blocked",
+                "label": "OIDC without environment"
+              }
+            ],
+            "badges": [
+              {
+                "on": "rev",
+                "text": "Prevent self-review",
+                "tone": "ok"
+              },
+              {
+                "on": "ci",
+                "text": "id-token only in publish",
+                "tone": "info"
+              },
+              {
+                "on": "pypi",
+                "text": "Trusted Publisher: pypi env",
+                "tone": "ok"
+              },
+              {
+                "on": "rev",
+                "text": "single maintainer: no check",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "section": 9,
+            "caption": "How to test it: the script with --no-defaults --project . on the repository's shared configs, uv pip compile with and without --no-config for the cooldown, and a test tag on TestPyPI for the approval. Still uncovered: hashes, the manual list, false positives and slow discoveries.",
+            "status": [
+              {
+                "id": "cfg",
+                "status": "active"
+              },
+              {
+                "id": "srv",
+                "status": "active"
+              },
+              {
+                "id": "pypi",
+                "status": "active"
+              },
+              {
+                "id": "ci",
+                "status": "busy"
+              },
+              {
+                "id": "rev",
+                "status": "active"
+              },
+              {
+                "id": "atk",
+                "status": "dim"
+              },
+              {
+                "id": "repo",
+                "status": "active"
+              },
+              {
+                "id": "ghcr",
+                "status": "dim"
+              }
+            ],
+            "flows": [
+              {
+                "link": "l6",
+                "kind": "request",
+                "label": "uv pip compile"
+              },
+              {
+                "link": "l6",
+                "kind": "response",
+                "label": "previous version",
+                "reverse": true
+              },
+              {
+                "link": "l2",
+                "kind": "request",
+                "label": "test tag"
+              },
+              {
+                "link": "l3",
+                "kind": "request",
+                "label": "publish pending",
+                "reverse": true
+              }
+            ],
+            "badges": [
+              {
+                "on": "cfg",
+                "text": "exit 1 on any HIGH",
+                "tone": "warn"
+              },
+              {
+                "on": "cfg",
+                "text": "versions, not hashes",
+                "tone": "warn"
+              },
+              {
+                "on": "cfg",
+                "text": "KNOWN_BAD maintained by hand",
+                "tone": "info"
+              },
+              {
+                "on": "srv",
+                "text": "slow discovery: 7 days not enough",
+                "tone": "warn"
+              },
+              {
+                "on": "rev",
+                "text": "TestPyPI: publish pending",
+                "tone": "ok"
+              }
+            ]
+          }
+        ]
+      },
+      "views": [
+        {
+          "section": 1,
+          "kind": "timeline",
+          "title": "10 December 2026, times in UTC",
+          "caption": "The tag became a public wheel in 17 minutes: the release workflow was never modified and simply published whatever the tag pointed to.",
+          "events": [
+            {
+              "date": "16:41",
+              "label": "Two unsigned commits",
+              "detail": "Pushed with the maintainer's account"
+            },
+            {
+              "date": "16:49",
+              "label": "Tag v0.18.1 outside main",
+              "detail": "The release workflow, never modified, builds that commit"
+            },
+            {
+              "date": "17:06",
+              "label": "Wheel 0.18.1 on PyPI",
+              "detail": "The project's real identity and authentic provenance"
+            },
+            {
+              "date": "17:18",
+              "label": "Endor Labs flags it"
+            },
+            {
+              "date": "by 20:52",
+              "label": "PyPI quarantines it"
+            }
+          ]
+        },
+        {
+          "section": 2,
+          "kind": "numbers",
+          "title": "How long the window lasted",
+          "caption": "An outside party flagged the package within minutes, but it could still be installed for hours.",
+          "items": [
+            {
+              "value": "11 min",
+              "label": "Time until Endor Labs flagged it",
+              "detail": "Static analysis, without running the code"
+            },
+            {
+              "value": "3 h 46 min",
+              "label": "Longest possible time from upload to quarantine"
+            },
+            {
+              "value": "~3 h 30",
+              "label": "Still installable after it was flagged",
+              "detail": "From 17:18 until the quarantine"
+            }
+          ]
+        },
+        {
+          "section": 4,
+          "kind": "matrix",
+          "title": "How parse_python_spec reads the version",
+          "caption": "Only == and @version count as pins, and ==0.18.* is treated as an exact version even though it would have resolved to 0.18.1.",
+          "columns": [
+            "Parse result",
+            "Consequence"
+          ],
+          "rows": [
+            {
+              "label": "name==version",
+              "cells": [
+                "explicit pin (--from)",
+                "checked against KNOWN_BAD_PACKAGES"
+              ]
+            },
+            {
+              "label": "name@version",
+              "cells": [
+                "pin, short uvx syntax",
+                "checked against KNOWN_BAD_PACKAGES"
+              ]
+            },
+            {
+              "label": "name@latest",
+              "cells": [
+                "no version",
+                "HIGH: resolves on every launch"
+              ]
+            },
+            {
+              "label": "name only",
+              "cells": [
+                "no version",
+                "HIGH: uses the cached environment"
+              ]
+            },
+            {
+              "label": ">=0.18",
+              "cells": [
+                "None",
+                "HIGH"
+              ]
+            },
+            {
+              "label": "==0.18.*",
+              "cells": [
+                "treated as exact version",
+                "risk: would resolve to 0.18.1"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 5,
+          "kind": "ladder",
+          "title": "Severity by image reference",
+          "caption": "The more easily a reference can be pointed at a different image, the higher the severity. Only a digest identifies specific content.",
+          "steps": [
+            {
+              "label": "INFO",
+              "title": "Digest",
+              "facts": [
+                {
+                  "label": "Example",
+                  "value": "@sha256:"
+                },
+                {
+                  "label": "Why",
+                  "value": "Identifies specific content"
+                }
+              ]
+            },
+            {
+              "label": "MEDIUM",
+              "title": "Version tag",
+              "facts": [
+                {
+                  "label": "Example",
+                  "value": ":0.18.0"
+                },
+                {
+                  "label": "Why",
+                  "value": "Whoever controls the repository can point it at another image"
+                }
+              ]
+            },
+            {
+              "label": "HIGH",
+              "title": "Tags mutable by convention",
+              "facts": [
+                {
+                  "label": "Example",
+                  "value": "latest, main"
+                },
+                {
+                  "label": "Why",
+                  "value": "Mutable by convention"
+                },
+                {
+                  "label": "Order",
+                  "value": "Flagged versions are checked first, so :0.18.1 gets its own message"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "section": 7,
+          "kind": "matrix",
+          "title": "The tag checks and their limits",
+          "caption": "The first two verify-tag steps each match something that happened in the incident, and none of the three checks is enough by itself.",
+          "columns": [
+            "In the incident",
+            "Limit"
+          ],
+          "rows": [
+            {
+              "label": "Tag descends from origin/main",
+              "cells": [
+                "v0.18.1 on a commit outside main",
+                "direct push to main not protected"
+              ]
+            },
+            {
+              "label": "Signature verified by GitHub",
+              "cells": [
+                "two unsigned commits",
+                "full account access can add a key"
+              ]
+            },
+            {
+              "label": "No binaries since the last tag",
+              "cells": [
+                "—",
+                "pure Python doesn't trigger it"
+              ]
+            }
+          ]
+        },
+        {
+          "section": 8,
+          "kind": "compare",
+          "title": "Publishing without and with approval",
+          "caption": "With the pypi environment protected and tied to the Trusted Publisher, a single compromised account gets a job waiting for approval, not a published package.",
+          "before": {
+            "label": "In the incident",
+            "lines": [
+              "Workflow never modified, used as it was",
+              "CI publishes whatever the tag points to",
+              "No step requires a second person",
+              "Removing environment: skips approval"
+            ]
+          },
+          "after": {
+            "label": "With the pypi environment",
+            "lines": [
+              "publish waits for a reviewer",
+              "Prevent self-review: a second account is needed",
+              "Without environment: OIDC token lacks the claim",
+              "PyPI rejects the upload",
+              "id-token: write only in the publish job"
+            ]
+          }
+        },
+        {
+          "section": 9,
+          "kind": "checklist",
+          "title": "How to try it",
+          "caption": "Three tests, one each for the script, the cooldown and the workflow, then the inventory as a first step you can measure.",
+          "items": [
+            {
+              "label": "Run the script in CI with --no-defaults --project .",
+              "detail": "Checks only .vscode/mcp.json and .cursor/mcp.json; exits 1 on any HIGH"
+            },
+            {
+              "label": "Compare uv pip compile with and without --no-config",
+              "detail": "With the cooldown on, the run without --no-config resolves an earlier version"
+            },
+            {
+              "label": "Push a test tag that publishes to TestPyPI",
+              "detail": "Check that publish stays waiting for approval"
+            },
+            {
+              "label": "Update KNOWN_BAD_PACKAGES by hand",
+              "detail": "Whenever new advisories come out"
+            },
+            {
+              "label": "Count uvx or npx servers without an exact version",
+              "detail": "And who on the team keeps the list up to date"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
