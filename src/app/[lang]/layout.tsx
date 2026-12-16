@@ -5,7 +5,8 @@ import { LegacyItRedirect } from "@/components/LegacyItRedirect";
 import type { ReactNode } from "react";
 import { isLang, LANGS, type Lang } from "@/lib/content";
 import { t } from "@/lib/i18n";
-import { abs, SITE_URL } from "@/lib/site";
+import { SITE_URL } from "@/lib/site";
+import { siteOpenGraph } from "@/lib/seo";
 
 export const dynamicParams = false;
 // English pages live under /en/; Italian ones at the root (app/(it)). /it/... only redirects there
@@ -23,8 +24,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
     title: { default: "Codice Chiaro", template: "%s · Codice Chiaro" },
     description: t(lang).heroText,
     icons: { icon: `${base}/favicon.png`, apple: `${base}/logo-180.png` },
-    openGraph: { siteName: "Codice Chiaro", locale: lang === "it" ? "it_IT" : "en_US", type: "website", images: [{ url: abs("/logo-512.png"), width: 512, height: 512 }] },
-    twitter: { card: "summary" },
+    openGraph: siteOpenGraph(lang),
+    twitter: { card: "summary_large_image" },
   };
 }
 

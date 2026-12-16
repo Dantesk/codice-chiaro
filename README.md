@@ -21,6 +21,7 @@ hidden until their day (the deploy workflow rebuilds every morning). Publishing 
 |---|---|
 | `src/app/[lang]/` | Static pages for `it` and `en`: home, articles (filters + search), code, legal, article |
 | `src/app/[lang]/p/[slug]/og.png/` | Open Graph image of each article (1200×630) |
+| `src/app/[lang]/og.png/`, `src/lib/og-card.tsx` | Open Graph image of the site and the shared card (journal style, Newsreader and IBM Plex fonts in `assets/fonts`, SIL OFL) |
 | `src/app/global-not-found.tsx` | Bilingual 404 page |
 | `src/app/sitemap.ts`, `robots.ts` | Sitemap with hreflang alternates, robots |
 | `src/components/stage/` | Isometric diagram (SVG primitives, label placement, animated camera) and its scroll-driven panel |

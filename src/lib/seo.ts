@@ -1,6 +1,20 @@
 import type { Metadata } from "next";
 import type { Lang } from "./content";
+import { t } from "./i18n";
 import { abs, lp, OWNER } from "./site";
+
+/**
+ * Open Graph fields shared by every page: a page's openGraph replaces the layout's whole block, so each page
+ * repeats site name, language and the site's share image (articles put their own image on top).
+ */
+export function siteOpenGraph(lang: Lang) {
+  return {
+    siteName: "Codice Chiaro",
+    locale: lang === "it" ? "it_IT" : "en_US",
+    type: "website" as const,
+    images: [{ url: abs(lp(lang, "og.png")), width: 1200, height: 630, alt: t(lang).heroTitle }],
+  };
+}
 
 /** Canonical URL and language alternates of a page that exists in both languages ("p/slug/", "articles/", ""). */
 export function pageMeta(lang: Lang, path: string, title: string, description?: string): Metadata {
@@ -10,7 +24,7 @@ export function pageMeta(lang: Lang, path: string, title: string, description?: 
     description,
     // the RSS feed of the same language is advertised on every page (feed readers and AI crawlers find it here)
     alternates: { canonical: url, languages: { it: abs(lp("it", path)), en: abs(lp("en", path)), "x-default": abs(lp("it", path)) }, types: { "application/rss+xml": abs(lp(lang, `rss.xml`)) } },
-    openGraph: { title, description, url },
+    openGraph: { ...siteOpenGraph(lang), title, description, url },
   };
 }
 

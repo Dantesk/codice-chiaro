@@ -21,6 +21,8 @@ export const T = {
   it: {
     nav: { articles: "Articoli", code: "Codice", topics: "Argomenti" },
     heroTitle: "Notizie di sicurezza e AI, smontate fino al codice.",
+    ogKicker: "Sicurezza · AI · Codice",
+    ogMeta: "Articoli con progetti di codice da provare",
     heroText: "Ogni articolo parte da un fatto recente, spiega cosa cambia per chi sviluppa e arriva a un progetto di codice da leggere e provare.",
     homeTitle: "Codice Chiaro · AI, sicurezza e software spiegati nel codice",
     articlesText: "Tutti gli articoli di Codice Chiaro su AI, sicurezza e architetture software, ognuno con il codice completo da leggere e provare.",
@@ -69,6 +71,8 @@ export const T = {
   en: {
     nav: { articles: "Articles", code: "Code", topics: "Topics" },
     heroTitle: "Security and AI news, taken apart down to the code.",
+    ogKicker: "Security · AI · Code",
+    ogMeta: "Articles with code projects to try",
     heroText: "Each article starts from something that just happened, explains what changes for people who build software and ends in a code project you can read and run.",
     homeTitle: "Codice Chiaro · AI, security and software explained in code",
     articlesText: "Every Codice Chiaro article on AI, security and software architecture, each with complete code to read and run.",
