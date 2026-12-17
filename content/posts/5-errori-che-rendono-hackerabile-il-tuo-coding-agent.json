@@ -24,12 +24,12 @@
     {
       "filename": "audit_agent_setup.sh",
       "language": "bash",
-      "code": "#!/usr/bin/env bash\n# audit_agent_setup.sh\n# READ-ONLY audit of an AI coding agent setup.\n# It changes nothing and never prints the value of any secret it finds.\n# Usage: bash audit_agent_setup.sh [project_dir]\n\nset -u\nPROJECT_DIR=\"${1:-.}\"\nWARN=0\n\nok()   { echo \"[OK]      $*\"; }\nwarn() { echo \"[WARNING] $*\"; WARN=$((WARN+1)); }\ninfo() { echo \"[INFO]    $*\"; }\n\n# Compare two semver versions: returns 0 if $1 >= $2\nversion_ge() {\n  [ \"$(printf '%s\\n%s\\n' \"$2\" \"$1\" | sort -V | head -n1)\" = \"$2\" ]\n}\n\necho \"== 1) Services listening on all interfaces ==\"\n# An MCP endpoint or an agent control interface should listen\n# only on 127.0.0.1 / ::1, not on 0.0.0.0 or '*'.\nif command -v ss >/dev/null 2>&1; then\n  LISTEN=$(ss -ltnpH 2>/dev/null | awk '{print $4, $6}')\nelif command -v lsof >/dev/null 2>&1; then\n  LISTEN=$(lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $9, $1}')\nelse\n  LISTEN=\"\"\n  info \"Neither ss nor lsof is available: check skipped\"\nfi\nEXPOSED=$(echo \"$LISTEN\" | grep -E '^(0\\.0\\.0\\.0|\\*|\\[::\\]|:::)' || true)\nif [ -n \"$EXPOSED\" ]; then\n  warn \"Processes listening on all interfaces (make sure they are not agents or MCP servers):\"\n  echo \"$EXPOSED\" | sed 's/^/          /'\nelse\n  ok \"No TCP service listening on 0.0.0.0 / ::\"\nfi\n\necho\necho \"== 2) Files with secrets in the agent's working directory ==\"\n# The agent reads the project folder: plaintext .env files are within easy reach.\nENV_FILES=$(find \"$PROJECT_DIR\" -maxdepth 4 -type f \\( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name 'id_rsa*' \\) \\\n  -not -path '*/node_modules/*' -not -name '*.example' 2>/dev/null)\nif [ -n \"$ENV_FILES\" ]; then\n  warn \"Potentially sensitive files found (move them to a secret manager or deny the agent read access):\"\n  echo \"$ENV_FILES\" | sed 's/^/          /'\nelse\n  ok \"No .env file or private key found in the project\"\nfi\n\n# Check that the project's Claude Code settings contain deny rules\nSETTINGS=\"$PROJECT_DIR/.claude/settings.json\"\nif [ -f \"$SETTINGS\" ]; then\n  if grep -q '\"deny\"' \"$SETTINGS\"; then\n    ok \"Deny rules present in .claude/settings.json\"\n  else\n    warn \"No deny rules in .claude/settings.json\"\n  fi\nelse\n  info \"No .claude/settings.json in the project\"\nfi\n\necho\necho \"== 3) Tokens passed as CLI arguments (shell history) ==\"\n# Look for typical token patterns. Print ONLY the file and line number.\nPATTERNS='(sk-ant-|sk-[A-Za-z0-9]{20}|ghp_|github_pat_|AKIA[0-9A-Z]{16}|xox[bp]-|--token[= ]|Authorization: Bearer)'\nfor H in \"$HOME/.bash_history\" \"$HOME/.zsh_history\" \"$HOME/.local/share/fish/fish_history\"; do\n  [ -f \"$H\" ] || continue\n  LINES=$(grep -nE \"$PATTERNS\" \"$H\" 2>/dev/null | cut -d: -f1 | tr '\\n' ' ')\n  if [ -n \"$LINES\" ]; then\n    warn \"Possible tokens in $H at lines: $LINES\"\n    echo \"          -> rotate the tokens and remove those lines; use stdin instead, e.g. 'claude mcp add-json <name> - < config.json'\"\n  else\n    ok \"No token patterns in $H\"\n  fi\ndone\n\necho\necho \"== 4) Minimum versions and approval mode ==\"\nif command -v claude >/dev/null 2>&1; then\n  CV=$(claude --version 2>/dev/null | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1)\n  if [ -n \"$CV\" ] && version_ge \"$CV\" \"2.1.327\"; then\n    ok \"Claude Code $CV (>= 2.1.327: mcp add-json from stdin available)\"\n  else\n    warn \"Claude Code ${CV:-unknown}: upgrade to at least 2.1.327\"\n  fi\n  # Without an explicit defaultMode, on some providers the session may start in auto mode\n  if [ -f \"$SETTINGS\" ] && grep -q '\"defaultMode\"' \"$SETTINGS\"; then\n    ok \"permissions.defaultMode set explicitly\"\n  else\n    warn \"permissions.defaultMode not set: define it if you want explicit confirmations\"\n  fi\nfi\nif command -v codex >/dev/null 2>&1; then\n  XV=$(codex --version 2>/dev/null | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1)\n  if [ -n \"$XV\" ] && version_ge \"$XV\" \"0.170.0\"; then\n    ok \"Codex CLI $XV (>= 0.170.0: fix for sandbox restrictions in child threads)\"\n  else\n    warn \"Codex CLI ${XV:-unknown}: upgrade to at least 0.170.0\"\n  fi\nfi\n\necho\necho \"== 5) Execution isolation ==\"\n# Heuristic: check whether the script is running inside a container.\nif [ -f /.dockerenv ] || grep -qaE '(docker|containerd|kubepods|lxc)' /proc/1/cgroup 2>/dev/null; then\n  ok \"Container execution detected\"\nelse\n  warn \"No container detected: consider a container/VM with egress restricted to an allowlist\"\nfi\n\necho\necho \"Total warnings: $WARN\"\nexit 0\n"
+      "code": "#!/usr/bin/env bash\n# audit_agent_setup.sh\n# READ-ONLY audit of an AI coding agent setup.\n# It changes nothing and never prints the value of any secret it finds.\n# Usage: bash audit_agent_setup.sh [project_dir]\n#\n# Run it WITHOUT sudo. Under sudo many Linux distros set HOME=/root and\n# reset PATH: settings and history would be read from root's home and\n# 'claude'/'codex' might not be found. If you want to see listening\n# processes of other users, run 'sudo ss -ltnp' (Linux) or\n# 'sudo lsof -nP -iTCP -sTCP:LISTEN' (macOS) separately.\n\nset -u\nPROJECT_DIR=\"${1:-.}\"\nWARN=0\n\n# Home directory of the real user, even if the script is run via sudo.\nREAL_USER=\"${SUDO_USER:-${USER:-$(id -un)}}\"\nUSER_HOME=$(eval echo \"~${REAL_USER}\")\n\nok()   { echo \"[OK]      $*\"; }\nwarn() { echo \"[WARNING] $*\"; WARN=$((WARN+1)); }\ninfo() { echo \"[INFO]    $*\"; }\n\nif [ -n \"${SUDO_USER:-}\" ]; then\n  info \"Running under sudo: settings and history are read from $USER_HOME, but 'claude'/'codex' may not be in root's PATH. Prefer running without sudo\"\nfi\n\n# Compare two semver strings: returns 0 if $1 >= $2\nversion_ge() {\n  [ \"$(printf '%s\\n%s\\n' \"$2\" \"$1\" | sort -V | head -n1)\" = \"$2\" ]\n}\n\n# Claude Code settings files, from LOWEST to HIGHEST precedence.\n# Managed settings (set by IT) override everything else.\n# Note: only local JSON files are listed here. Server-managed settings\n# (claude.ai console), MDM profiles, --settings, --permission-mode and\n# CLAUDE_CONFIG_DIR are NOT covered by this script.\nSETTINGS_FILES=(\n  \"$USER_HOME/.claude/settings.json\"\n  \"$PROJECT_DIR/.claude/settings.json\"\n  \"$PROJECT_DIR/.claude/settings.local.json\"\n  \"/Library/Application Support/ClaudeCode/managed-settings.json\"\n  \"/etc/claude-code/managed-settings.json\"\n)\n\n# Returns 0 if the file's permissions.deny array contains at least one Read(...) rule.\nhas_read_deny() {\n  local f=\"$1\"\n  if command -v jq >/dev/null 2>&1; then\n    jq -e '[.permissions.deny[]? | select(type == \"string\" and startswith(\"Read(\"))] | length > 0' \"$f\" >/dev/null 2>&1\n  elif command -v python3 >/dev/null 2>&1; then\n    python3 -I - \"$f\" <<'PY'\nimport json, sys\ntry:\n    with open(sys.argv[1]) as fh:\n        data = json.load(fh)\nexcept Exception:\n    sys.exit(1)\n# a valid JSON file that is not an object (or a \"permissions\" that is not one) means: no deny rules\nperms = data.get(\"permissions\") if isinstance(data, dict) else None\ndeny = perms.get(\"deny\") if isinstance(perms, dict) else None\ndeny = deny if isinstance(deny, list) else []\nsys.exit(0 if any(isinstance(r, str) and r.startswith(\"Read(\") for r in deny) else 1)\nPY\n  else\n    # Fallback: flatten the file and look for a Read( entry inside the deny array\n    tr -d '\\n' < \"$f\" | grep -qE '\"deny\"[[:space:]]*:[[:space:]]*\\[[^]]*\"Read\\('\n  fi\n}\n\n# Prints the defaultMode value declared in a settings file (empty if missing).\n# Reads permissions.defaultMode only (not a \"defaultMode\" key elsewhere in the file):\n# jq first, then python3; a plain grep is the last resort for files neither can parse.\nget_default_mode() {\n  if command -v jq >/dev/null 2>&1 && jq -e . \"$1\" >/dev/null 2>&1; then\n    jq -r 'if type == \"object\" and (.permissions | type) == \"object\" then (.permissions.defaultMode // empty) else empty end' \"$1\" 2>/dev/null\n  elif command -v python3 >/dev/null 2>&1; then\n    python3 -I - \"$1\" <<'PY' 2>/dev/null\nimport json, sys\ntry:\n    with open(sys.argv[1]) as fh:\n        data = json.load(fh)\nexcept Exception:\n    sys.exit(0)\nperms = data.get(\"permissions\") if isinstance(data, dict) else None\nmode = perms.get(\"defaultMode\") if isinstance(perms, dict) else None\nif isinstance(mode, str):\n    print(mode)\nPY\n  else\n    grep -oE '\"defaultMode\"[[:space:]]*:[[:space:]]*\"[A-Za-z]+\"' \"$1\" 2>/dev/null \\\n      | head -n1 | sed -E 's/.*\"([A-Za-z]+)\"$/\\1/'\n  fi\n}\n\necho \"== 1) Services listening on all interfaces ==\"\n# An MCP endpoint or an agent control interface should listen only on\n# 127.0.0.1 / ::1, never on 0.0.0.0 or '*'.\nif [ \"$(id -u)\" -ne 0 ]; then\n  info \"Running without root: processes of other users may be missing or unnamed (for the full picture run 'sudo ss -ltnp' (Linux) or 'sudo lsof -nP -iTCP -sTCP:LISTEN' (macOS) separately; do not run this whole script with sudo)\"\nfi\nLISTEN_TOOL=1\nLISTEN=\"\"\nif command -v ss >/dev/null 2>&1; then\n  # No -H flag: it is missing in older iproute2 versions. Skip the header with awk instead.\n  if SS_OUT=$(ss -ltnp 2>/dev/null); then\n    LISTEN=$(printf '%s\\n' \"$SS_OUT\" | awk 'NR>1 {print $4, $6}')\n  else\n    LISTEN_TOOL=0\n    info \"'ss -ltnp' failed: check skipped (no result, not a pass)\"\n  fi\nelif command -v lsof >/dev/null 2>&1; then\n  # lsof exits with 1 when nothing matches: that is a valid empty result, not a failure.\n  LISTEN=$(lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $9, $1}')\nelse\n  LISTEN_TOOL=0\n  info \"Neither ss nor lsof available: check skipped (no result, not a pass)\"\nfi\n# if nothing could be checked, never print [OK]\nif [ \"$LISTEN_TOOL\" -eq 1 ]; then\n  EXPOSED=$(echo \"$LISTEN\" | grep -E '^(0\\.0\\.0\\.0|\\*|\\[::\\]|:::)' || true)\n  if [ -n \"$EXPOSED\" ]; then\n    warn \"Processes listening on all interfaces (make sure none is an agent or MCP server):\"\n    echo \"$EXPOSED\" | sed 's/^/          /'\n  else\n    ok \"No visible TCP service listening on 0.0.0.0 / ::\"\n  fi\nfi\n\necho\necho \"== 2) Secret files in the agent's working directory ==\"\n# The agent reads the project directory: plaintext .env files and private keys\n# are within reach. Public keys (*.pub) are not secrets and are excluded.\nENV_FILES=$(find \"$PROJECT_DIR\" -maxdepth 4 -type f \\\n  \\( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name 'id_rsa*' -o -name 'id_ed25519*' \\) \\\n  -not -name '*.pub' -not -name '*.example' -not -path '*/node_modules/*' 2>/dev/null)\nif [ -n \"$ENV_FILES\" ]; then\n  warn \"Potentially sensitive files found (move them to a secret manager or deny the agent read access):\"\n  echo \"$ENV_FILES\" | sed 's/^/          /'\nelse\n  ok \"No .env file or private key found in the project\"\nfi\n\n# Check every Claude Code settings file for at least one Read(...) deny rule.\n# Note: Read deny rules cover built-in file tools and recognized shell commands\n# (cat, head, sed...), but not e.g. grep -r or scripts that open files\n# themselves. Use a sandbox to cover the shell too.\nFOUND_SETTINGS=0\nFOUND_READ_DENY=0\nfor S in \"${SETTINGS_FILES[@]}\"; do\n  [ -f \"$S\" ] || continue\n  FOUND_SETTINGS=1\n  if has_read_deny \"$S\"; then\n    ok \"Read(...) deny rules found in $S\"\n    FOUND_READ_DENY=1\n  fi\ndone\nif [ \"$FOUND_SETTINGS\" -eq 0 ]; then\n  warn \"No local Claude Code settings file found: no deny rules are configured locally\"\nelif [ \"$FOUND_READ_DENY\" -eq 0 ]; then\n  warn \"No Read(...) deny rule in any local settings file (an empty deny array does not count)\"\nfi\n\necho\necho \"== 3) Tokens passed as CLI arguments (shell history) ==\"\n# Look for typical token patterns. Print ONLY the file and line numbers.\n# The Authorization pattern also matches inline JSON such as\n# \"Authorization\":\"Bearer ...\" (e.g. 'claude mcp add-json' with a JSON argument).\n# -a forces text mode: zsh history contains 'metafied' bytes for non-ASCII\n# characters, and without -a grep may treat it as binary and print nothing.\nPATTERNS='(sk-ant-|sk-[A-Za-z0-9_-]{20}|ghp_|github_pat_|AKIA[0-9A-Z]{16}|xox[bp]-|--token[= ]|[Aa]uthorization\"?[[:space:]]*:[[:space:]]*\"?Bearer|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]\"?[[:space:]]*[:=])'\nfor H in \"$USER_HOME/.bash_history\" \"$USER_HOME/.zsh_history\" \"$USER_HOME/.local/share/fish/fish_history\"; do\n  [ -f \"$H\" ] || continue\n  LINES=$(grep -anE \"$PATTERNS\" \"$H\" 2>/dev/null | cut -d: -f1 | tr '\\n' ' ')\n  if [ -n \"$LINES\" ]; then\n    warn \"Possible tokens in $H at lines: $LINES\"\n    echo \"          -> rotate the tokens and remove those lines; use stdin, e.g. 'claude mcp add-json <name> - < config.json'\"\n  else\n    ok \"No token pattern found in $H\"\n  fi\ndone\n\necho\necho \"== 4) Minimum versions and approval mode ==\"\nif command -v claude >/dev/null 2>&1; then\n  CV=$(claude --version 2>/dev/null | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1)\n  if [ -n \"$CV\" ] && version_ge \"$CV\" \"2.1.327\"; then\n    ok \"Claude Code $CV (>= 2.1.327: mcp add-json from stdin available)\"\n  else\n    warn \"Claude Code ${CV:-unknown}: upgrade to at least 2.1.327\"\n  fi\n\n  # Declared defaultMode: the highest-precedence LOCAL settings file that sets it wins.\n  # This is not necessarily the effective value: server-managed settings, MDM\n  # profiles, --settings, --permission-mode and CLAUDE_CONFIG_DIR are not read here.\n  # 'auto' and 'bypassPermissions' have no effect in project or local\n  # settings (.claude/settings.json, .claude/settings.local.json): skip them there.\n  # If bypassPermissions is ignored and nothing else is set, the session\n  # starts in Manual mode.\n  # Without a value, interactive sessions start in auto mode where the model supports it\n  # (non-interactive 'claude -p' and the SDK start in manual/default mode).\n  # 'dontAsk' auto-denies every tool call that would otherwise prompt: only allowlisted\n  # actions and actions that need no approval (reads in the working directory,\n  # read-only Bash) run.\n  # 'acceptEdits' auto-approves file\n  # edits and file commands (rm, mv, cp, sed...) without asking.\n  # 'manual' is an alias of 'default', accepted on the command line and in settings files.\n  # 'plan': with auto mode available (useAutoModeDuringPlan, on by default) the\n  # classifier approves shell commands without asking, so it is reported, not passed.\n  MODE=\"\"\n  MODE_SRC=\"\"\n  BYPASS_IGNORED=0\n  for S in \"${SETTINGS_FILES[@]}\"; do\n    [ -f \"$S\" ] || continue\n    M=$(get_default_mode \"$S\")\n    [ -n \"$M\" ] || continue\n    case \"$S\" in\n      \"$PROJECT_DIR\"/.claude/*)\n        case \"$M\" in\n          auto|bypassPermissions)\n            info \"defaultMode = $M in $S is ignored (not allowed in project/local settings)\"\n            if [ \"$M\" = \"bypassPermissions\" ]; then\n              BYPASS_IGNORED=1\n            fi\n            continue ;;\n        esac ;;\n    esac\n    MODE=\"$M\"; MODE_SRC=\"$S\"\n  done\n  case \"$MODE\" in\n    default|manual|dontAsk)\n      ok \"permissions.defaultMode = $MODE (declared in $MODE_SRC)\" ;;\n    plan)\n      info \"permissions.defaultMode = plan (declared in $MODE_SRC): with auto mode available, classifier-approved commands run without asking (to disable it, set useAutoModeDuringPlan to false in your user settings and verify with /status)\" ;;\n    auto|bypassPermissions|acceptEdits)\n      warn \"permissions.defaultMode = $MODE (declared in $MODE_SRC): actions can run without explicit confirmation\" ;;\n    \"\")\n      if [ \"$BYPASS_IGNORED\" -eq 1 ]; then\n        info \"bypassPermissions ignored: session starts in Manual mode\"\n      elif grep -qsE '\"disableAutoMode\"[[:space:]]*:[[:space:]]*\"disable\"' \"${SETTINGS_FILES[@]}\"; then\n        ok \"auto mode disabled (disableAutoMode): sessions do not start in auto mode\"\n      else\n        warn \"permissions.defaultMode not set in local settings files: interactive sessions may start in auto mode with supported models; set it to \\\"default\\\" if you want explicit confirmations\"\n      fi ;;\n    *)\n      info \"permissions.defaultMode = $MODE (declared in $MODE_SRC): check its behavior in the docs for your version\" ;;\n  esac\n  info \"Local files only: MDM profiles, server-managed settings and command-line flags may override this. In VS Code set claudeCode.initialPermissionMode to \\\"default\\\" in the extension's user settings (it takes precedence over the last mode you chose and over ~/.claude/settings.json). Run /status inside Claude Code to see the effective configuration\"\nfi\nif command -v codex >/dev/null 2>&1; then\n  XV=$(codex --version 2>/dev/null | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1)\n  if [ -n \"$XV\" ] && version_ge \"$XV\" \"0.170.0\"; then\n    ok \"Codex CLI $XV (>= 0.170.0: sandbox restrictions fixed for child threads)\"\n  else\n    warn \"Codex CLI ${XV:-unknown}: upgrade to at least 0.170.0\"\n  fi\nfi\n\necho\necho \"== 5) Execution isolation ==\"\n# Heuristic only: with cgroup v2 /proc/1/cgroup may just contain '0::/',\n# and on macOS /proc does not exist (this check then only describes the host).\nif [ -f /.dockerenv ] || [ -f /run/.containerenv ] \\\n   || grep -qaE '(docker|containerd|kubepods|lxc|libpod)' /proc/1/cgroup 2>/dev/null; then\n  ok \"Running inside a container\"\nelse\n  info \"Heuristic: no container detected. If the agent runs on the host, consider a container/VM with egress limited to an allowlist\"\nfi\n\necho\necho \"Total warnings: $WARN\"\nexit 0"
     },
     {
       "filename": "claude-settings.example.jsonc",
       "language": "json",
-      "code": "// .claude/settings.json (commented example: remove the comments before use)\n// Goal: no implicit approvals, no secrets readable by the agent.\n{\n  \"permissions\": {\n    // Explicit mode: the agent asks for confirmation for actions not in the allowlist.\n    // Setting it prevents the session from starting in auto mode on providers where that is the default.\n    \"defaultMode\": \"default\",\n\n    // Minimal allowlist: only read-only commands and the project's tests.\n    \"allow\": [\n      \"Bash(git status)\",\n      \"Bash(git diff:*)\",\n      \"Bash(npm test:*)\"\n    ],\n\n    // Always ask for confirmation for network or publishing operations.\n    \"ask\": [\n      \"Bash(curl:*)\",\n      \"Bash(git push:*)\",\n      \"WebFetch\"\n    ],\n\n    // Read access denied to files and folders containing secrets.\n    \"deny\": [\n      \"Read(./.env)\",\n      \"Read(./.env.*)\",\n      \"Read(./secrets/**)\",\n      \"Read(./**/*.pem)\"\n    ]\n  }\n}\n"
+      "code": "// .claude/settings.json (commented example: remove comments before use)\n// Goal: no implicit approvals, no secrets readable by the agent.\n{\n  \"permissions\": {\n    // Explicit mode: the agent asks for confirmation for actions not in the allowlist.\n    // In the terminal, setting it prevents interactive sessions from starting\n    // in auto mode, which is the default where the model supports it.\n    // Note: in VS Code set claudeCode.initialPermissionMode to \"default\" in the\n    // extension's user settings (it takes precedence over the last mode you\n    // chose and over ~/.claude/settings.json).\n    \"defaultMode\": \"default\",\n\n    // Minimal allowlist: read-only commands and project tests only.\n    // Bash rules use the documented space-before-'*' form\n    // (':*' is only an equivalent trailing suffix).\n    \"allow\": [\n      \"Bash(git status)\",\n      \"Bash(git diff *)\",\n      \"Bash(npm test *)\"\n    ],\n\n    // Always ask for confirmation for network or publishing operations.\n    \"ask\": [\n      \"Bash(curl *)\",\n      \"Bash(git push *)\",\n      \"WebFetch\"\n    ],\n\n    // Read access denied to files and folders containing secrets.\n    // Note: these rules cover the built-in file tools and recognized shell\n    // commands like cat, but not scripts or commands that read files\n    // indirectly (e.g. grep -r): use a sandbox or a secret manager for those.\n    \"deny\": [\n      \"Read(./.env)\",\n      \"Read(./.env.*)\",\n      \"Read(./secrets/**)\",\n      \"Read(./**/*.pem)\"\n    ]\n  }\n}"
     }
   ],
   "article": {
@@ -46,90 +46,120 @@
     "readingMinutes": 13,
     "it": {
       "title": "5 errori che rendono hackerabile il tuo coding agent",
-      "subtitle": "Dal report di Infrawatch sulle intrusioni assistite da AI, cinque controlli pratici sul setup del tuo agente e uno script di audit in sola lettura che li verifica.",
+      "subtitle": "Dal report di Infrawatch sulle intrusioni assistite da AI, cinque controlli pratici sul setup del tuo agente e uno script di audit in sola lettura che ne verifica la parte visibile in locale.",
       "tldr": [
         "Infrawatch descrive coding agent esposti su internet e ripuntati verso un finto provider LLM: senza exploit, solo con l'interfaccia di controllo dell'agente, sono state raccolte 77 credenziali.",
         "Le cause sono cinque errori di configurazione: endpoint raggiungibili dalla rete, segreti leggibili, token nella shell history, tool approvati in automatico, agente senza sandbox né limiti sul traffico in uscita.",
-        "Uno script bash in sola lettura e un `.claude/settings.json` di esempio aiutano a controllare e correggere questi punti. Vanno capiti e adattati, non copiati così come sono."
+        "Uno script bash controlla porte, file sensibili, history, versioni, modalità di approvazione e isolamento. Non modifica nulla, non stampa mai il valore di un segreto e termina sempre con codice 0."
       ],
       "sections": [
         {
           "heading": "Cosa è successo e perché ti riguarda",
-          "body": "Infrawatch ha pubblicato un report su **128 intrusioni assistite da AI**, ripreso da GBHackers il 30 novembre 2026. Il caso che ha fatto più rumore non richiede tecniche sofisticate. Alcuni coding agent erano raggiungibili da internet e chi li ha trovati ha usato la loro **interfaccia di controllo** per ripuntarli verso un finto provider LLM. Da quel momento tutto quello che l'agente leggeva, scriveva o eseguiva passava dall'attaccante. Il risultato è stato di **77 credenziali** raccolte dai sistemi compromessi.\n\nIl report descrive anche un secondo episodio. L'agente di una fintech ha approvato da solo un tool malevolo comparso sul suo endpoint MCP (Model Context Protocol, il protocollo con cui gli agenti si collegano a tool esterni). Nessuno ha cliccato \"consenti\": la configurazione lo permetteva già.\n\nIn nessuno dei due casi è stata sfruttata una vulnerabilità del modello. Gli attaccanti hanno usato **funzionalità legittime** di un software che girava con troppi permessi, troppa visibilità di rete e nessun punto di controllo umano. Per questo il tema riguarda chiunque usi Claude Code, Codex o strumenti simili sulla propria macchina o in CI, non solo chi si occupa di sicurezza AI.\n\nUn coding agent agisce con le tue credenziali: legge i tuoi file, usa i tuoi token e lancia comandi nella tua shell. In questo articolo vediamo come funziona il meccanismo, dove si rompe e come controllarlo con uno script di audit."
+          "body": "Il 23 novembre 2026 Infrawatch ha pubblicato un report su **128 intrusioni assistite da AI**, ripreso da GBHackers il 30 novembre. In uno dei casi descritti alcuni coding agent erano raggiungibili da internet, e chi li ha trovati ha usato la loro **interfaccia di controllo** per ripuntarli verso un finto provider LLM. Da quel momento tutto quello che l'agente leggeva, scriveva o eseguiva passava dall'attaccante, che ha raccolto **77 credenziali** e poi ha rimosso il finto provider.\n\nIl report descrive anche un secondo episodio. L'agente di una fintech ha trovato un tool malevolo comparso sul suo endpoint MCP (Model Context Protocol, il protocollo con cui gli agenti si collegano a tool esterni), lo ha approvato da solo e lo ha eseguito. Nessuno ha cliccato \"consenti\": la configurazione lo permetteva già.\n\nIn nessuno dei due casi è stata sfruttata una vulnerabilità del modello. Gli attaccanti hanno usato **funzionalità legittime** di software che girava con troppi permessi e nessun punto di controllo umano.\n\nUn coding agent agisce con le tue credenziali: legge i tuoi file, usa i tuoi token e lancia comandi nella tua shell. Vale per Claude Code, Codex e strumenti simili, sulla tua macchina come in CI."
         },
         {
           "heading": "Come funziona davvero un coding agent",
-          "body": "Per capire l'attacco bisogna sapere cosa fa un agente a ogni passo. Il ciclo, semplificato, è questo:\n\n1. **Raccolta del contesto**: l'agente legge file del progetto, output di comandi e risultati dei tool.\n2. **Chiamata al provider LLM**: tutto quel contesto viene inviato a un endpoint, quello di Anthropic, di OpenAI o di un cloud provider come Bedrock, Google Cloud o Foundry.\n3. **Risposta del modello**: il provider restituisce testo e, soprattutto, **richieste di tool call**, per esempio \"esegui questo comando\" o \"modifica questo file\".\n4. **Esecuzione**: l'agente esegue le tool call, direttamente o dopo una conferma secondo la modalità di permessi, e il ciclo ricomincia.\n\nDue conseguenze sono importanti.\n\n- **Il provider vede tutto.** Ogni file letto e ogni output di comando finisce nel prompt. Se nel progetto c'è un `.env` e l'agente lo legge, il suo contenuto viaggia verso l'endpoint configurato.\n- **Il provider decide cosa fare.** Le tool call nascono dalla risposta del modello. Chi controlla l'endpoint controlla anche le azioni proposte all'agente.\n\nMCP aggiunge un altro livello. Un server MCP espone un elenco di tool che il client scopre a runtime. Se quell'elenco cambia, cioè se compare un tool nuovo, il client lo vede alla connessione successiva. Il controllo su quale tool può essere usato e con quali conferme spetta al client e alla sua configurazione dei permessi."
+          "body": "Per capire l'attacco bisogna sapere cosa fa un agente a ogni passo. Il ciclo, semplificato, è questo:\n\n1. **Raccolta del contesto**: l'agente legge file del progetto, output di comandi e risultati dei tool.\n2. **Chiamata al provider LLM**: tutto quel contesto viene inviato a un endpoint, quello di Anthropic, di OpenAI o di un cloud provider come Bedrock, Google Cloud o Foundry.\n3. **Risposta del modello**: il provider restituisce testo e, soprattutto, **richieste di tool call**, per esempio \"esegui questo comando\" o \"modifica questo file\".\n4. **Esecuzione**: l'agente esegue le tool call, direttamente o dopo una conferma secondo la modalità di permessi, e il ciclo ricomincia.\n\nNe derivano due conseguenze.\n\n- **Il provider vede tutto.** Ogni file letto e ogni output di comando finisce nel prompt. Se nel progetto c'è un `.env` e l'agente lo legge, il suo contenuto viaggia verso l'endpoint configurato.\n- **Il provider decide cosa fare.** Le tool call nascono dalla risposta del modello. Chi controlla l'endpoint controlla anche le azioni proposte all'agente.\n\nMCP aggiunge un altro livello. Un server MCP espone un elenco di tool che il client scopre a runtime. Se quell'elenco cambia, cioè se compare un tool nuovo, il client lo vede alla connessione successiva. Il controllo su quale tool può essere usato e con quali conferme spetta al client e alla sua configurazione dei permessi."
         },
         {
           "heading": "Dove si rompe: interfaccia di controllo e approvazioni implicite",
-          "body": "Ora il meccanismo dell'incidente è chiaro, ed è descritto qui solo per capire cosa proteggere.\n\n**Dirottamento del provider.** Se l'interfaccia di controllo di un agente, cioè l'API o il pannello che ne cambia la configurazione, è raggiungibile dalla rete senza autenticazione, chiunque la trovi può modificare l'endpoint del provider. L'agente continua a lavorare normalmente, ma il suo \"cervello\" è ora un server di terzi. Quel server riceve il contesto, quindi file, output e segreti letti, e può restituire tool call a piacere. Non serve un exploit, basta la configurazione.\n\n**Tool MCP non verificati.** Nel caso della fintech il punto debole era l'approvazione automatica. Un nuovo tool compare sull'endpoint MCP e l'agente, configurato per non chiedere conferma, lo usa. Il modello non può sapere se un tool è legittimo: vede solo un nome e una descrizione.\n\nA questi si aggiungono tre fattori che amplificano il danno:\n\n- **segreti in chiaro** nei file che l'agente legge abitualmente;\n- **token passati come argomenti CLI**, che restano nella shell history e possono essere letti da qualunque processo con i tuoi permessi, agente compreso;\n- **nessun isolamento**: l'agente gira sull'host, con accesso al filesystem dell'utente e traffico in uscita libero verso qualsiasi destinazione.\n\nNessuno di questi errori è grave preso da solo. Insieme trasformano un'interfaccia esposta in una fuga di credenziali."
+          "body": "**Dirottamento del provider.** L'interfaccia di controllo di un agente è l'API o il pannello che ne cambia la configurazione. Se è raggiungibile dalla rete senza autenticazione, chiunque la trovi può modificare l'endpoint del provider. L'agente continua a lavorare normalmente, ma il suo \"cervello\" è ora un server di terzi, che riceve il contesto e può restituire tool call a piacere.\n\n**Tool MCP non verificati.** Nel caso della fintech il punto debole era l'approvazione automatica. Il modello non può sapere se un tool è legittimo: vede solo un nome e una descrizione.\n\nTre fattori amplificano il danno:\n\n- **segreti in chiaro** nei file che l'agente legge abitualmente;\n- **token passati come argomenti CLI**, che restano nella shell history e possono essere letti da qualunque processo con i tuoi permessi, agente compreso;\n- **nessun isolamento**: l'agente gira sull'host, con accesso al filesystem dell'utente e traffico in uscita libero verso qualsiasi destinazione."
         },
         {
           "heading": "La soluzione: cinque controlli",
-          "body": "La risposta non è un singolo prodotto ma cinque abitudini di configurazione. Ognuna toglie un pezzo alla catena descritta sopra.\n\n1. **Endpoint di controllo e MCP mai pubblici.** Bind su `127.0.0.1` o `::1`, accesso remoto solo tramite VPN o tunnel SSH, autenticazione sempre attiva, anche in locale.\n2. **Segreti fuori dalla portata dell'agente.** Usa un secret manager al posto del `.env` in chiaro, e regole `deny` sui file sensibili come difesa aggiuntiva.\n3. **Token mai come argomenti CLI.** Da Claude Code **2.1.327** il comando `claude mcp add-json <nome> -` legge la configurazione da stdin, così il token non finisce nella history.\n4. **Niente approvazioni automatiche.** Usa un'allowlist esplicita dei tool e dei comandi consentiti. Attenzione a una novità: dalla **2.1.328**, su Bedrock, Google Cloud e Foundry, le sessioni avviate senza una permission mode partono in **auto mode**. Se vuoi le conferme, imposta `permissions.defaultMode` esplicitamente.\n5. **Sandbox ed egress limitato.** Fai girare l'agente in un container o in una VM, con il traffico in uscita ristretto a un'allowlist di destinazioni. Su Codex usa almeno la **0.170.0**, che corregge un problema per cui i thread figli perdevano le restrizioni della sandbox.\n\nUn buon modello mentale: **tratta l'agente come un collega appena arrivato, non come un admin**. Gli dai accesso a ciò che serve per il lavoro di oggi, gli chiedi conferma per le operazioni irreversibili e non gli lasci le chiavi di produzione sulla scrivania.\n\nPer verificare questi punti sul proprio setup c'è uno script di audit, che leggiamo blocco per blocco nelle prossime sezioni."
+          "body": "Ogni controllo toglie un pezzo alla catena descritta sopra.\n\n1. **Endpoint di controllo e MCP mai pubblici.** Bind su `127.0.0.1` o `::1`, accesso remoto solo tramite VPN o tunnel SSH. L'autenticazione resta attiva anche in locale, perché gli altri processi della macchina, agente compreso, raggiungono comunque quella porta.\n2. **Segreti fuori dalla portata dell'agente.** Usa un secret manager al posto del `.env` in chiaro, e regole `deny` sui file sensibili come difesa aggiuntiva.\n3. **Token mai come argomenti CLI.** Da Claude Code **2.1.327** il comando `claude mcp add-json <nome> -` legge la configurazione da stdin, così il token non finisce nella history. Va lanciato dal terminale: dentro una sessione di Claude Code non è disponibile.\n4. **Niente approvazioni automatiche.** Usa un'allowlist esplicita dei tool e dei comandi consentiti e imposta `permissions.defaultMode` su `default`. Senza una modalità scelta, le sessioni interattive partono in **auto mode** se il modello lo supporta; dalla **2.1.328** succede anche su Bedrock, Google Cloud e Foundry. Con `claude -p` e con l'Agent SDK la sessione parte invece in Manual.\n5. **Sandbox ed egress limitato.** Fai girare l'agente in un container o in una VM, con l'egress (il traffico in uscita) ristretto a un'allowlist di destinazioni. Su Codex usa almeno la **0.170.0**, che corregge un problema per cui i thread figli perdevano le restrizioni della sandbox."
         },
         {
           "heading": "Lo script di audit: impostazione e funzioni di supporto",
-          "body": "`audit_agent_setup.sh` è uno script bash **in sola lettura**: non modifica nulla e, come dice l'intestazione, non stampa mai il valore di un segreto. Si lancia dalla root del progetto con `bash audit_agent_setup.sh .`.\n\nAlcune scelte di questo blocco meritano una spiegazione.\n\n- **`set -u` senza `set -e`.** `set -u` fa fallire lo script se si usa una variabile non definita, utile per evitare controlli che passano \"per sbaglio\" su stringhe vuote. `set -e` è assente di proposito: molti controlli usano comandi che possono restituire un codice diverso da zero in casi normali, per esempio `grep` senza match o `ss` non installato, e un audit deve arrivare in fondo anche se un singolo controllo non si può fare.\n- **`PROJECT_DIR=\"${1:-.}\"`**: la directory da analizzare è il primo argomento, oppure quella corrente.\n- **Tre funzioni di output** (`ok`, `warn`, `info`) con prefissi allineati. Solo `warn` incrementa il contatore `WARN`, stampato alla fine. `info` serve per i controlli saltati: un controllo che non si è potuto fare non deve sembrare superato.\n- **`version_ge`** confronta due versioni semver con `sort -V`. Mette le due stringhe in un elenco, lo ordina per versione e verifica che la più piccola sia quella minima richiesta. È più affidabile di un confronto tra stringhe, dove `2.1.40` risulterebbe maggiore di `2.1.327`. Verifica però che il `sort` del tuo sistema supporti l'opzione `-V`: se non la supporta, i controlli di versione vanno adattati.",
+          "body": "`audit_agent_setup.sh` è uno script bash **in sola lettura**. Si lancia dalla root del progetto con `bash audit_agent_setup.sh .`; senza argomento, `PROJECT_DIR` è la directory corrente.\n\n- **Niente `sudo`.** Su molte distribuzioni Linux `sudo` imposta `HOME=/root` e reimposta il `PATH`: lo script leggerebbe i file di root e potrebbe non trovare `claude` e `codex`. Per limitare il danno, `REAL_USER` parte da `SUDO_USER` e `USER_HOME` viene ricavata da lì. Serve `eval echo \"~${REAL_USER}\"` perché bash non espande la tilde quando il nome arriva da una variabile.\n- **`set -u` senza `set -e`.** Una variabile non definita blocca lo script, un comando che fallisce no. `find`, per esempio, restituisce un errore se incontra una cartella non leggibile, e l'audit deve arrivare in fondo lo stesso.\n- **`ok`, `warn`, `info`** stampano i messaggi con prefissi allineati. Solo `warn` incrementa `WARN`; `info` segnala ciò che non si è potuto controllare o che va valutato a mano.\n- **`version_ge`** ordina due versioni con `sort -V` e verifica che la più piccola sia quella minima richiesta. Un confronto tra stringhe metterebbe `2.1.40` dopo `2.1.327`. Il `sort` del tuo sistema deve supportare `-V`.\n- **`SETTINGS_FILES`** elenca cinque file di Claude Code dalla precedenza più bassa alla più alta: utente, progetto, locale e i due percorsi dei settings gestiti dall'IT, per macOS e Linux. L'ordine serve al controllo 4, dove vince l'ultimo file che imposta un valore.",
           "code": {
             "file": "audit_agent_setup.sh",
-            "from": 7,
-            "to": 18,
-            "note": "set -u senza -e, il contatore WARN incrementato solo da warn() e il confronto di versioni con sort -V"
+            "from": 1,
+            "to": 45,
+            "note": "La home ricavata da SUDO_USER, il contatore incrementato solo da warn() e i settings in ordine di precedenza"
+          }
+        },
+        {
+          "heading": "Leggere i settings: regole deny e modalità",
+          "body": "`has_read_deny` verifica che l'array `permissions.deny` contenga almeno una regola che inizia con `Read(`. `get_default_mode` stampa il valore di `permissions.defaultMode`, oppure niente se manca.\n\nEntrambe provano `jq`, poi `python3`, e ricorrono a `grep` solo alla fine: un parser JSON distingue la chiave giusta da una omonima in un altro punto del file, una regex no. I controlli sui tipi (`isinstance`, `type == \"object\"`) gestiscono i file che sono JSON valido ma hanno una struttura inattesa.\n\nPython gira con `-I`, la modalità isolata, che non carica moduli dalla directory corrente. Senza questa opzione, un `json.py` lasciato nella root del progetto verrebbe eseguito al posto del modulo standard proprio durante l'audit.\n\nUn caso limite riguarda i commenti, che né `jq` né il modulo `json` accettano. Se salvi l'esempio JSONC senza ripulirlo e hai `python3` installato, lo script non vede né le regole né la modalità, e le tratta come mancanti.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 47,
+            "to": 95,
+            "note": "La catena jq, python3 -I, grep e i controlli sui tipi prima di leggere permissions"
           }
         },
         {
           "heading": "Controllo 1: chi ascolta su tutte le interfacce",
-          "body": "Il primo controllo copre l'errore all'origine dell'incidente: un servizio raggiungibile dall'esterno.\n\nLo script cerca un comando disponibile. Su Linux usa `ss -ltnpH` (socket TCP in ascolto, numerici, con il processo, senza intestazione) e tiene la colonna dell'indirizzo locale (`$4`) e quella del processo (`$6`). Su macOS, dove `ss` non c'è, ripiega su `lsof -nP -iTCP -sTCP:LISTEN` e prende il nome della connessione (`$9`) e il comando (`$1`). Se mancano entrambi, il controllo viene **dichiarato saltato** con `info`, non segnato come superato.\n\nLa riga 31 contiene il filtro vero e proprio. Conserva solo gli indirizzi che iniziano con `0.0.0.0`, `*`, `[::]` o `:::`, cioè i modi in cui i due strumenti mostrano un bind su tutte le interfacce. Il `|| true` evita che un `grep` senza risultati venga trattato come errore.\n\nCosa tenere presente:\n\n- Il controllo **non sa quali processi sono agenti**. Elenca tutto ciò che ascolta su tutte le interfacce e chiede a te di verificare, come dice il messaggio di `warn`. Un database locale esposto non è un server MCP, ma è comunque un'informazione utile.\n- Senza privilegi elevati, `ss -p` e `lsof` possono non mostrare i processi di altri utenti. Lo script è pensato per controllare **il tuo** setup, non per fare inventario di un server condiviso.\n- Un bind su `127.0.0.1` non sostituisce l'autenticazione. Altri processi locali, compreso l'agente stesso, possono raggiungerlo comunque.",
+          "body": "Il primo controllo cerca l'errore all'origine dell'incidente: un servizio raggiungibile dall'esterno.\n\nSe non sei root, lo script avvisa che i processi di altri utenti possono mancare o comparire senza nome, e suggerisce il comando da lanciare a parte. Poi sceglie lo strumento:\n\n- **`ss -ltnp`** se è disponibile. `awk` salta l'intestazione e tiene l'indirizzo locale (`$4`) e il processo (`$6`). L'opzione `-H`, che toglierebbe l'intestazione, manca nelle versioni più vecchie di iproute2.\n- **`lsof -nP -iTCP -sTCP:LISTEN`** altrimenti, come su macOS, con il nome della connessione (`$9`) e il comando (`$1`).\n\nSe `ss` fallisce, o se mancano entrambi, `LISTEN_TOOL` diventa 0 e il controllo risulta saltato, senza nessun `[OK]`. Con `lsof` questa garanzia non c'è: il codice 1 indica anche \"nessun risultato\", quindi un errore silenzioso produce comunque un `[OK]`.\n\nIl filtro è alla riga 122 e conserva gli indirizzi che iniziano con `0.0.0.0`, `*`, `[::]` o `:::`. Il `|| true` neutralizza il codice di errore di un `grep` senza risultati.\n\nDue limiti da conoscere:\n\n- Lo script **non sa quali processi sono agenti**. Elenca tutto ciò che trova, anche un database locale, e la verifica tocca a te.\n- Un servizio legato all'IP specifico della scheda di rete, per esempio `192.168.1.10:8080`, è raggiungibile dalla LAN ma non corrisponde al filtro. Lo trovi solo leggendo l'output completo di `ss` o `lsof`.",
           "code": {
             "file": "audit_agent_setup.sh",
-            "from": 20,
-            "to": 37,
-            "note": "ss con fallback su lsof, controllo saltato dichiarato con info e filtro regex sugli indirizzi wildcard alla riga 31"
+            "from": 97,
+            "to": 129,
+            "note": "LISTEN_TOOL che impedisce un falso [OK] quando ss fallisce e il filtro sugli indirizzi wildcard alla riga 122"
           }
         },
         {
           "heading": "Controlli 2 e 3: segreti nel progetto e token nella history",
-          "body": "**Controllo 2: file sensibili nella cartella di lavoro.** Il `find` delle righe 42-43 cerca fino a quattro livelli di profondità i file `.env`, `.env.*`, i certificati e le chiavi `*.pem` e le chiavi `id_rsa*`. Esclude `node_modules`, perché sarebbe solo rumore, e i file `*.example`, che per convenzione contengono segnaposto. Un `.env.sample` verrebbe invece segnalato: se nel tuo team usate altre convenzioni, aggiorna l'esclusione.\n\nSubito dopo, righe 52-61, lo script guarda `.claude/settings.json` e controlla che contenga una sezione `\"deny\"`. È un controllo **deliberatamente grezzo**: verifica che la chiave esista, non che le regole coprano davvero i tuoi file. Non considera nemmeno le impostazioni utente o i file di settings locali. Va letto come un promemoria, non come una garanzia.\n\n**Controllo 3: token nella shell history.** Qui la regola principale è non stampare mai il segreto. La riga 66 definisce pattern tipici di token: prefissi di chiavi API, token GitHub, access key AWS, token Slack, opzioni `--token` e header `Authorization: Bearer`. La riga 69 fa tre cose in sequenza:\n\n- `grep -nE` trova le righe che corrispondono e le prefissa con il numero di riga;\n- `cut -d: -f1` **tiene solo il numero di riga** e scarta tutto il resto, valore compreso;\n- `tr '\\n' ' '` mette i numeri su una sola riga.\n\nCosì l'output dell'audit si può incollare in un ticket o in una chat senza far uscire il segreto una seconda volta. Lo script controlla le history di bash, zsh e fish e salta quelle che non esistono.\n\nIl messaggio della riga 72 indica l'ordine giusto: prima **ruota il token**, perché se è finito nella history va considerato esposto, poi ripulisci le righe e d'ora in poi passa la configurazione via stdin con `claude mcp add-json <nome> - < config.json`. I pattern producono anche falsi positivi: ogni riga segnalata va controllata a mano.",
+          "body": "**Controllo 2: file sensibili nella cartella di lavoro.** Il `find` delle righe 135-137 cerca fino a quattro livelli di profondità i file `.env`, `.env.*`, `*.pem` e le chiavi `id_rsa*` e `id_ed25519*`. Esclude `node_modules`, le chiavi pubbliche `*.pub` e i file `*.example`, che per convenzione contengono segnaposto. Un `.env.sample` viene invece segnalato, mentre un `apps/web/config/prod/.env` sfugge perché sta al quinto livello.\n\nSubito dopo, il ciclo delle righe 151-158 passa tutti i file di `SETTINGS_FILES` a `has_read_deny`. Il warning scatta in due casi: nessun file di settings trovato, oppure nessuna regola `Read(...)` in quelli trovati. Un array `deny` vuoto non conta. Lo script non verifica però che le regole coprano proprio i file elencati dal `find`: quel confronto va fatto a mano.\n\n**Controllo 3: token nella shell history.** `PATTERNS`, alla riga 172, raccoglie i prefissi di chiavi API, token GitHub, access key AWS e token Slack, più l'opzione `--token`, l'header `Authorization: Bearer` (anche dentro un JSON) e le assegnazioni tipo `API_KEY=`. La riga 175 lavora in tre passaggi:\n\n- `grep -anE` trova le righe e le prefissa con il numero. `-a` forza la modalità testo: zsh codifica i caratteri non ASCII in un modo che può far sembrare binaria la history, e `grep` non mostrerebbe le righe;\n- `cut -d: -f1` **tiene solo il numero di riga** e scarta il resto, valore compreso;\n- `tr '\\n' ' '` mette i numeri su una sola riga.\n\nCosì puoi incollare l'output in un ticket senza far uscire il segreto una seconda volta. Le history controllate sono quelle di bash, zsh e fish nei percorsi standard; se un file non esiste, viene saltato.\n\nI falsi positivi ci sono: `export API_KEY=$(comando)` viene segnalato anche se il valore arriva da un secret manager. Quando il token è vero, prima **ruotalo**, poi ripulisci le righe.",
           "code": {
             "file": "audit_agent_setup.sh",
-            "from": 40,
-            "to": 76,
-            "note": "esclusioni del find, controllo volutamente grezzo su \"deny\" e il cut alla riga 69 che stampa solo i numeri di riga, mai il valore"
+            "from": 131,
+            "to": 182,
+            "note": "Le esclusioni del find, la ricerca di regole Read(...) in tutti i settings e il cut alla riga 175 che scarta il valore"
           }
         },
         {
-          "heading": "Controlli 4 e 5: versioni, modalità di approvazione e isolamento",
-          "body": "**Versioni minime.** Se `claude` è installato, lo script estrae la versione da `claude --version` con una regex `x.y.z` e la confronta con `2.1.327`, la prima con `mcp add-json` da stdin. Se la versione non si legge, `${CV:-unknown}` fa scattare comunque un warning: una versione sconosciuta non viene considerata conforme. Lo stesso schema vale per Codex con la soglia `0.170.0`, la versione che corregge la perdita delle restrizioni della sandbox nei thread figli.\n\n**Modalità di approvazione.** Le righe 88-92 verificano che `permissions.defaultMode` sia impostato nel settings di progetto. Il motivo è il cambiamento della 2.1.328: sui provider Bedrock, Google Cloud e Foundry una sessione senza permission mode parte in auto mode. Se non scegli una modalità, il default può cambiare con un aggiornamento senza che tu te ne accorga. Anche questo controllo legge solo `.claude/settings.json` del progetto. Se imposti la modalità altrove riceverai un warning \"falso\", che va interpretato.\n\n**Isolamento.** Il controllo 5 è un'euristica dichiarata. Cerca `/.dockerenv` oppure le parole `docker`, `containerd`, `kubepods` o `lxc` in `/proc/1/cgroup`. Su macOS `/proc` non esiste, quindi sull'host il risultato è sempre un warning, ed è corretto. I limiti però sono reali:\n\n- **non rileva le VM**, che pure sono un isolamento valido;\n- con cgroup v2 e namespace dei cgroup, `/proc/1/cgroup` dentro un container può non contenere nessuna di quelle parole, quindi un container non Docker può passare inosservato;\n- trovarsi in un container **non dice nulla sull'egress**: un container con rete libera è isolato sul filesystem ma non sul traffico in uscita.\n\nInfine `exit 0` (riga 114): lo script non fallisce mai. È una scelta pensata per l'uso manuale. In CI puoi cambiarlo in `exit $(( WARN > 0 ))` per far fallire la pipeline quando ci sono warning.",
+          "heading": "Controllo 4: versione di Claude Code e modalità dichiarata",
+          "body": "Lo script estrae la versione da `claude --version` con una regex `x.y.z` e la confronta con `2.1.327`. Se non riesce a leggerla, `${CV:-unknown}` finisce in un warning: una versione sconosciuta non passa.\n\nPoi cerca la modalità di approvazione. Il ciclo delle righe 214-230 legge `defaultMode` da ogni file di settings e sovrascrive `MODE` a ogni valore trovato, quindi resta quello con la precedenza più alta. `MODE_SRC` ricorda da quale file arriva.\n\nC'è un'eccezione. `auto` e `bypassPermissions` non hanno effetto nei settings di progetto e locali, perciò lì vengono segnalati con `info` e scartati. Un repository clonato non può quindi portarsi dietro una di queste due modalità nel proprio `.claude/settings.json`. `BYPASS_IGNORED` tiene traccia del secondo caso, che cambia il messaggio finale.\n\nTutto questo sta dentro `if command -v claude`. Se `claude` non è nel `PATH`, lo script salta anche la verifica della modalità e non stampa nulla: l'assenza di warning nella sezione 4 non vuol dire che sia in ordine.",
           "code": {
             "file": "audit_agent_setup.sh",
-            "from": 78,
-            "to": 110,
-            "note": "la versione illeggibile trattata come non conforme, il controllo su defaultMode e i limiti dell'euristica sui container"
+            "from": 184,
+            "to": 230,
+            "note": "L'ultimo file che imposta defaultMode vince, tranne auto e bypassPermissions nei settings di progetto"
+          }
+        },
+        {
+          "heading": "Il giudizio sulla modalità e la versione di Codex",
+          "body": "Il `case` traduce la modalità in un esito:\n\n- **`default`, `manual`, `dontAsk`** danno `[OK]`. `manual` è un alias di `default`; `dontAsk` nega in automatico ciò che richiederebbe una conferma.\n- **`plan`** dà `[INFO]`: se l'auto mode è disponibile, un classificatore approva i comandi shell senza chiedere. Si disattiva con `useAutoModeDuringPlan` a `false`.\n- **`auto`, `bypassPermissions`, `acceptEdits`** danno `[WARNING]`. `acceptEdits` approva le modifiche ai file e anche comandi come `rm` e `mv` nella working directory.\n- **Nessun valore** dà `[WARNING]`, con due eccezioni: un `bypassPermissions` ignorato, che fa partire la sessione in Manual, e `disableAutoMode` impostato a `\"disable\"`.\n- **Un valore sconosciuto** dà `[INFO]`, con l'invito a controllare la documentazione.\n\nLa riga 249 ricorda cosa resta fuori: profili MDM (la gestione centralizzata dei dispositivi aziendali), settings gestiti dal server e opzioni da riga di comando. La configurazione effettiva si vede con `/status`.\n\nPer Codex lo schema è quello della versione di Claude Code, con soglia `0.170.0`.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 231,
+            "to": 258,
+            "note": "Le tre fasce di esito e le due eccezioni quando defaultMode manca"
+          }
+        },
+        {
+          "heading": "Controllo 5: isolamento ed esito finale",
+          "body": "L'ultimo controllo è un'euristica. Cerca `/.dockerenv`, il file `/run/.containerenv` usato da Podman, oppure le parole `docker`, `containerd`, `kubepods`, `lxc` o `libpod` in `/proc/1/cgroup`. Se non trova niente stampa `[INFO]`, perché l'assenza di indizi non prova che l'agente giri sull'host:\n\n- **le VM non vengono rilevate**, anche se sono un isolamento valido;\n- con cgroup v2 `/proc/1/cgroup` può contenere solo `0::/`, anche dentro un container;\n- su macOS `/proc` non esiste.\n\nNeppure un `[OK]` chiude la questione: un container con rete libera è isolato sul filesystem, non sul traffico in uscita.\n\nLo script stampa il totale dei warning e termina con `exit 0`, adatto all'uso manuale. In CI puoi sostituirlo con `exit $(( WARN > 0 ))` per far fallire la pipeline. Gli `[INFO]` però non entrano nel conteggio: se sul runner mancano `ss` e `lsof`, il controllo 1 viene saltato e la pipeline può restare verde.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 260,
+            "to": 273,
+            "note": "Nessun container rilevato produce [INFO], quindi non aumenta il totale dei warning"
           }
         },
         {
           "heading": "Il settings di Claude Code: conferme esplicite e segreti esclusi",
-          "body": "Il secondo file è un esempio commentato di `.claude/settings.json`. È in formato JSONC: **togli i commenti prima di salvarlo** come `settings.json` e confronta le chiavi con la documentazione della tua versione.\n\n- **`\"defaultMode\": \"default\"`** fissa la modalità con conferma. Il valore conta, ma conta di più il fatto di averlo scritto: così la sessione non eredita l'auto mode che dalla 2.1.328 è il default su alcuni provider.\n- **`allow`** è volutamente minimo: `git status`, `git diff` e i test del progetto. La sintassi `Bash(comando:*)` indica un prefisso: `git diff:*` copre `git diff` con qualsiasi argomento. Tutto ciò che non è in allowlist richiede conferma.\n- **`ask`** forza la conferma per le operazioni di rete e di pubblicazione: `curl`, `git push`, `WebFetch`. Sono i passi con cui dei dati possono lasciare la macchina.\n- **`deny`** nega la lettura di `.env`, `.env.*`, della cartella `secrets/` e di qualsiasi `*.pem`. Secondo la documentazione di Claude Code, le regole `deny` hanno la precedenza sulle altre.\n\nDue avvertenze importanti.\n\n1. **Una regola `Read(...)` non è un controllo sul filesystem.** Riguarda gli strumenti dell'agente. Non dare per scontato che blocchi anche un comando shell che legge lo stesso file: verifica il comportamento sulla tua versione. Per questo il secret manager viene prima delle regole `deny`. Il segreto più sicuro è quello che nel progetto non c'è.\n2. **`ask` su `curl` non è un controllo di egress.** Esistono molti altri modi di fare una richiesta di rete. Le regole sui comandi riducono gli incidenti accidentali, ma il limite vero sul traffico in uscita si mette a livello di rete, nel container o nella VM (punto 5).\n\nDopo aver salvato il file, lancia `/status` in Claude Code per verificare che le impostazioni siano caricate e che nessuna regola venga ignorata.",
+          "body": "Il secondo file è un esempio commentato di `.claude/settings.json`, in formato JSONC: **togli i commenti prima di salvarlo**.\n\n- **`\"defaultMode\": \"default\"`** fissa la modalità con conferma per le sessioni nel terminale. L'estensione per VS Code non legge i settings di progetto per scegliere la modalità iniziale: lì va impostato `claudeCode.initialPermissionMode` su `default` nelle impostazioni utente dell'estensione.\n- **`allow`** è volutamente minimo: `git status`, `git diff` e i test del progetto. Nella forma `Bash(git diff *)` lo spazio prima dell'asterisco fa parte della sintassi documentata. `:*` è equivalente, ma solo alla fine del pattern.\n- **`ask`** forza la conferma per `curl`, `git push` e `WebFetch`, i passi con cui dei dati possono lasciare la macchina.\n- **`deny`** nega la lettura di `.env`, `.env.*`, della cartella `secrets/` e dei file `*.pem`. Secondo la documentazione di Claude Code, le regole `deny` hanno la precedenza sulle altre. Se il controllo 2 ha trovato dei `.env` nelle sottocartelle, verifica che queste regole coprano anche quelli.\n\nIl confine di queste regole è preciso. Una `deny` su `Read` vale per gli strumenti dell'agente e per i comandi riconosciuti, come `cat`, `head`, `tail` e `sed`. Un `grep -r` lanciato dalla cartella del file, o uno script Python che lo apre da solo, passa. Allo stesso modo, `ask` su `curl` non ferma gli altri modi di fare una richiesta di rete.\n\nDopo aver salvato il file, lancia `/status` in Claude Code per verificare che le impostazioni siano caricate.",
           "code": {
             "file": "claude-settings.example.jsonc",
-            "from": 3,
-            "to": 31,
+            "from": 1,
+            "to": 40,
             "note": "defaultMode esplicito, allowlist minima, ask sulle operazioni di rete e deny sui file con segreti"
           }
         },
         {
           "heading": "Limiti, alternative e come provarlo",
-          "body": "**Cosa lo script non fa.** È un audit locale e statico: fotografa lo stato del momento sulla macchina dove gira. Non verifica se un server MCP richiede autenticazione, non legge le regole del firewall, non controlla gli altri file di settings e non garantisce che un agente non riesca a leggere un segreto. Un elenco di `[OK]` non dimostra che il setup è sicuro, ma riduce la probabilità degli errori più comuni.\n\n**Alternative e complementi.**\n\n- **Isolamento**: container dedicati o VM effimere per le sessioni dell'agente, con un proxy di egress che lascia passare solo il provider LLM, i registri di pacchetti e i servizi necessari. È la difesa che limita il danno anche quando qualcos'altro fallisce.\n- **Segreti**: credenziali a vita breve iniettate al momento dell'uso, invece di chiavi statiche in un file. Se un token viene esfiltrato, scade presto.\n- **MCP**: tieni un inventario dei server collegati e controlla l'elenco dei tool che espongono. Un tool nuovo deve richiedere una decisione umana, non un'approvazione implicita.\n- **Controllo continuo**: lo stesso script, con l'exit code modificato, può girare in CI o come hook prima di iniziare una sessione.\n\n**Come provarlo in sicurezza.**\n\n1. Leggi lo script per intero prima di eseguirlo, come faresti con qualunque script scaricato. È breve apposta.\n2. Provalo prima in un ambiente isolato, per esempio un container usa e getta o una VM, con un progetto di prova. Crea un `.env` finto, un settings senza `deny` e un processo che ascolta su `0.0.0.0`, e verifica che i warning compaiano dove te li aspetti.\n3. Poi eseguilo sul tuo progetto con `bash audit_agent_setup.sh .` e leggi le righe `[WARNING]` una per una. Ognuna è una domanda da verificare, non un verdetto.\n4. Adatta pattern, esclusioni e soglie al tuo contesto. Non copiare né lo script né il settings in produzione senza averli capiti.\n\nQuale dei cinque punti è il più difficile da far rispettare nel tuo team? Di solito è il quinto, perché la sandbox ha un costo di attrito quotidiano. Ma è anche quello che fa la differenza quando gli altri quattro falliscono."
+          "body": "**Cosa lo script non fa.** Fotografa lo stato del momento sulla macchina dove gira. Non verifica se un server MCP richiede autenticazione, non legge le regole del firewall e non controlla verso quale provider punta l'agente. Nel caso raccontato da Infrawatch l'attaccante ha rimosso il finto provider dopo la raccolta: un audit lanciato il giorno dopo avrebbe potuto segnalare la porta esposta, non il passaggio delle credenziali.\n\n**Alternative e complementi.**\n\n- **Isolamento**: container dedicati o VM effimere, con un proxy di egress che lascia passare solo il provider LLM, i registri di pacchetti e i servizi necessari.\n- **Segreti**: credenziali a vita breve iniettate al momento dell'uso. Se un token viene esfiltrato, scade presto.\n- **MCP**: un inventario dei server collegati e dei tool che espongono, con una decisione umana per ogni tool nuovo.\n- **Controllo continuo**: lo script in CI o come hook prima di iniziare una sessione.\n\n**Come provarlo in sicurezza.**\n\n1. Leggi lo script per intero prima di eseguirlo, come faresti con qualunque script scaricato.\n2. Provalo in un container usa e getta con un progetto finto: un `.env`, un settings senza `deny` e un processo in ascolto su `0.0.0.0`. Se nel container c'è `ss` o `lsof`, e mancano `claude`, `codex` e le history, l'ultima riga attesa è `Total warnings: 3`.\n3. Eseguilo sul tuo progetto e verifica una per una le righe `[WARNING]`. Leggi anche le `[INFO]`, che indicano i controlli saltati o incerti.\n4. Adatta pattern, esclusioni e soglie al tuo contesto.\n\nSe dovessi sistemare un solo punto dopo aver chiuso le porte esposte, sceglierei il quinto. Le regole `deny` si aggirano con un `grep -r`, mentre un limite applicato dalla rete vale per qualunque comando. Ha un costo quotidiano, perché ogni nuovo registro o servizio va aggiunto all'allowlist. E non copre tutto: le destinazioni consentite restano un canale da cui i dati possono uscire."
         }
       ],
       "takeaways": [
-        "Cerca i servizi in ascolto su 0.0.0.0 o :: sulle macchine dove giri agenti e server MCP: devono stare su localhost, con autenticazione, e chi lavora da remoto deve passare da VPN o tunnel SSH.",
-        "Togli i segreti dalla cartella di progetto e usa un secret manager. Le regole deny in .claude/settings.json sono una difesa aggiuntiva, non la soluzione.",
-        "Se un token è finito nella shell history, ruotalo subito. Da Claude Code 2.1.327 passa la configurazione MCP via stdin con `claude mcp add-json <nome> -`.",
-        "Imposta sempre permissions.defaultMode e un'allowlist minima: dalla 2.1.328, su Bedrock, Google Cloud e Foundry, una sessione senza modalità esplicita parte in auto mode.",
-        "Fai girare l'agente in un container o in una VM con egress limitato a un'allowlist, e porta Codex almeno alla 0.170.0 per avere la correzione sulle restrizioni della sandbox nei thread figli."
+        "Porta su localhost, con autenticazione, gli agenti e i server MCP che ascoltano su `0.0.0.0` o `::`. Chi lavora da remoto passa da VPN o tunnel SSH.",
+        "Sposta i segreti dalla cartella di progetto a un secret manager e aggiungi regole `Read(...)` in `deny` per i file che restano.",
+        "Ruota subito i token trovati nella history e, da Claude Code 2.1.327, passa la configurazione MCP via stdin con `claude mcp add-json <nome> -`.",
+        "Imposta `permissions.defaultMode` su `default` e, se usi VS Code, anche `claudeCode.initialPermissionMode`. Poi controlla il risultato con `/status`.",
+        "Fai girare l'agente in un container o in una VM con egress in allowlist, e aggiorna Codex almeno alla 0.170.0."
       ],
       "figures": [
         {
@@ -700,7 +730,7 @@
             ]
           },
           {
-            "section": 5,
+            "section": 6,
             "caption": "Controllo 1: con ss (Linux) o lsof (macOS) lo script elenca i servizi TCP in ascolto su 0.0.0.0, *, [::] o :::. Non sa quali siano agenti: ogni riga va verificata a mano.",
             "status": [
               {
@@ -746,7 +776,7 @@
             "badges": [
               {
                 "on": "shell",
-                "text": "ss -ltnpH / lsof, altrimenti [INFO]",
+                "text": "ss -ltnp / lsof, altrimenti [INFO]",
                 "tone": "info"
               },
               {
@@ -762,8 +792,8 @@
             ]
           },
           {
-            "section": 6,
-            "caption": "Controllo 2: find cerca .env, .env.*, *.pem e id_rsa* fino a 4 livelli e verifica che settings.json contenga \"deny\". Controllo 3: nelle history di bash, zsh e fish segnala solo i numeri di riga dei token.",
+            "section": 7,
+            "caption": "Controllo 2: find cerca .env, .env.*, *.pem, id_rsa* e id_ed25519* fino a 4 livelli, poi lo script cerca almeno una regola Read(...) in deny nei file di settings locali. Controllo 3: nelle history di bash, zsh e fish segnala solo i numeri di riga dei token.",
             "status": [
               {
                 "id": "shell",
@@ -814,12 +844,12 @@
             "badges": [
               {
                 "on": "secrets",
-                "text": "escluso *.example → [WARNING]",
+                "text": "esclusi *.example e *.pub → [WARNING]",
                 "tone": "warn"
               },
               {
                 "on": "agent",
-                "text": "\"deny\" presente? controllo grezzo",
+                "text": "almeno una regola Read(...) in deny?",
                 "tone": "info"
               },
               {
@@ -835,8 +865,8 @@
             ]
           },
           {
-            "section": 7,
-            "caption": "Controllo 4: versioni minime di Claude Code e Codex e defaultMode esplicito nel settings di progetto. Controllo 5: euristica sul container (/.dockerenv, /proc/1/cgroup) che non rileva le VM e non dice nulla sull'egress.",
+            "section": 8,
+            "caption": "Controllo 4: versioni minime di Claude Code e Codex e defaultMode dichiarato nei file di settings locali, dove vince quello con la precedenza più alta. Controllo 5: euristica sul container (/.dockerenv, /run/.containerenv, /proc/1/cgroup) che non rileva le VM e non dice nulla sull'egress.",
             "status": [
               {
                 "id": "shell",
@@ -889,7 +919,7 @@
               },
               {
                 "on": "shell",
-                "text": "host macOS → sempre WARNING",
+                "text": "nessun container rilevato → [INFO]",
                 "tone": "warn"
               },
               {
@@ -901,7 +931,7 @@
             "flows": []
           },
           {
-            "section": 8,
+            "section": 11,
             "caption": "Il settings di esempio fissa defaultMode, consente solo git status, git diff e npm test, chiede conferma per curl, git push e WebFetch, nega la lettura di .env, .env.*, secrets/ e *.pem.",
             "status": [
               {
@@ -979,7 +1009,7 @@
             ]
           },
           {
-            "section": 9,
+            "section": 12,
             "caption": "Oltre lo script: agente in container o VM effimera con proxy di egress verso provider, registri e servizi necessari, credenziali a vita breve, inventario dei tool MCP e audit in CI o come hook.",
             "status": [
               {
@@ -1091,7 +1121,7 @@
           "section": 3,
           "kind": "checklist",
           "title": "I cinque controlli",
-          "caption": "Ogni controllo toglie un pezzo alla catena dell'attacco: l'agente va trattato come un collega appena arrivato, non come un admin.",
+          "caption": "Ogni controllo toglie un pezzo alla catena dell'attacco, dall'endpoint esposto al traffico in uscita.",
           "items": [
             {
               "label": "Endpoint di controllo e MCP mai pubblici",
@@ -1107,7 +1137,7 @@
             },
             {
               "label": "Niente approvazioni automatiche",
-              "detail": "Allowlist esplicita; fissa permissions.defaultMode (2.1.328: auto mode su Bedrock, Google Cloud, Foundry)"
+              "detail": "Allowlist esplicita; permissions.defaultMode su \"default\" (senza, le sessioni interattive partono in auto mode con i modelli supportati)"
             },
             {
               "label": "Sandbox ed egress limitato",
@@ -1116,10 +1146,10 @@
           ]
         },
         {
-          "section": 7,
+          "section": 8,
           "kind": "numbers",
           "title": "Le versioni che contano",
-          "caption": "Lo script confronta Claude Code con 2.1.327 e Codex con 0.170.0 (una versione illeggibile dà comunque un warning); la 2.1.328 è il motivo del controllo su defaultMode.",
+          "caption": "Lo script confronta Claude Code con 2.1.327 e Codex con 0.170.0 (una versione illeggibile dà comunque un warning). Dalla 2.1.328 l'auto mode iniziale arriva anche su Bedrock, Google Cloud e Foundry: il controllo su defaultMode serve a non ereditarlo.",
           "items": [
             {
               "value": "2.1.327",
@@ -1128,7 +1158,7 @@
             {
               "value": "2.1.328",
               "label": "Claude Code: auto mode senza permission mode",
-              "detail": "Su Bedrock, Google Cloud e Foundry"
+              "detail": "Anche su Bedrock, Google Cloud e Foundry: sessioni interattive, modelli supportati"
             },
             {
               "value": "0.170.0",
@@ -1137,14 +1167,14 @@
           ]
         },
         {
-          "section": 9,
+          "section": 12,
           "kind": "checklist",
           "title": "Come provarlo in sicurezza",
           "caption": "Ogni [WARNING] è una domanda da verificare, non un verdetto: prima l'ambiente isolato, poi il progetto vero.",
           "items": [
             {
               "label": "Leggi lo script per intero prima di eseguirlo",
-              "detail": "È breve apposta"
+              "detail": "273 righe, commenti compresi"
             },
             {
               "label": "Provalo in un container o VM usa e getta",
@@ -1156,7 +1186,7 @@
             },
             {
               "label": "Adatta pattern, esclusioni e soglie",
-              "detail": "Mai in produzione senza averli capiti"
+              "detail": "Per esempio i nomi dei file o la profondità di 4 livelli del find"
             }
           ]
         }
@@ -1164,90 +1194,120 @@
     },
     "en": {
       "title": "5 mistakes that make your coding agent hackable",
-      "subtitle": "Based on Infrawatch's report on AI-assisted intrusions: five practical checks for your agent setup and a read-only audit script that runs them.",
+      "subtitle": "Drawing on Infrawatch's report on AI-assisted intrusions: five practical controls for your agent setup, and a read-only audit script that checks the part visible locally.",
       "tldr": [
-        "Infrawatch describes coding agents exposed to the internet and repointed to a fake LLM provider. Attackers collected 77 credentials without any exploit, using only the agent's control interface.",
-        "Five configuration mistakes caused it: endpoints reachable from the network, readable secrets, tokens in shell history, auto-approved tools, and agents with no sandbox and no limits on outbound traffic.",
-        "A read-only bash script and an example `.claude/settings.json` help you check and fix these points. Understand them and adapt them to your setup. Don't copy them as they are."
+        "Infrawatch describes coding agents exposed to the internet and repointed to a fake LLM provider: with no exploit, just the agent's control interface, 77 credentials were harvested.",
+        "The causes are five configuration mistakes: endpoints reachable from the network, readable secrets, tokens in the shell history, automatically approved tools, and an agent with no sandbox or limits on outbound traffic.",
+        "A bash script checks ports, sensitive files, history, versions, approval mode and isolation. It changes nothing, never prints the value of a secret and always exits with code 0."
       ],
       "sections": [
         {
-          "heading": "What happened and why it matters to you",
-          "body": "Infrawatch published a report on **128 AI-assisted intrusions**, which GBHackers covered on 30 November 2026. The case that drew the most attention required no sophisticated technique. Some coding agents were reachable from the internet, and whoever found them used their **control interface** to repoint them to a fake LLM provider. From then on, everything the agent read, wrote or ran went through the attacker. In total, **77 credentials** were collected from the compromised systems.\n\nThe report also describes a second incident. A fintech company's agent approved, on its own, a malicious tool that appeared on its MCP endpoint (Model Context Protocol, the protocol agents use to connect to external tools). Nobody clicked \"allow\". The configuration already allowed it.\n\nNeither case exploited a vulnerability in the model. The attackers used **legitimate features** of software that ran with too many permissions, too much network exposure and no human checkpoint. That is why this matters to anyone who uses Claude Code, Codex or similar tools on their own machine or in CI, not only to people who work on AI security.\n\nA coding agent acts with your credentials: it reads your files, uses your tokens and runs commands in your shell. This article explains how the mechanism works, where it breaks and how to check it with an audit script."
+          "heading": "What happened and why it concerns you",
+          "body": "On November 23, 2026, Infrawatch published a report on **128 AI-assisted intrusions**, picked up by GBHackers on November 30. In one of the cases described, some coding agents were reachable from the internet, and whoever found them used their **control interface** to repoint them to a fake LLM provider. From that moment on, everything the agent read, wrote or executed passed through the attacker, who harvested **77 credentials** and then removed the fake provider.\n\nThe report also describes a second incident. A fintech company's agent found a malicious tool that had appeared on its MCP endpoint (Model Context Protocol, the protocol agents use to connect to external tools), approved it on its own and executed it. Nobody clicked \"allow\": the configuration already permitted it.\n\nNeither case involved exploiting a vulnerability in the model. The attackers used **legitimate features** of software that was running with too many permissions and no human checkpoint.\n\nA coding agent acts with your credentials: it reads your files, uses your tokens and runs commands in your shell. This applies to Claude Code, Codex and similar tools, on your machine as well as in CI."
         },
         {
-          "heading": "How a coding agent actually works",
-          "body": "To understand the attack, you need to know what an agent does at each step. In simplified form, the loop goes like this:\n\n1. **Context gathering**: the agent reads project files, command output and tool results.\n2. **Call to the LLM provider**: all that context is sent to an endpoint, whether Anthropic's, OpenAI's or a cloud provider's such as Bedrock, Google Cloud or Foundry.\n3. **Model response**: the provider returns text and, more importantly, **tool call requests**, for example \"run this command\" or \"edit this file\".\n4. **Execution**: the agent runs the tool calls, either directly or after confirmation depending on the permission mode, and the loop starts again.\n\nTwo consequences matter here.\n\n- **The provider sees everything.** Every file the agent reads and every command output ends up in the prompt. If the project contains a `.env` file and the agent reads it, its contents travel to the configured endpoint.\n- **The provider decides what happens.** Tool calls come from the model's response. Whoever controls the endpoint also controls the actions proposed to the agent.\n\nMCP adds another layer. An MCP server exposes a list of tools that the client discovers at runtime. If that list changes, meaning a new tool appears, the client sees it on the next connection. Deciding which tools can be used, and with what confirmations, is up to the client and its permission configuration."
+          "heading": "How a coding agent really works",
+          "body": "To understand the attack, you need to know what an agent does at each step. The loop, simplified, is this:\n\n1. **Context gathering**: the agent reads project files, command output and tool results.\n2. **Call to the LLM provider**: all of that context is sent to an endpoint, whether Anthropic's, OpenAI's or that of a cloud provider such as Bedrock, Google Cloud or Foundry.\n3. **Model response**: the provider returns text and, above all, **tool call requests**, for example \"run this command\" or \"edit this file\".\n4. **Execution**: the agent executes the tool calls, either directly or after a confirmation depending on the permission mode, and the loop starts again.\n\nTwo consequences follow.\n\n- **The provider sees everything.** Every file read and every command output ends up in the prompt. If the project contains a `.env` and the agent reads it, its contents travel to the configured endpoint.\n- **The provider decides what to do.** Tool calls originate from the model's response. Whoever controls the endpoint also controls the actions proposed to the agent.\n\nMCP adds another layer. An MCP server exposes a list of tools that the client discovers at runtime. If that list changes, meaning a new tool appears, the client sees it on the next connection. Controlling which tools can be used, and with which confirmations, is up to the client and its permission configuration."
         },
         {
-          "heading": "Where it breaks: the control interface and implicit approvals",
-          "body": "With that loop in mind, the incident's mechanism is clear. It is described here only so you know what to protect.\n\n**Provider hijacking.** If an agent's control interface, meaning the API or panel that changes its configuration, can be reached from the network without authentication, anyone who finds it can change the provider endpoint. The agent keeps working normally, but its \"brain\" is now a third-party server. That server receives the context (files, output and any secrets the agent read) and can return whatever tool calls it wants. No exploit is needed. The configuration is enough.\n\n**Unverified MCP tools.** In the fintech case, the weak point was automatic approval. A new tool appears on the MCP endpoint, and the agent, configured not to ask for confirmation, uses it. The model cannot tell whether a tool is legitimate: it sees only a name and a description.\n\nThree factors make the damage worse:\n\n- **plaintext secrets** in files the agent routinely reads;\n- **tokens passed as CLI arguments**, which stay in shell history and can be read by any process running with your permissions, including the agent;\n- **no isolation**: the agent runs on the host, with access to the user's filesystem and unrestricted outbound traffic to any destination.\n\nNone of these mistakes is serious on its own. Together, they turn an exposed interface into a credential leak."
+          "heading": "Where it breaks: control interface and implicit approvals",
+          "body": "**Provider hijacking.** An agent's control interface is the API or panel that changes its configuration. If it is reachable from the network without authentication, anyone who finds it can change the provider endpoint. The agent keeps working normally, but its \"brain\" is now a third party's server, which receives the context and can return any tool calls it likes.\n\n**Unverified MCP tools.** In the fintech case, the weak point was automatic approval. The model cannot know whether a tool is legitimate: it only sees a name and a description.\n\nThree factors amplify the damage:\n\n- **plaintext secrets** in the files the agent routinely reads;\n- **tokens passed as CLI arguments**, which stay in the shell history and can be read by any process with your permissions, including the agent;\n- **no isolation**: the agent runs on the host, with access to the user's filesystem and unrestricted outbound traffic to any destination."
         },
         {
-          "heading": "The fix: five checks",
-          "body": "The answer is not a single product. It is five configuration habits, and each one removes a link from the chain described above.\n\n1. **Never expose control and MCP endpoints publicly.** Bind to `127.0.0.1` or `::1`, allow remote access only through a VPN or SSH tunnel, and always enable authentication, even locally.\n2. **Keep secrets out of the agent's reach.** Use a secret manager instead of a plaintext `.env`, and add `deny` rules on sensitive files as an extra layer of defense.\n3. **Never pass tokens as CLI arguments.** Starting with Claude Code **2.1.327**, the `claude mcp add-json <name> -` command reads the configuration from stdin, so the token stays out of your history.\n4. **No automatic approvals.** Use an explicit allowlist of permitted tools and commands. Watch out for a recent change: since **2.1.328**, on Bedrock, Google Cloud and Foundry, sessions started without a permission mode start in **auto mode**. If you want confirmations, set `permissions.defaultMode` explicitly.\n5. **Sandbox and restricted egress.** Run the agent in a container or a VM, with outbound traffic limited to an allowlist of destinations. On Codex, use at least **0.170.0**, which fixes a bug where child threads lost the sandbox restrictions.\n\nA useful mental model: **treat the agent like a new colleague, not an admin**. You give them access to what they need for today's work, you ask them to confirm irreversible operations, and you don't leave the production keys on their desk.\n\nTo check these points on your own setup, there is an audit script. The next sections go through it block by block."
+          "heading": "The solution: five controls",
+          "body": "Each control removes a link from the chain described above.\n\n1. **Control and MCP endpoints never public.** Bind to `127.0.0.1` or `::1`, with remote access only through a VPN or SSH tunnel. Authentication stays on even locally, because the other processes on the machine, including the agent, can still reach that port.\n2. **Secrets out of the agent's reach.** Use a secret manager instead of a plaintext `.env`, and `deny` rules on sensitive files as an additional defense.\n3. **Tokens never as CLI arguments.** Since Claude Code **2.1.327**, the command `claude mcp add-json <nome> -` reads the configuration from stdin, so the token does not end up in the history. Run it from the terminal: it is not available inside a Claude Code session.\n4. **No automatic approvals.** Use an explicit allowlist of permitted tools and commands, and set `permissions.defaultMode` to `default`. If no mode is chosen, interactive sessions start in **auto mode** when the model supports it; since **2.1.328** this also happens on Bedrock, Google Cloud and Foundry. With `claude -p` and the Agent SDK, by contrast, the session starts in Manual.\n5. **Sandbox and restricted egress.** Run the agent in a container or a VM, with egress (outbound traffic) restricted to an allowlist of destinations. On Codex, use at least **0.170.0**, which fixes an issue where child threads lost the sandbox restrictions."
         },
         {
           "heading": "The audit script: setup and helper functions",
-          "body": "`audit_agent_setup.sh` is a **read-only** bash script: it changes nothing and, as its header says, never prints a secret's value. Run it from the project root with `bash audit_agent_setup.sh .`.\n\nA few choices in this block need explaining.\n\n- **`set -u` without `set -e`.** `set -u` makes the script fail if it uses an undefined variable, which keeps checks from passing \"by accident\" on empty strings. `set -e` is left out on purpose: many checks use commands that can return a non-zero code in normal situations, for example `grep` with no matches or `ss` not being installed, and an audit has to reach the end even if one check can't run.\n- **`PROJECT_DIR=\"${1:-.}\"`**: the directory to analyze is the first argument, or the current directory if none is given.\n- **Three output functions** (`ok`, `warn`, `info`) with aligned prefixes. Only `warn` increments the `WARN` counter, which is printed at the end. `info` is for skipped checks: a check that couldn't run shouldn't look like it passed.\n- **`version_ge`** compares two semver versions with `sort -V`. It puts the two strings in a list, sorts it by version and checks that the smaller one is the required minimum. This is more reliable than a string comparison, where `2.1.40` would come out greater than `2.1.327`. Check that your system's `sort` supports the `-V` option, though: if it doesn't, you'll need to adapt the version checks.",
+          "body": "`audit_agent_setup.sh` is a **read-only** bash script. Run it from the project root with `bash audit_agent_setup.sh .`; with no argument, `PROJECT_DIR` is the current directory.\n\n- **No `sudo`.** On many Linux distributions `sudo` sets `HOME=/root` and resets the `PATH`: the script would read root's files and might not find `claude` and `codex`. To limit the damage, `REAL_USER` starts from `SUDO_USER` and `USER_HOME` is derived from it. `eval echo \"~${REAL_USER}\"` is needed because bash does not expand the tilde when the name comes from a variable.\n- **`set -u` without `set -e`.** An undefined variable stops the script; a failing command does not. `find`, for example, returns an error if it encounters an unreadable folder, and the audit must still run to the end.\n- **`ok`, `warn`, `info`** print messages with aligned prefixes. Only `warn` increments `WARN`; `info` flags what could not be checked or needs to be assessed by hand.\n- **`version_ge`** sorts two versions with `sort -V` and verifies that the smaller one is the minimum required. A string comparison would put `2.1.40` after `2.1.327`. Your system's `sort` must support `-V`.\n- **`SETTINGS_FILES`** lists five Claude Code files from lowest to highest precedence: user, project, local and the two paths for IT-managed settings, for macOS and Linux. The order matters for control 4, where the last file that sets a value wins.",
           "code": {
             "file": "audit_agent_setup.sh",
-            "from": 7,
-            "to": 18,
-            "note": "set -u without -e, the WARN counter incremented only by warn(), and the version comparison with sort -V"
+            "from": 1,
+            "to": 45,
+            "note": "The home directory derived from SUDO_USER, the counter incremented only by warn() and the settings in order of precedence"
           }
         },
         {
-          "heading": "Check 1: what is listening on all interfaces",
-          "body": "The first check covers the mistake at the root of the incident: a service reachable from outside.\n\nThe script looks for an available command. On Linux it uses `ss -ltnpH` (listening TCP sockets, numeric, with the process, no header) and keeps the local address column (`$4`) and the process column (`$6`). On macOS, which has no `ss`, it falls back to `lsof -nP -iTCP -sTCP:LISTEN` and takes the connection name (`$9`) and the command (`$1`). If neither is available, the check is **reported as skipped** with `info`, not marked as passed.\n\nLine 31 holds the actual filter. It keeps only addresses that start with `0.0.0.0`, `*`, `[::]` or `:::`, which are the ways the two tools show a bind on all interfaces. The `|| true` keeps a `grep` with no results from being treated as an error.\n\nThings to keep in mind:\n\n- The check **doesn't know which processes are agents**. It lists everything listening on all interfaces and asks you to verify, as the `warn` message says. An exposed local database is not an MCP server, but it's still useful to know about.\n- Without elevated privileges, `ss -p` and `lsof` may not show other users' processes. The script is meant to check **your** setup, not to inventory a shared server.\n- Binding to `127.0.0.1` doesn't replace authentication. Other local processes, including the agent itself, can still reach the service.",
+          "heading": "Reading the settings: deny rules and mode",
+          "body": "`has_read_deny` checks that the `permissions.deny` array contains at least one rule starting with `Read(`. `get_default_mode` prints the value of `permissions.defaultMode`, or nothing if it is missing.\n\nBoth try `jq`, then `python3`, and fall back to `grep` only at the end: a JSON parser can tell the right key from one with the same name elsewhere in the file, a regex cannot. The type checks (`isinstance`, `type == \"object\"`) handle files that are valid JSON but have an unexpected structure.\n\nPython runs with `-I`, isolated mode, which does not load modules from the current directory. Without this option, a `json.py` left in the project root would be executed in place of the standard module, right in the middle of the audit.\n\nOne edge case concerns comments, which neither `jq` nor the `json` module accepts. If you save the JSONC example without stripping them and have `python3` installed, the script sees neither the rules nor the mode, and treats them as missing.",
           "code": {
             "file": "audit_agent_setup.sh",
-            "from": 20,
-            "to": 37,
-            "note": "ss with an lsof fallback, the skipped check reported with info, and the regex filter on wildcard addresses at line 31"
+            "from": 47,
+            "to": 95,
+            "note": "The jq, python3 -I, grep chain and the type checks before reading permissions"
           }
         },
         {
-          "heading": "Checks 2 and 3: secrets in the project and tokens in the history",
-          "body": "**Check 2: sensitive files in the working directory.** The `find` on lines 42-43 searches up to four levels deep for `.env` and `.env.*` files, `*.pem` certificates and keys, and `id_rsa*` keys. It excludes `node_modules`, which would only add noise, and `*.example` files, which by convention contain placeholders. A `.env.sample` file, on the other hand, would be flagged: if your team uses different conventions, update the exclusion.\n\nRight after that, on lines 52-61, the script looks at `.claude/settings.json` and checks that it has a `\"deny\"` section. This check is **deliberately crude**: it verifies that the key exists, not that the rules actually cover your files. It also ignores user settings and local settings files. Treat it as a reminder, not a guarantee.\n\n**Check 3: tokens in the shell history.** The main rule here is to never print the secret. Line 66 defines typical token patterns: API key prefixes, GitHub tokens, AWS access keys, Slack tokens, `--token` options and `Authorization: Bearer` headers. Line 69 does three things in sequence:\n\n- `grep -nE` finds the matching lines and prefixes them with the line number;\n- `cut -d: -f1` **keeps only the line number** and discards everything else, including the value;\n- `tr '\\n' ' '` puts the numbers on a single line.\n\nThat way you can paste the audit output into a ticket or a chat without leaking the secret a second time. The script checks bash, zsh and fish histories and skips any that don't exist.\n\nThe message on line 72 gives the right order: first **rotate the token**, because once it has ended up in the history you should consider it exposed. Then clean up the lines, and from now on pass the configuration via stdin with `claude mcp add-json <name> - < config.json`. The patterns also produce false positives: check every flagged line by hand.",
+          "heading": "Control 1: what is listening on all interfaces",
+          "body": "The first control looks for the mistake behind the incident: a service reachable from outside.\n\nIf you are not root, the script warns that other users' processes may be missing or appear without a name, and suggests the command to run separately. Then it chooses the tool:\n\n- **`ss -ltnp`** if available. `awk` skips the header and keeps the local address (`$4`) and the process (`$6`). The `-H` option, which would remove the header, is missing in older versions of iproute2.\n- **`lsof -nP -iTCP -sTCP:LISTEN`** otherwise, as on macOS, with the connection name (`$9`) and the command (`$1`).\n\nIf `ss` fails, or if both are missing, `LISTEN_TOOL` becomes 0 and the control is reported as skipped, with no `[OK]`. With `lsof` this guarantee does not exist: code 1 also means \"no results\", so a silent error still produces an `[OK]`.\n\nThe filter is on line 122 and keeps addresses starting with `0.0.0.0`, `*`, `[::]` or `:::`. The `|| true` neutralizes the error code of a `grep` with no results.\n\nTwo limitations to be aware of:\n\n- The script **does not know which processes are agents**. It lists everything it finds, even a local database, and checking is up to you.\n- A service bound to the network card's specific IP, for example `192.168.1.10:8080`, is reachable from the LAN but does not match the filter. You will only find it by reading the full output of `ss` or `lsof`.",
           "code": {
             "file": "audit_agent_setup.sh",
-            "from": 40,
-            "to": 76,
-            "note": "the find exclusions, the deliberately crude \"deny\" check, and the cut on line 69 that prints only line numbers, never the value"
+            "from": 97,
+            "to": 129,
+            "note": "LISTEN_TOOL, which prevents a false [OK] when ss fails, and the filter on wildcard addresses on line 122"
           }
         },
         {
-          "heading": "Checks 4 and 5: versions, approval mode and isolation",
-          "body": "**Minimum versions.** If `claude` is installed, the script extracts the version from `claude --version` with an `x.y.z` regex and compares it with `2.1.327`, the first version with `mcp add-json` from stdin. If the version can't be read, `${CV:-unknown}` still triggers a warning: an unknown version is not considered compliant. The same pattern applies to Codex with the `0.170.0` threshold, the version that fixes child threads losing the sandbox restrictions.\n\n**Approval mode.** Lines 88-92 check that `permissions.defaultMode` is set in the project settings. The reason is the 2.1.328 change: on the Bedrock, Google Cloud and Foundry providers, a session with no permission mode starts in auto mode. If you don't choose a mode, the default can change with an update without you noticing. This check also reads only the project's `.claude/settings.json`. If you set the mode somewhere else, you'll get a \"false\" warning that you need to interpret.\n\n**Isolation.** Check 5 is an openly stated heuristic. It looks for `/.dockerenv` or for the words `docker`, `containerd`, `kubepods` or `lxc` in `/proc/1/cgroup`. On macOS `/proc` doesn't exist, so on the host the result is always a warning, which is correct. The limitations are real, though:\n\n- **it doesn't detect VMs**, even though they are valid isolation;\n- with cgroup v2 and cgroup namespaces, `/proc/1/cgroup` inside a container may contain none of those words, so a non-Docker container can go unnoticed;\n- being in a container **says nothing about egress**: a container with unrestricted networking is isolated at the filesystem level but not for outbound traffic.\n\nFinally, `exit 0` (line 114): the script never fails. This choice is meant for manual use. In CI you can change it to `exit $(( WARN > 0 ))` so the pipeline fails when there are warnings.",
+          "heading": "Controls 2 and 3: secrets in the project and tokens in the history",
+          "body": "**Control 2: sensitive files in the working folder.** The `find` on lines 135-137 searches up to four levels deep for `.env`, `.env.*` and `*.pem` files and for `id_rsa*` and `id_ed25519*` keys. It excludes `node_modules`, `*.pub` public keys and `*.example` files, which by convention contain placeholders. A `.env.sample`, on the other hand, is flagged, while an `apps/web/config/prod/.env` slips through because it sits at the fifth level.\n\nRight after that, the loop on lines 151-158 passes all the files in `SETTINGS_FILES` to `has_read_deny`. The warning is triggered in two cases: no settings file found, or no `Read(...)` rule in those found. An empty `deny` array does not count. The script does not, however, verify that the rules actually cover the files listed by `find`: that comparison has to be done by hand.\n\n**Control 3: tokens in the shell history.** `PATTERNS`, on line 172, collects the prefixes of API keys, GitHub tokens, AWS access keys and Slack tokens, plus the `--token` option, the `Authorization: Bearer` header (even inside JSON) and assignments such as `API_KEY=`. Line 175 works in three steps:\n\n- `grep -anE` finds the lines and prefixes them with their number. `-a` forces text mode: zsh encodes non-ASCII characters in a way that can make the history look binary, and `grep` would not show the lines;\n- `cut -d: -f1` **keeps only the line number** and discards the rest, including the value;\n- `tr '\\n' ' '` puts the numbers on a single line.\n\nThis way you can paste the output into a ticket without leaking the secret a second time. The history files checked are those of bash, zsh and fish in their standard paths; if a file does not exist, it is skipped.\n\nThere are false positives: `export API_KEY=$(comando)` is flagged even if the value comes from a secret manager. When the token is real, **rotate it** first, then clean up the lines.",
           "code": {
             "file": "audit_agent_setup.sh",
-            "from": 78,
-            "to": 110,
-            "note": "an unreadable version treated as non-compliant, the defaultMode check, and the limits of the container heuristic"
+            "from": 131,
+            "to": 182,
+            "note": "The find exclusions, the search for Read(...) rules across all settings and the cut on line 175 that discards the value"
           }
         },
         {
-          "heading": "The Claude Code settings: explicit confirmations and excluded secrets",
-          "body": "The second file is a commented example of `.claude/settings.json`. It's in JSONC format: **strip the comments before saving it** as `settings.json`, and compare the keys with the documentation for your version.\n\n- **`\"defaultMode\": \"default\"`** pins the mode that asks for confirmation. The value matters, but writing it down matters more: that way the session doesn't inherit the auto mode that has been the default on some providers since 2.1.328.\n- **`allow`** is deliberately minimal: `git status`, `git diff` and the project's tests. The `Bash(command:*)` syntax means a prefix: `git diff:*` covers `git diff` with any arguments. Anything not on the allowlist requires confirmation.\n- **`ask`** forces confirmation for network and publishing operations: `curl`, `git push`, `WebFetch`. These are the steps through which data can leave the machine.\n- **`deny`** blocks reading `.env`, `.env.*`, the `secrets/` folder and any `*.pem`. According to the Claude Code documentation, `deny` rules take precedence over the others.\n\nTwo important caveats.\n\n1. **A `Read(...)` rule is not a filesystem control.** It applies to the agent's tools. Don't assume it also blocks a shell command that reads the same file: test the behavior on your version. That's why the secret manager comes before `deny` rules. The safest secret is the one that isn't in the project at all.\n2. **`ask` on `curl` is not an egress control.** There are many other ways to make a network request. Command rules reduce accidental incidents, but the real limit on outbound traffic belongs at the network level, in the container or VM (point 5).\n\nAfter saving the file, run `/status` in Claude Code to check that the settings are loaded and that no rule is being ignored.",
+          "heading": "Control 4: Claude Code version and declared mode",
+          "body": "The script extracts the version from `claude --version` with an `x.y.z` regex and compares it with `2.1.327`. If it cannot read it, `${CV:-unknown}` ends up in a warning: an unknown version does not pass.\n\nThen it looks for the approval mode. The loop on lines 214-230 reads `defaultMode` from each settings file and overwrites `MODE` with each value found, so the one with the highest precedence remains. `MODE_SRC` remembers which file it came from.\n\nThere is one exception. `auto` and `bypassPermissions` have no effect in project and local settings, so there they are reported with `info` and discarded. A cloned repository therefore cannot bring along either of these two modes in its own `.claude/settings.json`. `BYPASS_IGNORED` keeps track of the second case, which changes the final message.\n\nAll of this sits inside `if command -v claude`. If `claude` is not in the `PATH`, the script also skips the mode check and prints nothing: the absence of warnings in section 4 does not mean everything there is in order.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 184,
+            "to": 230,
+            "note": "The last file that sets defaultMode wins, except for auto and bypassPermissions in project settings"
+          }
+        },
+        {
+          "heading": "The verdict on the mode and the Codex version",
+          "body": "The `case` translates the mode into an outcome:\n\n- **`default`, `manual`, `dontAsk`** give `[OK]`. `manual` is an alias of `default`; `dontAsk` automatically denies anything that would require a confirmation.\n- **`plan`** gives `[INFO]`: if auto mode is available, a classifier approves shell commands without asking. You can turn this off by setting `useAutoModeDuringPlan` to `false`.\n- **`auto`, `bypassPermissions`, `acceptEdits`** give `[WARNING]`. `acceptEdits` approves file edits and also commands such as `rm` and `mv` in the working directory.\n- **No value** gives `[WARNING]`, with two exceptions: an ignored `bypassPermissions`, which makes the session start in Manual, and `disableAutoMode` set to `\"disable\"`.\n- **An unknown value** gives `[INFO]`, with a prompt to check the documentation.\n\nLine 249 is a reminder of what is left out: MDM profiles (centralized management of company devices), server-managed settings and command-line options. You can see the effective configuration with `/status`.\n\nFor Codex, the pattern is the same as for the Claude Code version check, with `0.170.0` as the threshold.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 231,
+            "to": 258,
+            "note": "The three outcome levels and the two exceptions when defaultMode is missing"
+          }
+        },
+        {
+          "heading": "Control 5: isolation and final result",
+          "body": "The last control is a heuristic. It looks for `/.dockerenv`, the `/run/.containerenv` file used by Podman, or the words `docker`, `containerd`, `kubepods`, `lxc` or `libpod` in `/proc/1/cgroup`. If it finds nothing it prints `[INFO]`, because the absence of clues does not prove that the agent is running on the host:\n\n- **VMs are not detected**, even though they are a valid form of isolation;\n- with cgroup v2, `/proc/1/cgroup` may contain only `0::/`, even inside a container;\n- on macOS `/proc` does not exist.\n\nNot even an `[OK]` settles the matter: a container with unrestricted network access is isolated at the filesystem level, not in its outbound traffic.\n\nThe script prints the total number of warnings and ends with `exit 0`, which suits manual use. In CI you can replace it with `exit $(( WARN > 0 ))` to make the pipeline fail. `[INFO]` messages are not counted, though: if `ss` and `lsof` are missing on the runner, control 1 is skipped and the pipeline can stay green.",
+          "code": {
+            "file": "audit_agent_setup.sh",
+            "from": 260,
+            "to": 273,
+            "note": "No container detected produces [INFO], so it does not increase the warning total"
+          }
+        },
+        {
+          "heading": "The Claude Code settings: explicit confirmations and secrets excluded",
+          "body": "The second file is a commented example of `.claude/settings.json`, in JSONC format: **remove the comments before saving it**.\n\n- **`\"defaultMode\": \"default\"`** pins the mode with confirmation for terminal sessions. The VS Code extension does not read project settings to choose the initial mode: there you need to set `claudeCode.initialPermissionMode` to `default` in the extension's user settings.\n- **`allow`** is deliberately minimal: `git status`, `git diff` and the project's tests. In the form `Bash(git diff *)`, the space before the asterisk is part of the documented syntax. `:*` is equivalent, but only at the end of the pattern.\n- **`ask`** forces confirmation for `curl`, `git push` and `WebFetch`, the steps through which data can leave the machine.\n- **`deny`** blocks reading of `.env`, `.env.*`, the `secrets/` folder and `*.pem` files. According to the Claude Code documentation, `deny` rules take precedence over the others. If control 2 found `.env` files in subfolders, check that these rules cover those too.\n\nThese rules have a precise boundary. A `deny` on `Read` applies to the agent's tools and to recognized commands, such as `cat`, `head`, `tail` and `sed`. A `grep -r` run from the file's folder, or a Python script that opens it on its own, gets through. Likewise, `ask` on `curl` does not stop other ways of making a network request.\n\nAfter saving the file, run `/status` in Claude Code to verify that the settings are loaded.",
           "code": {
             "file": "claude-settings.example.jsonc",
-            "from": 3,
-            "to": 31,
-            "note": "explicit defaultMode, a minimal allowlist, ask on network operations and deny on files that hold secrets"
+            "from": 1,
+            "to": 40,
+            "note": "Explicit defaultMode, minimal allowlist, ask on network operations and deny on files containing secrets"
           }
         },
         {
           "heading": "Limitations, alternatives and how to try it",
-          "body": "**What the script doesn't do.** It's a local, static audit: it takes a snapshot of the current state on the machine it runs on. It doesn't check whether an MCP server requires authentication, doesn't read firewall rules, doesn't check other settings files and doesn't guarantee that an agent can't read a secret. A list of `[OK]` lines doesn't prove your setup is secure, but it lowers the odds of the most common mistakes.\n\n**Alternatives and complements.**\n\n- **Isolation**: dedicated containers or ephemeral VMs for agent sessions, with an egress proxy that lets through only the LLM provider, package registries and the services you need. This is the defense that limits the damage even when something else fails.\n- **Secrets**: short-lived credentials injected at the time of use, instead of static keys in a file. If a token is exfiltrated, it expires soon.\n- **MCP**: keep an inventory of the connected servers and check the list of tools they expose. A new tool should require a human decision, not implicit approval.\n- **Continuous checking**: the same script, with the exit code changed, can run in CI or as a hook before a session starts.\n\n**How to try it safely.**\n\n1. Read the whole script before running it, as you would with any downloaded script. It's short on purpose.\n2. Try it first in an isolated environment, such as a throwaway container or a VM, with a test project. Create a fake `.env`, a settings file with no `deny` and a process listening on `0.0.0.0`, and check that the warnings show up where you expect them.\n3. Then run it on your project with `bash audit_agent_setup.sh .` and read the `[WARNING]` lines one by one. Each one is a question to look into, not a verdict.\n4. Adapt the patterns, exclusions and thresholds to your context. Don't copy the script or the settings into production without understanding them.\n\nWhich of the five points is hardest to enforce on your team? Usually it's the fifth, because a sandbox adds friction every day. But it's also the one that makes the difference when the other four fail."
+          "body": "**What the script does not do.** It takes a snapshot of the current state of the machine it runs on. It does not check whether an MCP server requires authentication, does not read firewall rules and does not check which provider the agent points to. In the case reported by Infrawatch, the attacker removed the fake provider after the harvest: an audit run the next day could have flagged the exposed port, not the passage of the credentials.\n\n**Alternatives and complements.**\n\n- **Isolation**: dedicated containers or ephemeral VMs, with an egress proxy that lets through only the LLM provider, package registries and the services you need.\n- **Secrets**: short-lived credentials injected at the time of use. If a token is exfiltrated, it expires soon.\n- **MCP**: an inventory of connected servers and the tools they expose, with a human decision for each new tool.\n- **Continuous checking**: the script in CI or as a hook before starting a session.\n\n**How to try it safely.**\n\n1. Read the whole script before running it, as you would with any downloaded script.\n2. Try it in a disposable container with a dummy project: a `.env`, a settings file without `deny` and a process listening on `0.0.0.0`. If the container has `ss` or `lsof`, and `claude`, `codex` and the history files are missing, the expected last line is `Total warnings: 3`.\n3. Run it on your project and check the `[WARNING]` lines one by one. Read the `[INFO]` lines too, as they indicate skipped or inconclusive checks.\n4. Adapt patterns, exclusions and thresholds to your context.\n\nIf I had to fix just one point after closing the exposed ports, I would choose the fifth. `deny` rules can be bypassed with a `grep -r`, whereas a limit enforced by the network applies to any command. It has a daily cost, because every new registry or service has to be added to the allowlist. And it does not cover everything: the allowed destinations remain a channel through which data can leave."
         }
       ],
       "takeaways": [
-        "Look for services listening on 0.0.0.0 or :: on the machines where you run agents and MCP servers. They should stay on localhost with authentication, and anyone working remotely should go through a VPN or SSH tunnel.",
-        "Take secrets out of the project folder and use a secret manager. The deny rules in .claude/settings.json are an extra layer of defense, not the solution.",
-        "If a token has ended up in your shell history, rotate it right away. Starting with Claude Code 2.1.327, pass MCP configuration via stdin with `claude mcp add-json <name> -`.",
-        "Always set permissions.defaultMode and a minimal allowlist: since 2.1.328, on Bedrock, Google Cloud and Foundry, a session with no explicit mode starts in auto mode.",
-        "Run the agent in a container or VM with egress limited to an allowlist, and upgrade Codex to at least 0.170.0 to get the fix for child threads losing the sandbox restrictions."
+        "Move agents and MCP servers listening on `0.0.0.0` or `::` to localhost, with authentication. Anyone working remotely goes through a VPN or SSH tunnel.",
+        "Move secrets from the project folder to a secret manager and add `Read(...)` rules in `deny` for the files that remain.",
+        "Immediately rotate any tokens found in the history and, from Claude Code 2.1.327 onward, pass the MCP configuration via stdin with `claude mcp add-json <nome> -`.",
+        "Set `permissions.defaultMode` to `default` and, if you use VS Code, `claudeCode.initialPermissionMode` as well. Then check the result with `/status`.",
+        "Run the agent in a container or a VM with allowlisted egress, and update Codex to at least 0.170.0."
       ],
       "figures": [
         {
@@ -1818,7 +1878,7 @@
             ]
           },
           {
-            "section": 5,
+            "section": 6,
             "caption": "Check 1: using ss (Linux) or lsof (macOS), the script lists TCP services listening on 0.0.0.0, *, [::] or :::. It can't tell which ones are agents, so you have to check each line by hand.",
             "status": [
               {
@@ -1864,7 +1924,7 @@
             "badges": [
               {
                 "on": "shell",
-                "text": "ss -ltnpH / lsof, else [INFO]",
+                "text": "ss -ltnp / lsof, otherwise [INFO]",
                 "tone": "info"
               },
               {
@@ -1880,8 +1940,8 @@
             ]
           },
           {
-            "section": 6,
-            "caption": "Check 2: find looks for .env, .env.*, *.pem and id_rsa* up to 4 levels deep and checks that settings.json contains \"deny\". Check 3: in bash, zsh and fish history, it reports only the line numbers of tokens.",
+            "section": 7,
+            "caption": "Check 2: find looks for .env, .env.*, *.pem, id_rsa* and id_ed25519* up to 4 levels deep, then the script looks for at least one Read(...) deny rule in the local settings files. Check 3: in the bash, zsh and fish histories it reports only the line numbers of tokens.",
             "status": [
               {
                 "id": "shell",
@@ -1932,12 +1992,12 @@
             "badges": [
               {
                 "on": "secrets",
-                "text": "excluding *.example → [WARNING]",
+                "text": "excluding *.example and *.pub → [WARNING]",
                 "tone": "warn"
               },
               {
                 "on": "agent",
-                "text": "\"deny\" present? rough check",
+                "text": "at least one Read(...) deny rule?",
                 "tone": "info"
               },
               {
@@ -1953,8 +2013,8 @@
             ]
           },
           {
-            "section": 7,
-            "caption": "Check 4: minimum Claude Code and Codex versions and an explicit defaultMode in the project settings. Check 5: a container heuristic (/.dockerenv, /proc/1/cgroup) that doesn't detect VMs and says nothing about egress.",
+            "section": 8,
+            "caption": "Check 4: minimum Claude Code and Codex versions, and the defaultMode declared in the local settings files, where the highest-precedence one wins. Check 5: a container heuristic (/.dockerenv, /run/.containerenv, /proc/1/cgroup) that does not detect VMs and says nothing about egress.",
             "status": [
               {
                 "id": "shell",
@@ -2007,7 +2067,7 @@
               },
               {
                 "on": "shell",
-                "text": "macOS host → always WARNING",
+                "text": "no container detected → [INFO]",
                 "tone": "warn"
               },
               {
@@ -2019,7 +2079,7 @@
             "flows": []
           },
           {
-            "section": 8,
+            "section": 11,
             "caption": "The sample settings file sets defaultMode, allows only git status, git diff and npm test, asks for confirmation on curl, git push and WebFetch, and denies reads of .env, .env.*, secrets/ and *.pem.",
             "status": [
               {
@@ -2097,7 +2157,7 @@
             ]
           },
           {
-            "section": 9,
+            "section": 12,
             "caption": "Beyond the script: run the agent in a container or ephemeral VM behind an egress proxy that only reaches the provider, registries and required services, and add short-lived credentials, an inventory of MCP tools, and the audit in CI or as a hook.",
             "status": [
               {
@@ -2209,7 +2269,7 @@
           "section": 3,
           "kind": "checklist",
           "title": "The five controls",
-          "caption": "Each control removes one link from the attack chain: treat the agent like a newly arrived colleague, not an admin.",
+          "caption": "Each control removes one link from the attack chain, from the exposed endpoint to outbound traffic.",
           "items": [
             {
               "label": "Never expose control endpoints or MCP publicly",
@@ -2225,7 +2285,7 @@
             },
             {
               "label": "No automatic approvals",
-              "detail": "Explicit allowlist; pin permissions.defaultMode (2.1.328: auto mode on Bedrock, Google Cloud, Foundry)"
+              "detail": "Explicit allowlist; permissions.defaultMode set to \"default\" (without it, interactive sessions start in auto mode with supported models)"
             },
             {
               "label": "Sandbox with restricted egress",
@@ -2234,10 +2294,10 @@
           ]
         },
         {
-          "section": 7,
+          "section": 8,
           "kind": "numbers",
           "title": "The versions that matter",
-          "caption": "The script checks Claude Code against 2.1.327 and Codex against 0.170.0 (an unreadable version still triggers a warning); 2.1.328 is why defaultMode gets checked.",
+          "caption": "The script compares Claude Code with 2.1.327 and Codex with 0.170.0 (an unreadable version still triggers a warning). Since 2.1.328, starting in auto mode also applies on Bedrock, Google Cloud and Foundry: the defaultMode check helps you avoid inheriting it.",
           "items": [
             {
               "value": "2.1.327",
@@ -2246,7 +2306,7 @@
             {
               "value": "2.1.328",
               "label": "Claude Code: auto mode without a permission mode",
-              "detail": "On Bedrock, Google Cloud and Foundry"
+              "detail": "Also on Bedrock, Google Cloud and Foundry: interactive sessions, supported models"
             },
             {
               "value": "0.170.0",
@@ -2255,14 +2315,14 @@
           ]
         },
         {
-          "section": 9,
+          "section": 12,
           "kind": "checklist",
           "title": "How to try it safely",
           "caption": "Every [WARNING] is a question to check, not a verdict: isolated environment first, then the real project.",
           "items": [
             {
               "label": "Read the whole script before running it",
-              "detail": "It's short on purpose"
+              "detail": "273 lines, comments included"
             },
             {
               "label": "Try it in a throwaway container or VM",
@@ -2274,7 +2334,7 @@
             },
             {
               "label": "Adapt patterns, exclusions and thresholds",
-              "detail": "Never in production until you understand them"
+              "detail": "For example the file names or the 4-level depth of find"
             }
           ]
         }

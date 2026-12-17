@@ -194,6 +194,8 @@ export function Diagram({ stage, stateIndex, className }: { stage: Stage; stateI
     const [x, y] = grid(c.x, c.y);
     taken.push([x - 46, y - (ICON_TOP[c.kind] ?? 60), x + 46, y + 22]);
   });
+  // labels stay inside the frame of the camera, also when they move aside to avoid another one
+  const inFrame = (w: number) => ([x, y]: Pt): Pt => [Math.min(target[2] - w / 2 - 6, Math.max(target[0] + w / 2 + 6, x)), y];
   const tags: { key: string; x: number; y: number; text: string; color: string }[] = [];
   const perComp = new Map<string, number>();
   for (const [i, b] of (state.badges ?? []).entries()) {
@@ -203,7 +205,7 @@ export function Diagram({ stage, stateIndex, className }: { stage: Stage; stateI
     const [x, y] = grid(c.x, c.y);
     const top = y - (ICON_TOP[c.kind] ?? 60) - 22;
     const [w, h] = tagSize(b.text);
-    const at = place(taken, w, h, [[x, top], [x, top - 36], [x + w / 2 + 30, top + 10], [x - w / 2 - 30, top + 10], [x, top - 72]]);
+    const at = place(taken, w, h, [[x, top], [x, top - 36], [x + w / 2 + 30, top + 10], [x - w / 2 - 30, top + 10], [x, top - 72]].filter(([, ty]) => ty - h / 2 >= target[1] + 4).map((p) => inFrame(w)(p as Pt)));
     if (at) {
       perComp.set(b.on, n + 1);
       tags.push({ key: `b${i}`, x: at[0], y: at[1], text: b.text, color: TONE[b.tone ?? "info"] });
@@ -220,7 +222,7 @@ export function Diagram({ stage, stateIndex, className }: { stage: Stage; stateI
       h,
       ts.flatMap((t) => {
         const [x, y] = pointAt(r, Boolean(f.reverse) ? 1 - t : t);
-        return [[x, y - 24], [x, y + 24]] as Pt[];
+        return ([[x, y - 24], [x, y + 24]] as Pt[]).map(inFrame(w));
       }),
     );
     if (at) tags.push({ key: `f${i}`, x: at[0], y: at[1], text: f.label, color: FLOW_COLOR[f.kind] });
@@ -254,10 +256,11 @@ export function Diagram({ stage, stateIndex, className }: { stage: Stage; stateI
         return (
           <g key={`${state.section}-${i}`} className="iso-flow">
             <path d={d} fill="none" stroke={col} strokeWidth={3} strokeLinejoin="round" strokeDasharray="10 12" className="iso-dash" style={{ animationDirection: back ? "reverse" : "normal" }} opacity={0.75} />
+            {/* negative start: before its first cycle a dot would sit at the origin of the drawing */}
             {(blocked ? [0] : [0, 1, 2]).map((k) => (
               <g key={k}>
                 {f.kind === "leak" ? <rect x={-6} y={-7} width={12} height={14} rx={2} fill={col} /> : <circle r={f.kind === "attack" || blocked ? 7 : 5.5} fill={col} />}
-                <animateMotion dur={`${blocked ? 1.6 : dur}s`} repeatCount="indefinite" path={d} keyPoints={kp} keyTimes="0;1" calcMode="linear" begin={`${(k * dur) / 3}s`} />
+                <animateMotion dur={`${blocked ? 1.6 : dur}s`} repeatCount="indefinite" path={d} keyPoints={kp} keyTimes="0;1" calcMode="linear" begin={`${-(k * dur) / 3}s`} />
               </g>
             ))}
             {blocked && (
